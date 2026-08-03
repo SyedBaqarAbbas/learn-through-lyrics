@@ -18,7 +18,7 @@ Below are screenshots of each view (dark‑mode, glassmorphism design).
 
 ### Home View
 
-![Home View](file:///Users/ekai/.gemini/antigravity-cli/brain/f24e2604-2bd2-4b11-a0c3-d729d14d7502/home_view_1785769520685.jpg)
+![Home View](images/home_view.jpg)
 
 * The header contains the logo and navigation icons.
 * The central form expects a **YouTube video URL**.
@@ -26,7 +26,7 @@ Below are screenshots of each view (dark‑mode, glassmorphism design).
 
 ### Import View
 
-![Import View](file:///Users/ekai/.gemini/antigravity-cli/brain/f24e2604-2bd2-4b11-a0c3-d729d14d7502/import_view_1785769535150.jpg)
+![Import View](images/import_view.jpg)
 
 * Drag‑and‑drop or click to select a CSV file.
 * The app only supports CSV files with **exact columns**: `Start`, `Duration`, `Text` (case‑sensitive, in that order).
@@ -34,7 +34,7 @@ Below are screenshots of each view (dark‑mode, glassmorphism design).
 
 ### Exercise View
 
-![Exercise View](file:///Users/ekai/.gemini/antigravity-cli/brain/f24e2604-2bd2-4b11-a0c3-d729d14d7502/exercise_view_1785769548554.jpg)
+![Exercise View](images/exercise_view.jpg)
 
 * The video player is limited to **play** and **pause** controls (no seeking, volume, etc.).
 * Subtitles appear with blanks (`_____`) where a word is hidden.

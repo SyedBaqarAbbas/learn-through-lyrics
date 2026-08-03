@@ -1,0 +1,192 @@
+import { create } from 'zustand';
+import { VideoProject, SubtitleTrack, SubtitleCue, ActiveCueState } from '../types/transcript';
+import { PlayerState } from '../types/player';
+
+export type LearningMode = 'watch' | 'karaoke' | 'multiple-choice' | 'typing';
+export type DifficultyLevel = 'beginner' | 'intermediate' | 'advanced' | 'expert';
+
+export interface RepeatModeState {
+  mode: 'off' | 'once' | 'three' | 'loop';
+  count: number;
+}
+
+interface LearningStore {
+  // Active Project & Track
+  project: VideoProject | null;
+  activeTrackId: string | null;
+
+  // Mode & Difficulty Settings
+  mode: LearningMode;
+  difficulty: DifficultyLevel;
+  subtitlesVisible: boolean;
+  playbackSpeed: number;
+
+  // Playback & Cue State
+  currentTimeMs: number;
+  playerState: PlayerState;
+  activeCueIndex: number;
+  repeatMode: RepeatModeState;
+
+  // Exercise Score & Progress
+  score: number;
+  completedCueIds: Set<string>;
+  totalAttempts: number;
+  correctAnswers: number;
+  exerciseSeed: number;
+
+  // Actions
+  setProject: (project: VideoProject | null) => void;
+  setActiveTrackId: (trackId: string) => void;
+  setMode: (mode: LearningMode) => void;
+  setDifficulty: (difficulty: DifficultyLevel) => void;
+  setSubtitlesVisible: (visible: boolean) => void;
+  setPlaybackSpeed: (speed: number) => void;
+  setPlayerState: (state: PlayerState) => void;
+
+  setCurrentTimeMs: (timeMs: number) => void;
+  setRepeatMode: (repeat: RepeatModeState) => void;
+
+  recordAnswer: (cueId: string, isCorrect: boolean) => void;
+  resetProgress: () => void;
+  getActiveTrack: () => SubtitleTrack | null;
+  getActiveCueState: () => ActiveCueState;
+}
+
+export const useLearningStore = create<LearningStore>((set, get) => ({
+  project: null,
+  activeTrackId: null,
+
+  mode: 'watch',
+  difficulty: 'intermediate',
+  subtitlesVisible: true,
+  playbackSpeed: 1,
+
+  currentTimeMs: 0,
+  playerState: 'unstarted',
+  activeCueIndex: 0,
+  repeatMode: { mode: 'off', count: 0 },
+
+  score: 0,
+  completedCueIds: new Set<string>(),
+  totalAttempts: 0,
+  correctAnswers: 0,
+  exerciseSeed: 12345,
+
+  setProject: (project) => {
+    const defaultTrackId = project?.tracks[0]?.id || null;
+    set({
+      project,
+      activeTrackId: defaultTrackId,
+      activeCueIndex: 0,
+      currentTimeMs: 0,
+      completedCueIds: new Set<string>(),
+      score: 0,
+      totalAttempts: 0,
+      correctAnswers: 0,
+    });
+  },
+
+  setActiveTrackId: (trackId) => set({ activeTrackId: trackId }),
+  setMode: (mode) => set({ mode }),
+  setDifficulty: (difficulty) => set({ difficulty }),
+  setSubtitlesVisible: (visible) => set({ subtitlesVisible: visible }),
+  setPlaybackSpeed: (speed) => set({ playbackSpeed: speed }),
+  setPlayerState: (state) => set({ playerState: state }),
+
+  setCurrentTimeMs: (currentTimeMs) => {
+    const track = get().getActiveTrack();
+    if (!track || track.cues.length === 0) {
+      set({ currentTimeMs, activeCueIndex: -1 });
+      return;
+    }
+
+    const cues = track.cues;
+    let foundIndex = -1;
+
+    // Fast binary search to locate current cue
+    let low = 0;
+    let high = cues.length - 1;
+    while (low <= high) {
+      const mid = Math.floor((low + high) / 2);
+      const cue = cues[mid];
+      if (currentTimeMs >= cue.startMs && currentTimeMs <= cue.endMs) {
+        foundIndex = mid;
+        break;
+      } else if (currentTimeMs < cue.startMs) {
+        high = mid - 1;
+      } else {
+        low = mid + 1;
+      }
+    }
+
+    // Fallback: nearest preceding cue if in a gap
+    if (foundIndex === -1 && currentTimeMs >= cues[0].startMs) {
+      for (let i = 0; i < cues.length; i++) {
+        if (currentTimeMs >= cues[i].startMs) {
+          foundIndex = i;
+        } else {
+          break;
+        }
+      }
+    }
+
+    set({ currentTimeMs, activeCueIndex: foundIndex });
+  },
+
+  setRepeatMode: (repeatMode) => set({ repeatMode }),
+
+  recordAnswer: (cueId, isCorrect) => {
+    const { completedCueIds, totalAttempts, correctAnswers, score } = get();
+    const newCompleted = new Set(completedCueIds);
+    newCompleted.add(cueId);
+
+    const newAttempts = totalAttempts + 1;
+    const newCorrect = isCorrect ? correctAnswers + 1 : correctAnswers;
+    const newScore = isCorrect ? score + 10 : Math.max(0, score - 2);
+
+    set({
+      completedCueIds: newCompleted,
+      totalAttempts: newAttempts,
+      correctAnswers: newCorrect,
+      score: newScore,
+    });
+  },
+
+  resetProgress: () => {
+    set({
+      completedCueIds: new Set<string>(),
+      score: 0,
+      totalAttempts: 0,
+      correctAnswers: 0,
+      activeCueIndex: 0,
+      currentTimeMs: 0,
+    });
+  },
+
+  getActiveTrack: () => {
+    const { project, activeTrackId } = get();
+    if (!project) return null;
+    return project.tracks.find((t) => t.id === activeTrackId) || project.tracks[0] || null;
+  },
+
+  getActiveCueState: () => {
+    const track = get().getActiveTrack();
+    const { activeCueIndex } = get();
+    if (!track || activeCueIndex < 0 || activeCueIndex >= track.cues.length) {
+      return {
+        currentCue: null,
+        previousCue: null,
+        nextCue: null,
+        currentCueIndex: -1,
+      };
+    }
+
+    const cues = track.cues;
+    return {
+      currentCue: cues[activeCueIndex] || null,
+      previousCue: cues[activeCueIndex - 1] || null,
+      nextCue: cues[activeCueIndex + 1] || null,
+      currentCueIndex: activeCueIndex,
+    };
+  },
+}));

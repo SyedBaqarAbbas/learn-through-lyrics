@@ -1,0 +1,106 @@
+import React, { useEffect, useRef } from 'react';
+import { SubtitleCue } from '../../types/transcript';
+import { PlayIcon, CheckIcon } from '../../components/icons';
+
+interface TranscriptViewProps {
+  cues: SubtitleCue[];
+  activeCueIndex: number;
+  completedCueIds: Set<string>;
+  onSeekToCue: (cue: SubtitleCue) => void;
+  className?: string;
+}
+
+export function formatTimeMs(ms: number): string {
+  const totalSeconds = Math.floor(ms / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+}
+
+export const TranscriptView: React.FC<TranscriptViewProps> = ({
+  cues,
+  activeCueIndex,
+  completedCueIds,
+  onSeekToCue,
+  className = '',
+}) => {
+  const activeCueRef = useRef<HTMLDivElement | null>(null);
+  const listContainerRef = useRef<HTMLDivElement | null>(null);
+
+  // Auto-scroll active cue into view when activeCueIndex changes
+  useEffect(() => {
+    if (activeCueRef.current && listContainerRef.current) {
+      if (typeof activeCueRef.current.scrollIntoView === 'function') {
+        activeCueRef.current.scrollIntoView({
+          behavior: 'smooth',
+          block: 'nearest',
+          inline: 'nearest',
+        });
+      }
+    }
+  }, [activeCueIndex]);
+
+  if (!cues || cues.length === 0) {
+    return (
+      <div className={`p-8 text-center text-slate-400 bg-slate-900/60 rounded-2xl border border-slate-800 ${className}`}>
+        No subtitles available for this track.
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={listContainerRef}
+      className={`w-full overflow-y-auto space-y-2 p-2 pr-3 scroll-smooth ${className}`}
+      style={{ maxHeight: 'calc(100vh - 240px)' }}
+    >
+      {cues.map((cue) => {
+        const isActive = activeCueIndex === cue.index;
+        const isCompleted = completedCueIds.has(cue.id);
+
+        return (
+          <div
+            key={cue.id}
+            ref={isActive ? activeCueRef : null}
+            onClick={() => onSeekToCue(cue)}
+            className={`group relative flex items-start gap-3 p-3.5 rounded-xl border transition-all cursor-pointer select-none ${
+              isActive
+                ? 'bg-indigo-950/70 border-indigo-500/80 text-white shadow-lg shadow-indigo-950/50 ring-1 ring-indigo-500/30'
+                : 'bg-slate-900/60 hover:bg-slate-800/80 border-slate-800/80 text-slate-300 hover:text-white'
+            }`}
+          >
+            {/* Timestamp button indicator */}
+            <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
+              <span className={`text-[11px] font-mono font-medium px-2 py-0.5 rounded ${
+                isActive ? 'bg-indigo-600 text-white font-bold' : 'bg-slate-800 text-slate-400 group-hover:text-slate-200'
+              }`}>
+                {formatTimeMs(cue.startMs)}
+              </span>
+              <button
+                type="button"
+                className={`p-1 rounded-full transition opacity-0 group-hover:opacity-100 ${
+                  isActive ? 'opacity-100 text-indigo-300' : 'text-slate-400 hover:text-white'
+                }`}
+                title="Jump to this subtitle"
+              >
+                <PlayIcon className="w-3 h-3" />
+              </button>
+            </div>
+
+            {/* Cue display text */}
+            <div className="flex-1 text-sm font-medium leading-relaxed">
+              {cue.text}
+            </div>
+
+            {/* Completed badge if exercise answered */}
+            {isCompleted && (
+              <div className="shrink-0 p-1 bg-emerald-500/20 text-emerald-400 rounded-full border border-emerald-500/30" title="Completed exercise">
+                <CheckIcon className="w-3.5 h-3.5" />
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+};

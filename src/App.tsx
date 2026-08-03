@@ -428,7 +428,7 @@ export function App() {
                 Master Any Language Through <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">Song Lyrics & Videos</span>
               </h1>
               <p className="text-base sm:text-lg text-slate-400 font-normal max-w-2xl mx-auto">
-                {PRODUCT_TAGLINE} Paste a YouTube URL, import subtitles, and practice listening through interactive synchronized modes.
+                {PRODUCT_TAGLINE} Paste a YouTube URL, import CSV subtitles from <strong className="text-indigo-300 font-semibold">vidscript.co</strong> <span className="text-amber-300 font-mono text-xs">(Start, Duration, Text)</span>, and practice listening through interactive synchronized exercises.
               </p>
 
               <div className="pt-4">

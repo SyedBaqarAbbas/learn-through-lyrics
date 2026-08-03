@@ -13,7 +13,7 @@ test.describe('LTL Learning Through Lyrics End-to-End Flow', () => {
 
     // 3. Import subtitles panel displayed
     await expect(page.getByText(/import subtitles for learning/i)).toBeVisible();
-    await expect(page.getByRole('button', { name: /open transcript downloader/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /open downloader/i })).toBeVisible();
 
     // 4. Upload test SRT file
     const srtContent = `1

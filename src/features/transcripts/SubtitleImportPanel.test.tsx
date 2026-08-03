@@ -9,7 +9,7 @@ describe('SubtitleImportPanel Component', () => {
     render(<SubtitleImportPanel youtubeUrl={testUrl} onTrackImported={vi.fn()} />);
     expect(screen.getByText(/import subtitles for learning/i)).toBeInTheDocument();
     expect(screen.getByText(testUrl)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /open transcript downloader/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /open downloader \(vidscript\.co\)/i })).toBeInTheDocument();
     expect(screen.getByText(/drag & drop your/i)).toBeInTheDocument();
   });
 

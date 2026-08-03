@@ -68,8 +68,8 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
       }
 
       const lowerName = file.name.toLowerCase();
-      if (!lowerName.endsWith('.srt') && !lowerName.endsWith('.vtt') && !lowerName.endsWith('.csv')) {
-        throw new Error('Invalid file format. Only .csv, .srt, and .vtt subtitle files are supported.');
+      if (!lowerName.endsWith('.csv') && !lowerName.endsWith('.srt') && !lowerName.endsWith('.vtt')) {
+        throw new Error('Invalid file format. Please upload a .CSV file formatted as (Start, Duration, Text).');
       }
 
       const text = await file.text();
@@ -135,7 +135,7 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
             <span>Import Subtitles for Learning</span>
           </h2>
           <p className="text-sm text-slate-400 mt-1">
-            Follow the simple guided steps below to fetch CSV, SRT, or VTT subtitles for your video.
+            Download your transcript from <strong className="text-indigo-300">vidscript.co</strong> in <strong className="text-amber-300 font-mono">CSV format: (Start, Duration, Text)</strong>.
           </p>
         </div>
         {onCancel && (
@@ -148,17 +148,25 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
         )}
       </div>
 
+      {/* Format Notice Callout */}
+      <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-amber-300 text-xs flex items-center gap-2.5">
+        <AlertCircleIcon className="w-4 h-4 shrink-0 text-amber-400" />
+        <span>
+          <strong>Supported Format:</strong> We support <strong>CSV files</strong> formatted with columns <strong>(Start, Duration, Text)</strong> directly from <a href="https://www.vidscript.co" target="_blank" rel="noopener noreferrer" className="underline hover:text-amber-200">vidscript.co</a>.
+        </span>
+      </div>
+
       {/* Guided steps */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Step 1 */}
         <div className="p-4 bg-slate-950/60 rounded-xl border border-slate-800/80 space-y-3">
           <div className="flex items-center gap-2 text-indigo-400 font-semibold text-sm">
             <span className="flex items-center justify-center w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-300 text-xs">1</span>
-            <span>Get Subtitles from Web</span>
+            <span>Get Subtitles from vidscript.co</span>
           </div>
 
           <p className="text-xs text-slate-300 leading-relaxed">
-            Open the transcript downloader (vidscript.co), paste this video URL, download a CSV, SRT, or VTT file, then import it here.
+            Open <strong className="text-indigo-300">vidscript.co</strong>, paste this video URL, export as <strong className="text-amber-300 font-mono">CSV (Start, Duration, Text)</strong>, then import it below.
           </p>
 
           <div className="space-y-2">
@@ -178,7 +186,7 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
               onClick={handleOpenDownloader}
               className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600/90 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg transition shadow-md cursor-pointer"
             >
-              <span>Open Transcript Downloader (vidscript.co)</span>
+              <span>Open Downloader (vidscript.co)</span>
               <ExternalLinkIcon className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -220,7 +228,7 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
           </div>
 
           <div className="text-[11px] text-slate-500 italic">
-            Note: LTL processes and parses subtitle files 100% locally in your browser.
+            Note: Subtitles are processed 100% locally in your browser.
           </div>
         </div>
       </div>
@@ -251,15 +259,18 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
           </div>
           <div>
             <p className="text-sm font-semibold text-slate-200">
-              Drag & drop your <span className="text-indigo-400">.CSV</span>, <span className="text-indigo-400">.SRT</span>, or <span className="text-indigo-400">.VTT</span> file here
+              Drag & drop your <span className="text-indigo-400 font-mono">.CSV</span> file here
             </p>
-            <p className="text-xs text-slate-400 mt-1">or click to browse from your device (Max 5MB)</p>
+            <p className="text-xs text-amber-300/90 font-mono mt-1">
+              Required Format / Columns: (Start, Duration, Text) from vidscript.co
+            </p>
+            <p className="text-[11px] text-slate-400 mt-1">or click to browse from your device (Max 5MB)</p>
           </div>
         </div>
 
         {isProcessing && (
           <div className="absolute inset-0 bg-slate-950/90 rounded-xl flex items-center justify-center text-indigo-400 text-sm font-medium">
-            Processing subtitle file...
+            Processing CSV subtitle file...
           </div>
         )}
       </div>

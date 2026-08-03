@@ -394,7 +394,7 @@ export function App() {
         {/* Action Controls & Navigation */}
         <div className="flex items-center gap-3">
           <a
-            href="https://github.com/SyedBaqarAbbas/learn-through-lyrics/blob/main/docs/documentation.md"
+            href="https://syedbaqarabbas.github.io/learn-through-lyrics/docs/"
             target="_blank"
             rel="noopener noreferrer"
             className="text-xs text-indigo-400/90 hover:text-indigo-300 px-2.5 py-1 rounded-xl bg-indigo-500/10 border border-indigo-500/20 transition font-medium inline-flex items-center gap-1.5"

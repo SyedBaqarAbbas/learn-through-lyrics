@@ -3,6 +3,8 @@ import type { SubtitleCue } from '../../types/transcript';
 import type { DifficultyLevel } from '../../stores/useLearningStore';
 import { generateMultipleChoiceQuestion } from './exerciseGenerator';
 import { normalizeText } from '../transcripts/subtitleParser';
+import { calculateActiveWordIndex } from '../transcripts/WordHighlighter';
+import { useLearningStore } from '../../stores/useLearningStore';
 import { RotateCcwIcon, CheckIcon, AlertCircleIcon, ArrowRightIcon } from '../../components/icons';
 
 interface MultipleChoiceModeProps {
@@ -34,6 +36,8 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
   const [isAnswered, setIsAnswered] = useState(false);
   const [isCorrect, setIsCorrect] = useState(false);
   const [announcement, setAnnouncement] = useState('');
+
+  const currentTimeMs = useLearningStore((state) => state.currentTimeMs);
 
   const question = useMemo(() => {
     if (!currentCue) return null;
@@ -105,6 +109,11 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
 
   const accuracy = totalAttempts > 0 ? Math.round((correctAnswers / totalAttempts) * 100) : 0;
 
+  // Split cue text into words for progressive karaoke highlighting
+  const words = currentCue.text.split(/\s+/).filter(Boolean);
+  const activeWordIndex = calculateActiveWordIndex(currentCue, currentTimeMs, words.length);
+  const targetNorm = normalizeText(question.targetWord);
+
   return (
     <div className="w-full space-y-6">
       {/* Screen Reader Live Announcement */}
@@ -112,7 +121,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
         {announcement}
       </div>
 
-      {/* Question Masked Sentence Display Card */}
+      {/* Question Masked Sentence Display Card with Word-by-Word Timing */}
       <div className="p-8 bg-slate-900/90 border border-slate-800 rounded-3xl shadow-2xl flex flex-col items-center justify-center text-center gap-4 min-h-[160px]">
         <div className="flex flex-wrap items-center justify-between w-full text-xs text-slate-400 pb-2 border-b border-slate-800/80 gap-2">
           <span className="flex items-center gap-2">
@@ -126,20 +135,51 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
         </div>
 
         <p className="text-xl sm:text-3xl font-extrabold text-slate-100 leading-relaxed tracking-wide">
-          {question.maskedText.split('____').map((part, i, arr) => (
-            <React.Fragment key={i}>
-              <span>{part}</span>
-              {i < arr.length - 1 && (
-                <span className={`mx-1 px-3 py-0.5 rounded-lg border font-mono underline underline-offset-4 decoration-2 ${
-                  isAnswered && isCorrect
-                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50 decoration-emerald-400'
-                    : 'bg-indigo-950 text-indigo-300 border-indigo-500/50 decoration-indigo-400'
-                }`}>
-                  {isAnswered ? question.targetWord : '____'}
+          {words.map((word, idx) => {
+            const isTarget = normalizeText(word) === targetNorm;
+            const isActive = idx === activeWordIndex;
+            const isSpoken = idx < activeWordIndex;
+
+            if (isTarget) {
+              return (
+                <React.Fragment key={idx}>
+                  <span
+                    className={`mx-1 px-3 py-0.5 rounded-lg border font-mono underline underline-offset-4 decoration-2 inline-block transition-all duration-150 ${
+                      isAnswered
+                        ? isActive
+                          ? 'bg-amber-500/30 text-amber-300 border-amber-400 scale-110 shadow-lg decoration-amber-400'
+                          : isSpoken
+                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50 decoration-emerald-400'
+                          : 'bg-emerald-950 text-emerald-300 border-emerald-500/40 decoration-emerald-400'
+                        : isActive
+                        ? 'bg-amber-500/30 text-amber-300 border-amber-400 scale-110 shadow-lg ring-2 ring-amber-400/50 animate-pulse decoration-amber-400'
+                        : 'bg-indigo-950 text-indigo-300 border-indigo-500/50 decoration-indigo-400'
+                    }`}
+                  >
+                    {isAnswered ? question.targetWord : '____'}
+                  </span>
+                  {idx < words.length - 1 && ' '}
+                </React.Fragment>
+              );
+            }
+
+            return (
+              <React.Fragment key={idx}>
+                <span
+                  className={
+                    isActive
+                      ? 'text-amber-300 font-extrabold bg-amber-500/20 px-2 py-0.5 rounded-lg border-b-2 border-amber-400 shadow-md scale-105 inline-block transition-all duration-150'
+                      : isSpoken
+                      ? 'text-slate-100 font-semibold transition-colors duration-150'
+                      : 'text-slate-300 transition-colors duration-150'
+                  }
+                >
+                  {word}
                 </span>
-              )}
-            </React.Fragment>
-          ))}
+                {idx < words.length - 1 && ' '}
+              </React.Fragment>
+            );
+          })}
         </p>
 
         {disabledOptions.size > 0 && !isAnswered && (

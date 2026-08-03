@@ -1,0 +1,192 @@
+import React, { useEffect, useRef, useState, useImperativeHandle, forwardRef } from 'react';
+import { VideoPlayerAdapter, PlayerState } from '../../types/player';
+import { YTPlayer } from '../../types/youtube';
+import { LoaderIcon, AlertTriangleIcon } from '../../components/icons';
+
+interface YouTubePlayerProps {
+  videoId: string;
+  onStateChange?: (state: PlayerState) => void;
+  onReady?: (adapter: VideoPlayerAdapter) => void;
+  onError?: (errorMessage: string) => void;
+  onTimeUpdate?: (currentTime: number) => void;
+  className?: string;
+}
+
+let apiLoadingPromise: Promise<void> | null = null;
+
+function loadYouTubeIframeApi(): Promise<void> {
+  if (window.YT && window.YT.Player) {
+    return Promise.resolve();
+  }
+
+  if (apiLoadingPromise) {
+    return apiLoadingPromise;
+  }
+
+  apiLoadingPromise = new Promise((resolve) => {
+    const existingScript = document.querySelector('script[src="https://www.youtube.com/iframe_api"]');
+    if (!existingScript) {
+      const tag = document.createElement('script');
+      tag.src = 'https://www.youtube.com/iframe_api';
+      const firstScriptTag = document.getElementsByTagName('script')[0];
+      firstScriptTag?.parentNode?.insertBefore(tag, firstScriptTag);
+    }
+
+    const previousCallback = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      if (previousCallback) previousCallback();
+      resolve();
+    };
+  });
+
+  return apiLoadingPromise;
+}
+
+export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(({
+  videoId,
+  onStateChange,
+  onReady,
+  onError,
+  className = '',
+}, ref) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const playerRef = useRef<YTPlayer | null>(null);
+  const [playerState, setPlayerState] = useState<PlayerState>('loading');
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isReady, setIsReady] = useState(false);
+
+  const adapterRef = useRef<VideoPlayerAdapter>({
+    play: () => playerRef.current?.playVideo(),
+    pause: () => playerRef.current?.pauseVideo(),
+    seekTo: (seconds: number) => playerRef.current?.seekTo(seconds, true),
+    getCurrentTime: () => playerRef.current?.getCurrentTime() ?? 0,
+    getDuration: () => playerRef.current?.getDuration() ?? 0,
+    setPlaybackRate: (rate: number) => playerRef.current?.setPlaybackRate(rate),
+    isReady: () => isReady && !!playerRef.current,
+  });
+
+  useImperativeHandle(ref, () => adapterRef.current, [isReady]);
+
+  useEffect(() => {
+    let isMounted = true;
+    const playerContainerId = `yt-player-${videoId}-${Math.random().toString(36).substr(2, 9)}`;
+    
+    if (containerRef.current) {
+      containerRef.current.innerHTML = `<div id="${playerContainerId}" class="w-full h-full"></div>`;
+    }
+
+    setPlayerState('loading');
+    setErrorMessage(null);
+    setIsReady(false);
+
+    loadYouTubeIframeApi().then(() => {
+      if (!isMounted) return;
+
+      try {
+        const player = new window.YT!.Player(playerContainerId, {
+          videoId,
+          width: '100%',
+          height: '100%',
+          playerVars: {
+            autoplay: 0,
+            controls: 1,
+            modestbranding: 1,
+            rel: 0,
+            playsinline: 1,
+            origin: window.location.origin,
+          },
+          events: {
+            onReady: () => {
+              if (!isMounted) return;
+              setIsReady(true);
+              setPlayerState('paused');
+              onReady?.(adapterRef.current);
+            },
+            onStateChange: (event) => {
+              if (!isMounted) return;
+              let state: PlayerState = 'paused';
+              switch (event.data) {
+                case window.YT?.PlayerState.PLAYING:
+                  state = 'playing';
+                  break;
+                case window.YT?.PlayerState.PAUSED:
+                  state = 'paused';
+                  break;
+                case window.YT?.PlayerState.BUFFERING:
+                  state = 'buffering';
+                  break;
+                case window.YT?.PlayerState.ENDED:
+                  state = 'ended';
+                  break;
+                case window.YT?.PlayerState.CUED:
+                  state = 'cued';
+                  break;
+                default:
+                  state = 'unstarted';
+              }
+              setPlayerState(state);
+              onStateChange?.(state);
+            },
+            onError: (event) => {
+              if (!isMounted) return;
+              let msg = 'Failed to load YouTube video.';
+              if (event.data === 2) msg = 'Invalid YouTube video ID.';
+              if (event.data === 5) msg = 'HTML5 player error on YouTube.';
+              if (event.data === 100) msg = 'YouTube video not found or removed.';
+              if (event.data === 101 || event.data === 150) {
+                msg = 'Owner has disabled embedding for this video.';
+              }
+              setPlayerState('error');
+              setErrorMessage(msg);
+              onError?.(msg);
+            },
+          },
+        });
+        playerRef.current = player;
+      } catch (err) {
+        if (!isMounted) return;
+        const msg = 'Error initializing YouTube Player.';
+        setPlayerState('error');
+        setErrorMessage(msg);
+        onError?.(msg);
+      }
+    });
+
+    return () => {
+      isMounted = false;
+      if (playerRef.current) {
+        try {
+          playerRef.current.destroy();
+        } catch {
+          // ignore cleanup error
+        }
+        playerRef.current = null;
+      }
+    };
+  }, [videoId]);
+
+  return (
+    <div className={`relative w-full aspect-video bg-slate-900 rounded-xl overflow-hidden shadow-2xl border border-slate-800/80 ${className}`}>
+      <div ref={containerRef} className="w-full h-full" />
+
+      {playerState === 'loading' && (
+        <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center gap-3 text-slate-300 z-10">
+          <LoaderIcon className="w-8 h-8 text-indigo-400" />
+          <p className="text-sm font-medium">Loading YouTube player...</p>
+        </div>
+      )}
+
+      {playerState === 'error' && (
+        <div className="absolute inset-0 bg-slate-950/95 flex flex-col items-center justify-center p-6 text-center gap-3 z-10">
+          <div className="p-3 bg-red-500/10 rounded-full text-red-400 border border-red-500/20">
+            <AlertTriangleIcon className="w-8 h-8" />
+          </div>
+          <h3 className="text-lg font-semibold text-slate-100">Unable to play video</h3>
+          <p className="text-sm text-slate-400 max-w-md">{errorMessage || 'YouTube video could not be loaded.'}</p>
+        </div>
+      )}
+    </div>
+  );
+});
+
+YouTubePlayer.displayName = 'YouTubePlayer';

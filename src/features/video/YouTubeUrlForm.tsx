@@ -1,0 +1,70 @@
+import React, { useState } from 'react';
+import { extractYouTubeVideoId } from './youtubeUrl';
+import { ArrowRightIcon, LinkIcon, YoutubeIcon, AlertCircleIcon } from '../../components/icons';
+
+interface YouTubeUrlFormProps {
+  onSubmit: (videoId: string, normalizedUrl: string) => void;
+  isLoading?: boolean;
+}
+
+export const YouTubeUrlForm: React.FC<YouTubeUrlFormProps> = ({ onSubmit, isLoading = false }) => {
+  const [urlInput, setUrlInput] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    const trimmed = urlInput.trim();
+    if (!trimmed) {
+      setError('Please paste a YouTube video URL.');
+      return;
+    }
+
+    const extracted = extractYouTubeVideoId(trimmed);
+    if (!extracted) {
+      setError('Invalid YouTube URL. Supported formats include youtube.com/watch?v=..., youtu.be/..., shorts/..., or embed/...');
+      return;
+    }
+
+    onSubmit(extracted.videoId, extracted.normalizedUrl);
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="w-full max-w-2xl mx-auto space-y-3">
+      <div className="relative flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2 bg-slate-900/90 rounded-2xl border border-slate-800/80 shadow-xl focus-within:border-indigo-500/50 focus-within:ring-2 focus-within:ring-indigo-500/20 transition-all">
+        <div className="flex items-center pl-3 pr-1 text-slate-400 gap-2.5">
+          <YoutubeIcon className="w-5 h-5 text-red-500 shrink-0" />
+          <LinkIcon className="w-4 h-4 text-slate-500 shrink-0 hidden sm:block" />
+        </div>
+        <input
+          type="text"
+          value={urlInput}
+          onChange={(e) => {
+            setUrlInput(e.target.value);
+            if (error) setError(null);
+          }}
+          placeholder="Paste a public YouTube video URL..."
+          className="flex-1 bg-transparent border-none text-slate-100 placeholder-slate-500 focus:outline-none px-2 py-3 text-base"
+          disabled={isLoading}
+          aria-label="Paste a public YouTube video URL"
+        />
+        <button
+          type="submit"
+          disabled={isLoading}
+          className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:hover:bg-indigo-600 text-white font-medium rounded-xl transition-all shadow-lg shadow-indigo-600/20 cursor-pointer disabled:cursor-not-allowed text-sm whitespace-nowrap"
+        >
+          <span>Start Learning</span>
+          <ArrowRightIcon className="w-4 h-4" />
+        </button>
+      </div>
+
+      {error && (
+        <div className="flex items-center gap-2 px-4 py-2 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-sm animate-in fade-in slide-in-from-top-1 duration-150">
+          <AlertCircleIcon className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+    </form>
+  );
+};

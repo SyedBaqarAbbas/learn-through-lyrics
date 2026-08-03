@@ -1,5 +1,7 @@
 import React from 'react';
 import type { SubtitleCue } from '../../types/transcript';
+import { WordHighlighter } from '../transcripts/WordHighlighter';
+import { useLearningStore } from '../../stores/useLearningStore';
 import { RotateCcwIcon, ChevronLeftIcon, ChevronRightIcon, PlayIcon, PauseIcon } from '../../components/icons';
 
 interface KaraokeModeProps {
@@ -23,6 +25,8 @@ export const KaraokeMode: React.FC<KaraokeModeProps> = ({
   onPrevLine,
   onNextLine,
 }) => {
+  const currentTimeMs = useLearningStore((state) => state.currentTimeMs);
+
   return (
     <div className="w-full space-y-6">
       {/* Main Karaoke View Container */}
@@ -40,10 +44,16 @@ export const KaraokeMode: React.FC<KaraokeModeProps> = ({
         )}
 
         {/* Active Karaoke Highlighted Line */}
-        <div className="relative py-3 px-6 rounded-2xl bg-indigo-950/80 border border-indigo-500/60 shadow-xl shadow-indigo-950/60 max-w-3xl">
+        <div className="relative py-4 px-6 rounded-2xl bg-indigo-950/80 border border-indigo-500/60 shadow-xl shadow-indigo-950/60 max-w-3xl">
           {currentCue ? (
-            <h2 className="text-2xl sm:text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-white via-indigo-100 to-indigo-300 leading-tight tracking-wide animate-in fade-in zoom-in-95 duration-150">
-              {currentCue.text}
+            <h2 className="text-2xl sm:text-4xl font-extrabold leading-relaxed tracking-wide animate-in fade-in zoom-in-95 duration-150">
+              <WordHighlighter
+                cue={currentCue}
+                currentTimeMs={currentTimeMs}
+                wordClassName="text-slate-300 transition-colors duration-150"
+                spokenWordClassName="text-indigo-200 font-semibold transition-colors duration-150"
+                activeWordClassName="text-amber-300 font-extrabold bg-amber-500/25 px-2.5 py-1 rounded-xl border-b-2 border-amber-400 shadow-lg shadow-amber-500/20 scale-110 inline-block transition-all duration-150"
+              />
             </h2>
           ) : (
             <p className="text-base text-slate-400 italic">Listening for next lyrics line...</p>

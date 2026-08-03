@@ -1,5 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import type { SubtitleCue } from '../../types/transcript';
+import { WordHighlighter } from './WordHighlighter';
+import { useLearningStore } from '../../stores/useLearningStore';
 import { PlayIcon, CheckIcon } from '../../components/icons';
 
 interface TranscriptViewProps {
@@ -26,6 +28,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
 }) => {
   const activeCueRef = useRef<HTMLDivElement | null>(null);
   const listContainerRef = useRef<HTMLDivElement | null>(null);
+  const currentTimeMs = useLearningStore((state) => state.currentTimeMs);
 
   // Auto-scroll active cue into view when activeCueIndex changes
   useEffect(() => {
@@ -89,7 +92,17 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
 
             {/* Cue display text */}
             <div className="flex-1 text-sm font-medium leading-relaxed">
-              {cue.text}
+              {isActive ? (
+                <WordHighlighter
+                  cue={cue}
+                  currentTimeMs={currentTimeMs}
+                  wordClassName="text-slate-300 transition-colors duration-150"
+                  spokenWordClassName="text-slate-100 transition-colors duration-150"
+                  activeWordClassName="text-amber-300 font-bold bg-amber-500/20 px-1 py-0.5 rounded border-b border-amber-400 transition-all duration-150"
+                />
+              ) : (
+                cue.text
+              )}
             </div>
 
             {/* Completed badge if exercise answered */}

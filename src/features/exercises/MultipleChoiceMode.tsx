@@ -3,7 +3,7 @@ import type { SubtitleCue } from '../../types/transcript';
 import type { DifficultyLevel } from '../../stores/useLearningStore';
 import { generateMultipleChoiceQuestion } from './exerciseGenerator';
 import { normalizeText } from '../transcripts/subtitleParser';
-import { RotateCcwIcon, CheckIcon, AlertCircleIcon, ArrowRightIcon, PlayIcon } from '../../components/icons';
+import { RotateCcwIcon, CheckIcon, AlertCircleIcon, ArrowRightIcon } from '../../components/icons';
 
 interface MultipleChoiceModeProps {
   currentCue: SubtitleCue | null;

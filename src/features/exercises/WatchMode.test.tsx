@@ -28,7 +28,8 @@ describe('WatchMode Component', () => {
       />
     );
 
-    expect(screen.getByText('Hello, world!')).toBeInTheDocument();
+    expect(screen.getByText('Hello,')).toBeInTheDocument();
+    expect(screen.getByText('world!')).toBeInTheDocument();
   });
 
   it('hides subtitle text when subtitlesVisible is false', () => {
@@ -47,7 +48,7 @@ describe('WatchMode Component', () => {
       />
     );
 
-    expect(screen.queryByText('Hello, world!')).not.toBeInTheDocument();
+    expect(screen.queryByText('Hello,')).not.toBeInTheDocument();
     expect(screen.getByText(/subtitles hidden/i)).toBeInTheDocument();
   });
 

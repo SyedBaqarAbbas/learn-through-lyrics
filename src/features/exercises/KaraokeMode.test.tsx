@@ -21,7 +21,8 @@ describe('KaraokeMode Component', () => {
       />
     );
 
-    expect(screen.getByText('Active Karaoke Line')).toBeInTheDocument();
+    expect(screen.getByText('Active')).toBeInTheDocument();
+    expect(screen.getByText('Karaoke')).toBeInTheDocument();
     expect(screen.getByText('Previous Line')).toBeInTheDocument();
     expect(screen.getByText('Next Line')).toBeInTheDocument();
   });

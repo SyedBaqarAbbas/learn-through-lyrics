@@ -20,7 +20,8 @@ describe('TranscriptView Component', () => {
     );
 
     expect(screen.getByText('First subtitle')).toBeInTheDocument();
-    expect(screen.getByText('Second subtitle')).toBeInTheDocument();
+    expect(screen.getByText('Second')).toBeInTheDocument();
+    expect(screen.getByText('subtitle')).toBeInTheDocument();
     expect(screen.getByText('00:04')).toBeInTheDocument();
   });
 

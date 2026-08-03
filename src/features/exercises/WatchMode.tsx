@@ -1,5 +1,7 @@
 import React from 'react';
 import type { SubtitleCue } from '../../types/transcript';
+import { WordHighlighter } from '../transcripts/WordHighlighter';
+import { useLearningStore } from '../../stores/useLearningStore';
 import { PlayIcon, PauseIcon, RotateCcwIcon, ChevronLeftIcon, ChevronRightIcon, SubtitlesIcon } from '../../components/icons';
 
 interface WatchModeProps {
@@ -29,14 +31,22 @@ export const WatchMode: React.FC<WatchModeProps> = ({
   onNextLine,
   onChangeSpeed,
 }) => {
+  const currentTimeMs = useLearningStore((state) => state.currentTimeMs);
+
   return (
     <div className="w-full space-y-4">
       {/* Active Subtitle Display Box */}
       <div className="relative p-6 sm:p-8 bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl flex flex-col items-center justify-center text-center min-h-[140px] transition-all">
         {subtitlesVisible ? (
           currentCue ? (
-            <p className="text-xl sm:text-2xl font-bold text-slate-100 leading-relaxed tracking-wide animate-in fade-in duration-150">
-              {currentCue.text}
+            <p className="text-xl sm:text-2xl font-bold leading-relaxed tracking-wide animate-in fade-in duration-150">
+              <WordHighlighter
+                cue={currentCue}
+                currentTimeMs={currentTimeMs}
+                wordClassName="text-slate-300 transition-colors duration-150"
+                spokenWordClassName="text-slate-100 font-semibold transition-colors duration-150"
+                activeWordClassName="text-amber-300 font-extrabold bg-amber-500/20 px-2 py-0.5 rounded-lg border-b-2 border-amber-400 shadow-md scale-105 inline-block transition-all duration-150"
+              />
             </p>
           ) : (
             <p className="text-sm text-slate-500 italic">Listening... (no subtitle at current timestamp)</p>

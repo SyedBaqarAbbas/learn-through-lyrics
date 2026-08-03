@@ -21,6 +21,7 @@ import {
   saveProgress,
   getProgress,
   importProjectFromJson,
+  exportProjectToJson,
   clearAllLocalData,
 } from './features/persistence/db';
 import { CopyrightNoticeModal } from './components/CopyrightNoticeModal';
@@ -30,6 +31,7 @@ import {
   SubtitlesIcon,
   UploadIcon,
   TrashIcon,
+  DownloadIcon,
   MaximizeIcon,
   MinimizeIcon,
   AlertTriangleIcon,
@@ -280,6 +282,20 @@ export function App() {
     }
   };
 
+  // Handle JSON file export
+  const handleExportProject = (proj: VideoProject) => {
+    const jsonStr = exportProjectToJson(proj);
+    const blob = new Blob([jsonStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `LTL-project-${proj.youtubeVideoId}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   // Answer Submit Callback (Auto-resume playback on correct answer)
   const handleAnswerSubmit = (isCorrect: boolean) => {
     const cue = getActiveCueState().currentCue;
@@ -383,14 +399,25 @@ export function App() {
             Legal Notice
           </button>
 
-          {view === 'workspace' && (
-            <button
-              onClick={() => setView('import')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold transition cursor-pointer"
-            >
-              <SubtitlesIcon className="w-4 h-4 text-indigo-400" />
-              <span className="hidden sm:inline">Import Subtitles</span>
-            </button>
+          {view === 'workspace' && project && (
+            <>
+              <button
+                onClick={() => setView('import')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold transition cursor-pointer"
+              >
+                <SubtitlesIcon className="w-4 h-4 text-indigo-400" />
+                <span className="hidden sm:inline">Import Subtitles</span>
+              </button>
+
+              <button
+                onClick={() => handleExportProject(project)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold shadow-md transition cursor-pointer"
+                title="Export & download project (.json)"
+              >
+                <DownloadIcon className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Download Project</span>
+              </button>
+            </>
           )}
 
           {/* Restore Project Backup (.json) */}
@@ -469,14 +496,25 @@ export function App() {
         {view === 'workspace' && project && (
           <div className="space-y-6">
             {/* Top Workspace Header Bar */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-slate-900/80 border border-slate-800 rounded-2xl shadow-lg">
-              <div>
-                <h2 className="text-base font-bold text-slate-100 truncate max-w-xl">
-                  {project.title || `YouTube Video (${project.youtubeVideoId})`}
-                </h2>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Track: <strong className="text-indigo-400">{activeTrack?.languageName}</strong> ({activeTrack?.cues.length} cues)
-                </p>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 bg-slate-900/80 border border-slate-800 rounded-2xl shadow-lg">
+              <div className="flex items-center justify-between gap-4 flex-1">
+                <div>
+                  <h2 className="text-base font-bold text-slate-100 truncate max-w-xl">
+                    {project.title || `YouTube Video (${project.youtubeVideoId})`}
+                  </h2>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Track: <strong className="text-indigo-400">{activeTrack?.languageName}</strong> ({activeTrack?.cues.length} cues)
+                  </p>
+                </div>
+
+                <button
+                  onClick={() => handleExportProject(project)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-indigo-300 rounded-xl text-xs font-semibold border border-slate-700/80 transition cursor-pointer shrink-0"
+                  title="Download project as a .json backup file"
+                >
+                  <DownloadIcon className="w-3.5 h-3.5 text-indigo-400" />
+                  <span>Download Project</span>
+                </button>
               </div>
 
               {/* Learning Mode Tabs */}

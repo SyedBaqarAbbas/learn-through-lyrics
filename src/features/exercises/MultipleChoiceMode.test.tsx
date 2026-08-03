@@ -87,7 +87,7 @@ describe('Multiple Choice Exercises', () => {
 
     expect(handleAnswer).toHaveBeenCalledWith(false);
     expect(wrongBtn.disabled).toBe(true);
-    expect(screen.getByText(/incorrect option! try another choice/i)).toBeInTheDocument();
+    expect(screen.getByText(/try another choice or listen to the line again/i)).toBeInTheDocument();
   });
 
   it('adjusts option choices count based on difficulty level', () => {
@@ -99,5 +99,28 @@ describe('Multiple Choice Exercises', () => {
 
     const qAdvanced = generateMultipleChoiceQuestion(allCues[0], allCues, 'advanced', 12345);
     expect(qAdvanced?.options).toHaveLength(6);
+  });
+
+  it('calculates target blank count using formula max(len(words) * pct, 1)', () => {
+    const longCue = {
+      id: 'c_long',
+      index: 0,
+      startMs: 1000,
+      endMs: 10000,
+      text: 'One two three four five six seven eight nine ten', // 10 words
+      normalizedText: 'one two three four five six seven eight nine ten',
+    };
+
+    const qBeginner = generateMultipleChoiceQuestion(longCue, allCues, 'beginner', 12345);
+    expect(qBeginner?.items).toHaveLength(1); // 10 * 0.1 = 1
+
+    const qIntermediate = generateMultipleChoiceQuestion(longCue, allCues, 'intermediate', 12345);
+    expect(qIntermediate?.items).toHaveLength(2); // 10 * 0.25 = 2.5 => 2
+
+    const qAdvanced = generateMultipleChoiceQuestion(longCue, allCues, 'advanced', 12345);
+    expect(qAdvanced?.items).toHaveLength(5); // 10 * 0.5 = 5
+
+    const qExpert = generateMultipleChoiceQuestion(longCue, allCues, 'expert', 12345);
+    expect(qExpert?.items).toHaveLength(10); // 10 * 1.0 = 10
   });
 });

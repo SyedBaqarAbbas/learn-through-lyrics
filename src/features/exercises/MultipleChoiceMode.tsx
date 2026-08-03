@@ -32,9 +32,10 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
   onNextLine,
   onReplayLine,
 }) => {
+  const [activeBlankIndex, setActiveBlankIndex] = useState(0);
+  const [solvedBlankIndices, setSolvedBlankIndices] = useState<Set<number>>(new Set());
   const [disabledOptions, setDisabledOptions] = useState<Set<number>>(new Set());
   const [isAnswered, setIsAnswered] = useState(false);
-  const [isCorrect, setIsCorrect] = useState(false);
   const [announcement, setAnnouncement] = useState('');
 
   const currentTimeMs = useLearningStore((state) => state.currentTimeMs);
@@ -44,55 +45,67 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
     return generateMultipleChoiceQuestion(currentCue, allCues, difficulty, seed);
   }, [currentCue, allCues, difficulty, seed]);
 
-  // Reset local state when current cue changes
+  // Reset state when current cue or difficulty changes
   useEffect(() => {
+    setActiveBlankIndex(0);
+    setSolvedBlankIndices(new Set());
     setDisabledOptions(new Set());
     setIsAnswered(false);
-    setIsCorrect(false);
     setAnnouncement('');
-  }, [currentCue?.id]);
+  }, [currentCue?.id, difficulty]);
+
+  const activeItem = question?.items?.[activeBlankIndex] || null;
 
   const handleSelectOption = (index: number) => {
-    if (isAnswered || disabledOptions.has(index) || !question) return;
+    if (isAnswered || disabledOptions.has(index) || !question || !activeItem) return;
 
-    const chosen = question.options[index];
-    const correct = normalizeText(chosen) === normalizeText(question.targetWord);
+    const chosen = activeItem.options[index];
+    const correct = normalizeText(chosen) === normalizeText(activeItem.targetWord);
 
     if (correct) {
-      setIsAnswered(true);
-      setIsCorrect(true);
-      setAnnouncement('Correct! You got it right.');
-      onAnswerSubmit(true);
+      const nextSolved = new Set(solvedBlankIndices);
+      nextSolved.add(activeItem.wordIndex);
+      setSolvedBlankIndices(nextSolved);
+      setDisabledOptions(new Set());
+
+      if (activeBlankIndex + 1 < question.items.length) {
+        setActiveBlankIndex((prev) => prev + 1);
+        setAnnouncement(`Correct! Solve blank ${activeBlankIndex + 2} of ${question.items.length}.`);
+      } else {
+        setIsAnswered(true);
+        setAnnouncement('Correct! You completed the sentence.');
+        onAnswerSubmit(true);
+      }
     } else {
       setDisabledOptions((prev) => {
         const next = new Set(prev);
         next.add(index);
         return next;
       });
-      setAnnouncement('Incorrect. Try another option!');
+      setAnnouncement('Incorrect option! Try another choice.');
       onAnswerSubmit(false);
     }
   };
 
-  // Keyboard shortcut listener 1-4
+  // Keyboard shortcut listener 1-4/6
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
 
-      if (!isAnswered && question) {
-        if (e.key === '1') handleSelectOption(0);
-        if (e.key === '2') handleSelectOption(1);
-        if (e.key === '3') handleSelectOption(2);
-        if (e.key === '4') handleSelectOption(3);
+      if (!isAnswered && question && activeItem) {
+        const num = parseInt(e.key, 10);
+        if (!isNaN(num) && num >= 1 && num <= activeItem.options.length) {
+          handleSelectOption(num - 1);
+        }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isAnswered, disabledOptions, question]);
+  }, [isAnswered, disabledOptions, question, activeItem]);
 
-  if (!currentCue || !question) {
+  if (!currentCue || !question || !activeItem) {
     return (
       <div className="p-8 text-center bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl space-y-4">
         <p className="text-slate-400">Waiting for a subtitle line to practice...</p>
@@ -108,20 +121,17 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
   }
 
   const accuracy = totalAttempts > 0 ? Math.round((correctAnswers / totalAttempts) * 100) : 0;
-
-  // Split cue text into words for progressive karaoke highlighting
   const words = currentCue.text.split(/\s+/).filter(Boolean);
   const activeWordIndex = calculateActiveWordIndex(currentCue, currentTimeMs, words.length);
-  const targetNorm = normalizeText(question.targetWord);
 
   return (
     <div className="w-full space-y-6">
-      {/* Screen Reader Live Announcement */}
+      {/* Accessibility Announcement */}
       <div className="sr-only" role="status" aria-live="polite">
         {announcement}
       </div>
 
-      {/* Question Masked Sentence Display Card with Word-by-Word Timing */}
+      {/* Question Sentence Card */}
       <div className="p-8 bg-slate-900/90 border border-slate-800 rounded-3xl shadow-2xl flex flex-col items-center justify-center text-center gap-4 min-h-[160px]">
         <div className="flex flex-wrap items-center justify-between w-full text-xs text-slate-400 pb-2 border-b border-slate-800/80 gap-2">
           <span className="flex items-center gap-2">
@@ -134,9 +144,13 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
                 ? 'bg-purple-500/20 text-purple-300 border-purple-500/40'
                 : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
             }`}>
-              {difficulty} ({question.options.length} choices)
+              {difficulty} ({question.items.length} {question.items.length === 1 ? 'blank' : 'blanks'})
             </span>
-            <span className="text-slate-400">Select an option to proceed</span>
+            <span className="text-slate-400">
+              {question.items.length > 1
+                ? `Blank ${activeBlankIndex + 1} of ${question.items.length}`
+                : 'Select an option to proceed'}
+            </span>
           </span>
           <div className="flex items-center gap-3">
             <span className="font-mono">Score: <strong className="text-indigo-400">{score}</strong></span>
@@ -144,29 +158,31 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
           </div>
         </div>
 
+        {/* Masked Sentence with Progressive Karaoke & Multi-Blank Rendering */}
         <p className="text-xl sm:text-3xl font-extrabold text-slate-100 leading-relaxed tracking-wide">
           {words.map((word, idx) => {
-            const isTarget = normalizeText(word) === targetNorm;
-            const isActive = idx === activeWordIndex;
-            const isSpoken = idx < activeWordIndex;
+            const isTarget = question.targetIndices.has(idx);
+            const isSolved = solvedBlankIndices.has(idx);
+            const isActiveBlank = activeItem.wordIndex === idx;
+            const isActivePlaying = idx === activeWordIndex;
 
             if (isTarget) {
               return (
                 <React.Fragment key={idx}>
                   <span
                     className={`mx-1 px-3 py-0.5 rounded-lg border font-mono underline underline-offset-4 decoration-2 inline-block transition-all duration-150 ${
-                      isAnswered
-                        ? isActive
+                      isSolved
+                        ? isActivePlaying
                           ? 'bg-amber-500/30 text-amber-300 border-amber-400 scale-110 shadow-lg decoration-amber-400'
-                          : isSpoken
-                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50 decoration-emerald-400'
-                          : 'bg-emerald-950 text-emerald-300 border-emerald-500/40 decoration-emerald-400'
-                        : isActive
-                        ? 'bg-amber-500/30 text-amber-300 border-amber-400 scale-110 shadow-lg ring-2 ring-amber-400/50 animate-pulse decoration-amber-400'
-                        : 'bg-indigo-950 text-indigo-300 border-indigo-500/50 decoration-indigo-400'
+                          : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50 decoration-emerald-400'
+                        : isActiveBlank
+                        ? isActivePlaying
+                          ? 'bg-amber-500/30 text-amber-300 border-amber-400 scale-110 shadow-lg ring-2 ring-amber-400/50 animate-pulse decoration-amber-400'
+                          : 'bg-indigo-950 text-indigo-300 border-indigo-500/50 decoration-indigo-400'
+                        : 'bg-slate-950/60 text-slate-500 border-slate-800 decoration-slate-700'
                     }`}
                   >
-                    {isAnswered ? question.targetWord : '____'}
+                    {isSolved ? word : '____'}
                   </span>
                   {idx < words.length - 1 && ' '}
                 </React.Fragment>
@@ -177,9 +193,9 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
               <React.Fragment key={idx}>
                 <span
                   className={
-                    isActive
+                    isActivePlaying
                       ? 'text-amber-300 font-extrabold bg-amber-500/20 px-2 py-0.5 rounded-lg border-b-2 border-amber-400 shadow-md scale-105 inline-block transition-all duration-150'
-                      : isSpoken
+                      : idx < activeWordIndex
                       ? 'text-slate-100 font-semibold transition-colors duration-150'
                       : 'text-slate-300 transition-colors duration-150'
                   }
@@ -206,17 +222,14 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
         )}
       </div>
 
-      {/* 4 Multiple Choice Options Grid */}
+      {/* Multiple Choice Options Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {question.options.map((option, index) => {
+        {activeItem.options.map((option, index) => {
           const isDisabledOption = disabledOptions.has(index);
-          const isRight = isAnswered && index === question.correctOptionIndex;
 
           let optionStyle = 'bg-slate-900/90 border-slate-800 text-slate-200 hover:bg-slate-800 hover:border-slate-700 cursor-pointer';
 
-          if (isRight) {
-            optionStyle = 'bg-emerald-950/80 border-emerald-500 text-emerald-200 ring-2 ring-emerald-500/40 cursor-default';
-          } else if (isDisabledOption) {
+          if (isDisabledOption) {
             optionStyle = 'bg-red-950/50 border-red-500/50 text-red-300/70 line-through cursor-not-allowed opacity-60';
           } else if (isAnswered) {
             optionStyle = 'bg-slate-900/40 border-slate-800/40 text-slate-600 cursor-default';
@@ -232,21 +245,18 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
               <span className={`flex items-center justify-center w-7 h-7 rounded-xl text-xs font-mono font-bold border ${
                 isDisabledOption
                   ? 'bg-red-950/60 border-red-500/40 text-red-400'
-                  : isRight
-                  ? 'bg-emerald-900/80 border-emerald-500 text-emerald-300'
                   : 'bg-slate-800/80 border-slate-700 text-slate-400'
               }`}>
                 {index + 1}
               </span>
               <span className="flex-1">{option}</span>
-              {isRight && <CheckIcon className="w-5 h-5 text-emerald-400 shrink-0" />}
               {isDisabledOption && <AlertCircleIcon className="w-5 h-5 text-red-400/80 shrink-0" />}
             </button>
           );
         })}
       </div>
 
-      {/* Action Controls: Replay Audio & Next Line */}
+      {/* Action Controls */}
       <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
         <button
           onClick={onReplayLine}

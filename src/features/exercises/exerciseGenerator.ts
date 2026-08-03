@@ -74,8 +74,33 @@ export function getDistractorCount(difficulty: DifficultyLevel): number {
   }
 }
 
+export function getBlankCount(wordCount: number, difficulty: DifficultyLevel): number {
+  if (wordCount <= 0) return 0;
+  const pct = getBlankPercentage(difficulty);
+  return Math.max(1, Math.floor(wordCount * pct));
+}
+
+export interface MultipleChoiceBlankItem {
+  wordIndex: number;
+  targetWord: string;
+  options: string[];
+  correctOptionIndex: number;
+}
+
+export interface MultipleChoiceBlank {
+  cueId: string;
+  originalText: string;
+  maskedText: string;
+  targetWord: string;
+  targetWordIndex: number;
+  options: string[];
+  correctOptionIndex: number;
+  targetIndices: Set<number>;
+  items: MultipleChoiceBlankItem[];
+}
+
 /**
- * Generates a multiple choice question for a specific subtitle cue.
+ * Generates a multiple choice question for a specific subtitle cue based on difficulty level formula.
  */
 export function generateMultipleChoiceQuestion(
   cue: SubtitleCue,
@@ -90,93 +115,100 @@ export function generateMultipleChoiceQuestion(
 
   const rawTokens = cue.text.split(/(\s+|[^\p{L}\p{N}]+)/gu).filter(Boolean);
   
-  // Find eligible word tokens based on difficulty
+  // Find eligible word tokens
   const wordTokenIndices: number[] = [];
   for (let i = 0; i < rawTokens.length; i++) {
     const token = rawTokens[i];
     const norm = normalizeText(token);
-    if (norm.length === 0) continue;
-
-    if (difficulty === 'beginner') {
-      // Beginner prefers simpler/shorter words
-      if (norm.length >= 3 && norm.length <= 6) wordTokenIndices.push(i);
-    } else if (difficulty === 'advanced' || difficulty === 'expert') {
-      // Advanced/Expert prefers longer or key words
-      if (norm.length >= 4) wordTokenIndices.push(i);
-    } else {
-      // Intermediate accepts words >= 2 chars
-      if (norm.length >= 2) wordTokenIndices.push(i);
-    }
-  }
-
-  // Fallback if no words match strict length filter
-  if (wordTokenIndices.length === 0) {
-    for (let i = 0; i < rawTokens.length; i++) {
-      if (normalizeText(rawTokens[i]).length > 0) {
-        wordTokenIndices.push(i);
-      }
+    if (norm.length > 0) {
+      wordTokenIndices.push(i);
     }
   }
 
   if (wordTokenIndices.length === 0) return null;
 
-  // Pick target word index deterministically
-  const selectedTokenIdxIdx = Math.floor(prng() * wordTokenIndices.length);
-  const targetTokenIdx = wordTokenIndices[selectedTokenIdxIdx];
-  const targetRaw = rawTokens[targetTokenIdx];
-  const targetWord = targetRaw.replace(/[^\p{L}\p{N}']/gu, '');
+  // Calculate target blank count using formula: max(floor(len(words) * percentage), 1)
+  const targetCount = getBlankCount(wordTokenIndices.length, difficulty);
 
-  if (!targetWord) return null;
+  // Pick target word indices deterministically
+  const candidateIndices = [...wordTokenIndices];
+  const selectedTokenIndices: number[] = [];
 
-  // Build masked text
-  const maskedTokens = [...rawTokens];
-  maskedTokens[targetTokenIdx] = '____';
-  const maskedText = maskedTokens.join('');
+  while (selectedTokenIndices.length < targetCount && candidateIndices.length > 0) {
+    const randIdx = Math.floor(prng() * candidateIndices.length);
+    const chosenTokenIdx = candidateIndices.splice(randIdx, 1)[0];
+    selectedTokenIndices.push(chosenTokenIdx);
+  }
 
-  // Collect distractors from transcript
+  // Sort selected token indices in sentence order
+  selectedTokenIndices.sort((a, b) => a - b);
+
   const allVocab = extractTranscriptVocabulary(allCues);
-  const normTarget = normalizeText(targetWord);
-
   const targetDistractorCount = getDistractorCount(difficulty);
-
-  const eligibleDistractors = allVocab.filter(
-    (w) => normalizeText(w) !== normTarget && Math.abs(w.length - normTarget.length) <= (difficulty === 'expert' ? 2 : 4)
-  );
-
-  // Fallback distractors if transcript vocab is small
   const fallbackDistractors = [
     'the', 'with', 'from', 'have', 'more', 'this', 'that', 'know', 'love', 'time',
     'make', 'good', 'just', 'look', 'think', 'come', 'where', 'people', 'sound', 'light'
   ];
-  const pool = [...eligibleDistractors, ...fallbackDistractors].filter(
-    (w, idx, self) => self.indexOf(w) === idx && normalizeText(w) !== normTarget
-  );
 
-  // Pick distractors matching target count
-  const distractors: string[] = [];
-  while (distractors.length < targetDistractorCount && pool.length > 0) {
-    const randIdx = Math.floor(prng() * pool.length);
-    const chosen = pool.splice(randIdx, 1)[0];
-    distractors.push(chosen);
+  const items: MultipleChoiceBlankItem[] = [];
+  const targetIndicesSet = new Set<number>();
+
+  for (const tokenIdx of selectedTokenIndices) {
+    targetIndicesSet.add(tokenIdx);
+    const targetRaw = rawTokens[tokenIdx];
+    const targetWord = targetRaw.replace(/[^\p{L}\p{N}']/gu, '');
+    if (!targetWord) continue;
+
+    const normTarget = normalizeText(targetWord);
+    const eligibleDistractors = allVocab.filter(
+      (w) => normalizeText(w) !== normTarget && Math.abs(w.length - normTarget.length) <= (difficulty === 'expert' ? 2 : 4)
+    );
+
+    const pool = [...eligibleDistractors, ...fallbackDistractors].filter(
+      (w, idx, self) => self.indexOf(w) === idx && normalizeText(w) !== normTarget
+    );
+
+    const distractors: string[] = [];
+    while (distractors.length < targetDistractorCount && pool.length > 0) {
+      const randIdx = Math.floor(prng() * pool.length);
+      const chosen = pool.splice(randIdx, 1)[0];
+      distractors.push(chosen);
+    }
+
+    const options = [targetWord, ...distractors];
+    for (let i = options.length - 1; i > 0; i--) {
+      const j = Math.floor(prng() * (i + 1));
+      [options[i], options[j]] = [options[j], options[i]];
+    }
+
+    items.push({
+      wordIndex: tokenIdx,
+      targetWord,
+      options,
+      correctOptionIndex: options.indexOf(targetWord),
+    });
   }
 
-  // Combine target and distractors and shuffle
-  const options = [targetWord, ...distractors];
-  // Fisher-Yates shuffle with PRNG
-  for (let i = options.length - 1; i > 0; i--) {
-    const j = Math.floor(prng() * (i + 1));
-    [options[i], options[j]] = [options[j], options[i]];
-  }
+  if (items.length === 0) return null;
 
-  const correctOptionIndex = options.indexOf(targetWord);
+  // Build masked text representation
+  const maskedTokens = [...rawTokens];
+  for (const idx of selectedTokenIndices) {
+    maskedTokens[idx] = '____';
+  }
+  const maskedText = maskedTokens.join('');
+
+  const firstItem = items[0];
 
   return {
     cueId: cue.id,
     originalText: cue.text,
     maskedText,
-    targetWord,
-    targetWordIndex: targetTokenIdx,
-    options,
-    correctOptionIndex,
+    targetWord: firstItem.targetWord,
+    targetWordIndex: firstItem.wordIndex,
+    options: firstItem.options,
+    correctOptionIndex: firstItem.correctOptionIndex,
+    targetIndices: targetIndicesSet,
+    items,
   };
 }

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { SubtitleCue } from '../../types/transcript';
-import { DifficultyLevel } from '../../stores/useLearningStore';
+import type { SubtitleCue } from '../../types/transcript';
+import type { DifficultyLevel } from '../../stores/useLearningStore';
 import { generateMultipleChoiceQuestion } from './exerciseGenerator';
 import { normalizeText } from '../transcripts/subtitleParser';
 import { RotateCcwIcon, CheckIcon, AlertCircleIcon, ArrowRightIcon } from '../../components/icons';

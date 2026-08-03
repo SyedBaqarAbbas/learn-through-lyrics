@@ -1,5 +1,5 @@
 import React from 'react';
-import { VideoProject } from '../../types/transcript';
+import type { VideoProject } from '../../types/transcript';
 import { PlayIcon, TrashIcon, DownloadIcon, YoutubeIcon } from '../../components/icons';
 import { exportProjectToJson } from './db';
 

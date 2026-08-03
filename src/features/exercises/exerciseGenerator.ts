@@ -1,5 +1,5 @@
-import { SubtitleCue } from '../../types/transcript';
-import { DifficultyLevel } from '../../stores/useLearningStore';
+import type { SubtitleCue } from '../../types/transcript';
+import type { DifficultyLevel } from '../../stores/useLearningStore';
 import { normalizeText } from '../transcripts/subtitleParser';
 
 export interface MultipleChoiceBlank {

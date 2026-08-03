@@ -1,6 +1,6 @@
 import React from 'react';
-import { SubtitleCue } from '../../types/transcript';
-import { RepeatModeState } from '../../stores/useLearningStore';
+import type { SubtitleCue } from '../../types/transcript';
+import type { RepeatModeState } from '../../stores/useLearningStore';
 import { RepeatIcon, RotateCcwIcon, ChevronLeftIcon, ChevronRightIcon } from '../../components/icons';
 
 export const CUE_REPLAY_LEAD_IN_MS = 250;

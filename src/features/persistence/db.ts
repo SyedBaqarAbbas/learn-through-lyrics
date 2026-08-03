@@ -1,5 +1,6 @@
-import { openDB, DBSchema, IDBPDatabase } from 'idb';
-import { VideoProject } from '../../types/transcript';
+import { openDB } from 'idb';
+import type { DBSchema, IDBPDatabase } from 'idb';
+import type { VideoProject } from '../../types/transcript';
 import { z } from 'zod';
 
 export interface SavedProjectProgress {

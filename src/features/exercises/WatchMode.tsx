@@ -1,5 +1,5 @@
 import React from 'react';
-import { SubtitleCue } from '../../types/transcript';
+import type { SubtitleCue } from '../../types/transcript';
 import { PlayIcon, PauseIcon, RotateCcwIcon, ChevronLeftIcon, ChevronRightIcon, SubtitlesIcon } from '../../components/icons';
 
 interface WatchModeProps {

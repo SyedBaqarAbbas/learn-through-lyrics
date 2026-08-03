@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import { VideoProject, SubtitleTrack, SubtitleCue, ActiveCueState } from '../types/transcript';
-import { PlayerState } from '../types/player';
+import type { VideoProject, SubtitleTrack, ActiveCueState } from '../types/transcript';
+import type { PlayerState } from '../types/player';
 
 export type LearningMode = 'watch' | 'karaoke' | 'multiple-choice' | 'typing';
 export type DifficultyLevel = 'beginner' | 'intermediate' | 'advanced' | 'expert';

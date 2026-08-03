@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { SubtitleTrack } from '../../types/transcript';
+import type { SubtitleTrack } from '../../types/transcript';
 import { parseSubtitleFile, MAX_SUBTITLE_FILE_SIZE } from './subtitleParser';
 import {
   ExternalLinkIcon,

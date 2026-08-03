@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { SubtitleCue } from '../../types/transcript';
+import type { SubtitleCue } from '../../types/transcript';
 import { PlayIcon, CheckIcon } from '../../components/icons';
 
 interface TranscriptViewProps {

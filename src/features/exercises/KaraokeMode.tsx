@@ -1,5 +1,5 @@
 import React from 'react';
-import { SubtitleCue } from '../../types/transcript';
+import type { SubtitleCue } from '../../types/transcript';
 import { RotateCcwIcon, ChevronLeftIcon, ChevronRightIcon, PlayIcon, PauseIcon } from '../../components/icons';
 
 interface KaraokeModeProps {

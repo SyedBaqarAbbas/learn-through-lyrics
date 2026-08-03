@@ -1,122 +1,569 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
-import './App.css'
+import { useEffect, useRef, useState, useCallback } from 'react';
+import { PRODUCT_NAME, PRODUCT_FULL_NAME, PRODUCT_TAGLINE } from './config/branding';
+import { useLearningStore } from './stores/useLearningStore';
+import type { LearningMode, DifficultyLevel } from './stores/useLearningStore';
+import { YouTubeUrlForm } from './features/video/YouTubeUrlForm';
+import { YouTubePlayer } from './features/video/YouTubePlayer';
+import { SubtitleImportPanel } from './features/transcripts/SubtitleImportPanel';
+import { TranscriptView } from './features/transcripts/TranscriptView';
+import { WatchMode } from './features/exercises/WatchMode';
+import { KaraokeMode } from './features/exercises/KaraokeMode';
+import { MultipleChoiceMode } from './features/exercises/MultipleChoiceMode';
+import { TypingMode } from './features/exercises/TypingMode';
+import { LineRepeatControls, CUE_REPLAY_LEAD_IN_MS } from './features/exercises/LineRepeatControls';
+import { RecentProjectsList } from './features/persistence/RecentProjectsList';
+import type { VideoPlayerAdapter } from './types/player';
+import type { VideoProject, SubtitleTrack, SubtitleCue } from './types/transcript';
+import {
+  saveProject,
+  getAllProjects,
+  deleteProject,
+  saveProgress,
+  getProgress,
+  importProjectFromJson,
+  clearAllLocalData,
+} from './features/persistence/db';
+import {
+  YoutubeIcon,
+  SubtitlesIcon,
+  UploadIcon,
+  TrashIcon,
+} from './components/icons';
 
-function App() {
-  const [count, setCount] = useState(0)
+type ViewMode = 'home' | 'import' | 'workspace';
+
+export function App() {
+  const [view, setView] = useState<ViewMode>('home');
+  const [activeUrl, setActiveUrl] = useState<string>('');
+  const [activeVideoId, setActiveVideoId] = useState<string>('');
+  const [recentProjects, setRecentProjects] = useState<VideoProject[]>([]);
+
+  const playerAdapterRef = useRef<VideoPlayerAdapter | null>(null);
+
+  const {
+    project,
+    mode,
+    difficulty,
+    subtitlesVisible,
+    playbackSpeed,
+    playerState,
+    activeCueIndex,
+    repeatMode,
+    score,
+    completedCueIds,
+    totalAttempts,
+    correctAnswers,
+    exerciseSeed,
+    setProject,
+    setMode,
+    setDifficulty,
+    setSubtitlesVisible,
+    setPlaybackSpeed,
+    setPlayerState,
+    setCurrentTimeMs,
+    setRepeatMode,
+    recordAnswer,
+    getActiveTrack,
+    getActiveCueState,
+  } = useLearningStore();
+
+  // Load saved projects on initial render
+  const refreshProjects = useCallback(async () => {
+    try {
+      const list = await getAllProjects();
+      setRecentProjects(list);
+    } catch {
+      // IndexedDB fallback
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshProjects();
+  }, [refreshProjects]);
+
+  // Handle URL submission on Home View
+  const handleUrlSubmit = (videoId: string, normalizedUrl: string) => {
+    setActiveVideoId(videoId);
+    setActiveUrl(normalizedUrl);
+    setView('import');
+  };
+
+  // Handle Track Imported
+  const handleTrackImported = async (track: SubtitleTrack) => {
+    const newProject: VideoProject = {
+      id: `proj-${activeVideoId}-${Date.now()}`,
+      youtubeVideoId: activeVideoId,
+      youtubeUrl: activeUrl,
+      title: `YouTube Video (${activeVideoId})`,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      tracks: [track],
+    };
+
+    await saveProject(newProject);
+    setProject(newProject);
+    setView('workspace');
+    refreshProjects();
+  };
+
+  // Handle selecting recent project
+  const handleSelectRecentProject = async (selected: VideoProject) => {
+    setProject(selected);
+    setActiveVideoId(selected.youtubeVideoId);
+    setActiveUrl(selected.youtubeUrl);
+
+    // Restore saved progress if available
+    try {
+      const saved = await getProgress(selected.id);
+      if (saved) {
+        if (saved.mode) setMode(saved.mode as LearningMode);
+        if (saved.difficulty) setDifficulty(saved.difficulty as DifficultyLevel);
+      }
+    } catch {
+      // ignore
+    }
+
+    setView('workspace');
+  };
+
+  // Handle deleting project
+  const handleDeleteProject = async (projectId: string) => {
+    await deleteProject(projectId);
+    if (project?.id === projectId) {
+      setProject(null);
+      setView('home');
+    }
+    refreshProjects();
+  };
+
+  // Handle JSON file import
+  const handleJsonImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      try {
+        const text = event.target?.result as string;
+        const { project: importedProj } = importProjectFromJson(text);
+        await saveProject(importedProj);
+        setProject(importedProj);
+        setActiveVideoId(importedProj.youtubeVideoId);
+        setActiveUrl(importedProj.youtubeUrl);
+        setView('workspace');
+        refreshProjects();
+      } catch (err) {
+        alert(err instanceof Error ? err.message : 'Failed to import JSON project.');
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  // Playback polling loop (100ms interval when video is playing)
+  useEffect(() => {
+    if (view !== 'workspace' || !playerAdapterRef.current) return;
+
+    const interval = setInterval(() => {
+      if (playerAdapterRef.current && playerState === 'playing') {
+        const seconds = playerAdapterRef.current.getCurrentTime();
+        const timeMs = Math.round(seconds * 1000);
+        setCurrentTimeMs(timeMs);
+
+        // Handle Line Repeat Mode looping
+        const currentCue = getActiveCueState().currentCue;
+        if (currentCue && repeatMode.mode !== 'off') {
+          if (timeMs >= currentCue.endMs) {
+            if (repeatMode.mode === 'once') {
+              playerAdapterRef.current.seekTo((currentCue.startMs - CUE_REPLAY_LEAD_IN_MS) / 1000);
+              setRepeatMode({ mode: 'off', count: 0 });
+            } else if (repeatMode.mode === 'three') {
+              if (repeatMode.count > 1) {
+                playerAdapterRef.current.seekTo((currentCue.startMs - CUE_REPLAY_LEAD_IN_MS) / 1000);
+                setRepeatMode({ mode: 'three', count: repeatMode.count - 1 });
+              } else {
+                setRepeatMode({ mode: 'off', count: 0 });
+              }
+            } else if (repeatMode.mode === 'loop') {
+              playerAdapterRef.current.seekTo((currentCue.startMs - CUE_REPLAY_LEAD_IN_MS) / 1000);
+            }
+          }
+        }
+      }
+    }, 100);
+
+    return () => clearInterval(interval);
+  }, [view, playerState, repeatMode, getActiveCueState, setCurrentTimeMs, setRepeatMode]);
+
+  // Auto-save project progress to IndexedDB
+  useEffect(() => {
+    if (project && view === 'workspace') {
+      saveProgress({
+        projectId: project.id,
+        mode,
+        difficulty,
+        activeCueIndex,
+        currentTimeMs: useLearningStore.getState().currentTimeMs,
+        score,
+        totalAttempts,
+        correctAnswers,
+        completedCueIds: Array.from(completedCueIds),
+        updatedAt: new Date().toISOString(),
+      });
+    }
+  }, [project, view, mode, difficulty, activeCueIndex, score, totalAttempts, correctAnswers, completedCueIds]);
+
+  // Navigation handlers
+  const handleSeekToCue = (cue: SubtitleCue) => {
+    if (playerAdapterRef.current) {
+      playerAdapterRef.current.seekTo(cue.startMs / 1000);
+      playerAdapterRef.current.play();
+    }
+  };
+
+  const handleReplayLine = (leadInMs: number = 0) => {
+    const cue = getActiveCueState().currentCue;
+    if (cue && playerAdapterRef.current) {
+      const seekTime = Math.max(0, cue.startMs - leadInMs) / 1000;
+      playerAdapterRef.current.seekTo(seekTime);
+      playerAdapterRef.current.play();
+    }
+  };
+
+  const handlePrevLine = () => {
+    const prev = getActiveCueState().previousCue;
+    if (prev && playerAdapterRef.current) {
+      playerAdapterRef.current.seekTo(prev.startMs / 1000);
+      playerAdapterRef.current.play();
+    }
+  };
+
+  const handleNextLine = () => {
+    const next = getActiveCueState().nextCue;
+    if (next && playerAdapterRef.current) {
+      playerAdapterRef.current.seekTo(next.startMs / 1000);
+      playerAdapterRef.current.play();
+    }
+  };
+
+  const handleTogglePlay = () => {
+    if (!playerAdapterRef.current) return;
+    if (playerState === 'playing') {
+      playerAdapterRef.current.pause();
+    } else {
+      playerAdapterRef.current.play();
+    }
+  };
+
+  const handleChangeSpeed = (speed: number) => {
+    setPlaybackSpeed(speed);
+    if (playerAdapterRef.current) {
+      playerAdapterRef.current.setPlaybackRate(speed);
+    }
+  };
+
+  // Answer Submit Callback (Auto-resume playback on correct answer)
+  const handleAnswerSubmit = (isCorrect: boolean) => {
+    const cue = getActiveCueState().currentCue;
+    if (cue) {
+      recordAnswer(cue.id, isCorrect);
+      if (isCorrect && playerAdapterRef.current) {
+        setTimeout(() => {
+          playerAdapterRef.current?.play();
+        }, 1200);
+      }
+    }
+  };
+
+  // Keyboard Shortcuts Listener
+  useEffect(() => {
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        handleTogglePlay();
+      } else if (e.key === 'r' || e.key === 'R') {
+        handleReplayLine(CUE_REPLAY_LEAD_IN_MS);
+      } else if (e.key === 'ArrowLeft') {
+        handlePrevLine();
+      } else if (e.key === 'ArrowRight') {
+        handleNextLine();
+      } else if (e.key === 'c' || e.key === 'C') {
+        setSubtitlesVisible(!subtitlesVisible);
+      }
+    };
+
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, [playerState, subtitlesVisible, getActiveCueState]);
+
+  const activeTrack = getActiveTrack();
+  const { currentCue, previousCue, nextCue } = getActiveCueState();
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
+      {/* App Header */}
+      <header className="sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-slate-800/80 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-xl">
+        <div
+          onClick={() => setView('home')}
+          className="flex items-center gap-3 cursor-pointer group"
         >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+          <div className="p-2 bg-gradient-to-tr from-indigo-600 to-purple-600 rounded-xl text-white shadow-lg shadow-indigo-600/30 group-hover:scale-105 transition">
+            <YoutubeIcon className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-xl font-extrabold tracking-tight text-white">{PRODUCT_NAME}</span>
+              <span className="text-xs text-indigo-400 font-medium px-2 py-0.5 rounded-full bg-indigo-500/10 border border-indigo-500/20 hidden sm:inline-block">
+                MVP
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-400 hidden sm:block">{PRODUCT_FULL_NAME}</p>
+          </div>
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+        {/* Action Controls & Navigation */}
+        <div className="flex items-center gap-3">
+          {view === 'workspace' && (
+            <button
+              onClick={() => setView('import')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold transition cursor-pointer"
+            >
+              <SubtitlesIcon className="w-4 h-4 text-indigo-400" />
+              <span className="hidden sm:inline">Import Subtitles</span>
+            </button>
+          )}
+
+          {/* Import JSON file */}
+          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold transition cursor-pointer">
+            <UploadIcon className="w-3.5 h-3.5 text-indigo-400" />
+            <span className="hidden sm:inline">Import JSON</span>
+            <input type="file" accept=".json" onChange={handleJsonImport} className="hidden" />
+          </label>
+
+          {/* Clear All Data */}
+          <button
+            onClick={async () => {
+              if (confirm('Clear all local saved projects and progress?')) {
+                await clearAllLocalData();
+                setProject(null);
+                setView('home');
+                refreshProjects();
+              }
+            }}
+            className="p-2 text-slate-500 hover:text-red-400 hover:bg-slate-900 rounded-xl transition cursor-pointer"
+            title="Clear all local data"
+          >
+            <TrashIcon className="w-4 h-4" />
+          </button>
+        </div>
+      </header>
+
+      {/* Main Content Area */}
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+        {/* VIEW 1: HOME */}
+        {view === 'home' && (
+          <div className="space-y-12 py-8">
+            <div className="text-center space-y-4 max-w-3xl mx-auto">
+              <h1 className="text-3xl sm:text-5xl font-black text-slate-100 tracking-tight leading-tight">
+                Master Any Language Through <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">Song Lyrics & Videos</span>
+              </h1>
+              <p className="text-base sm:text-lg text-slate-400 font-normal max-w-2xl mx-auto">
+                {PRODUCT_TAGLINE} Paste a YouTube URL, import subtitles, and practice listening through interactive synchronized modes.
+              </p>
+
+              <div className="pt-4">
+                <YouTubeUrlForm onSubmit={handleUrlSubmit} />
+              </div>
+            </div>
+
+            {/* Recent Projects Section */}
+            <RecentProjectsList
+              projects={recentProjects}
+              onSelectProject={handleSelectRecentProject}
+              onDeleteProject={handleDeleteProject}
+            />
+          </div>
+        )}
+
+        {/* VIEW 2: IMPORT SUBTITLES */}
+        {view === 'import' && (
+          <div className="py-6 space-y-6">
+            <SubtitleImportPanel
+              youtubeUrl={activeUrl || `https://www.youtube.com/watch?v=${activeVideoId}`}
+              onTrackImported={handleTrackImported}
+              onCancel={project ? () => setView('workspace') : undefined}
+            />
+          </div>
+        )}
+
+        {/* VIEW 3: LEARNING WORKSPACE */}
+        {view === 'workspace' && project && (
+          <div className="space-y-6">
+            {/* Top Workspace Header Bar */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-slate-900/80 border border-slate-800 rounded-2xl shadow-lg">
+              <div>
+                <h2 className="text-base font-bold text-slate-100 truncate max-w-xl">
+                  {project.title || `YouTube Video (${project.youtubeVideoId})`}
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Track: <strong className="text-indigo-400">{activeTrack?.languageName}</strong> ({activeTrack?.cues.length} cues)
+                </p>
+              </div>
+
+              {/* Learning Mode Tabs */}
+              <div className="flex flex-wrap items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                {(['watch', 'karaoke', 'multiple-choice', 'typing'] as LearningMode[]).map((m) => (
+                  <button
+                    key={m}
+                    onClick={() => setMode(m)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition cursor-pointer ${
+                      mode === m
+                        ? 'bg-indigo-600 text-white shadow-md'
+                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+                    }`}
+                  >
+                    {m.replace('-', ' ')}
+                  </button>
+                ))}
+              </div>
+
+              {/* Difficulty selector for exercise modes */}
+              {(mode === 'multiple-choice' || mode === 'typing') && (
+                <div className="flex items-center gap-1 text-xs">
+                  <span className="text-slate-400 font-medium">Difficulty:</span>
+                  <select
+                    value={difficulty}
+                    onChange={(e) => setDifficulty(e.target.value as DifficultyLevel)}
+                    className="bg-slate-950 border border-slate-800 text-indigo-300 rounded-lg px-2 py-1 text-xs font-semibold focus:outline-none"
+                  >
+                    <option value="beginner">Beginner (10%)</option>
+                    <option value="intermediate">Intermediate (25%)</option>
+                    <option value="advanced">Advanced (50%)</option>
+                    <option value="expert">Expert (100%)</option>
+                  </select>
+                </div>
+              )}
+            </div>
+
+            {/* Desktop & Mobile Responsive 2-Column Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* Left Column: Player & Active Mode Area */}
+              <div className="lg:col-span-7 space-y-6">
+                {/* Embedded YouTube Player */}
+                <YouTubePlayer
+                  videoId={project.youtubeVideoId}
+                  onStateChange={(st) => setPlayerState(st)}
+                  onReady={(adapter) => {
+                    playerAdapterRef.current = adapter;
+                  }}
+                  onError={(err) => console.error('YouTube player error:', err)}
+                />
+
+                {/* Mode Specific Learning Experience */}
+                {mode === 'watch' && (
+                  <WatchMode
+                    currentCue={currentCue}
+                    isPlaying={playerState === 'playing'}
+                    subtitlesVisible={subtitlesVisible}
+                    playbackSpeed={playbackSpeed}
+                    onTogglePlay={handleTogglePlay}
+                    onToggleSubtitles={() => setSubtitlesVisible(!subtitlesVisible)}
+                    onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+                    onPrevLine={handlePrevLine}
+                    onNextLine={handleNextLine}
+                    onChangeSpeed={handleChangeSpeed}
+                  />
+                )}
+
+                {mode === 'karaoke' && (
+                  <KaraokeMode
+                    currentCue={currentCue}
+                    previousCue={previousCue}
+                    nextCue={nextCue}
+                    isPlaying={playerState === 'playing'}
+                    onTogglePlay={handleTogglePlay}
+                    onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+                    onPrevLine={handlePrevLine}
+                    onNextLine={handleNextLine}
+                  />
+                )}
+
+                {mode === 'multiple-choice' && (
+                  <MultipleChoiceMode
+                    currentCue={currentCue}
+                    allCues={activeTrack?.cues || []}
+                    difficulty={difficulty}
+                    seed={exerciseSeed}
+                    score={score}
+                    totalAttempts={totalAttempts}
+                    correctAnswers={correctAnswers}
+                    onAnswerSubmit={handleAnswerSubmit}
+                    onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+                  />
+                )}
+
+                {mode === 'typing' && (
+                  <TypingMode
+                    currentCue={currentCue}
+                    allCues={activeTrack?.cues || []}
+                    difficulty={difficulty}
+                    seed={exerciseSeed}
+                    score={score}
+                    totalAttempts={totalAttempts}
+                    correctAnswers={correctAnswers}
+                    onAnswerSubmit={handleAnswerSubmit}
+                    onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+                  />
+                )}
+
+                {/* Line Repeat Controls */}
+                <LineRepeatControls
+                  currentCue={currentCue}
+                  repeatState={repeatMode}
+                  playbackSpeed={playbackSpeed}
+                  onSetRepeatMode={setRepeatMode}
+                  onReplayLine={handleReplayLine}
+                  onPrevLine={handlePrevLine}
+                  onNextLine={handleNextLine}
+                  onChangeSpeed={handleChangeSpeed}
+                />
+              </div>
+
+              {/* Right Column: Synchronized Transcript */}
+              <div className="lg:col-span-5 space-y-4">
+                <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+                  <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+                      <SubtitlesIcon className="w-4 h-4 text-indigo-400" />
+                      <span>Synchronized Subtitles</span>
+                    </h3>
+                    <span className="text-xs text-slate-400 font-mono">
+                      {activeCueIndex >= 0 ? `${activeCueIndex + 1} / ${activeTrack?.cues.length}` : '0 / 0'}
+                    </span>
+                  </div>
+
+                  <TranscriptView
+                    cues={activeTrack?.cues || []}
+                    activeCueIndex={activeCueIndex}
+                    completedCueIds={completedCueIds}
+                    onSeekToCue={handleSeekToCue}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* Footer */}
+      <footer className="border-t border-slate-900 py-6 text-center text-xs text-slate-500 space-y-1">
+        <p>{PRODUCT_NAME} — {PRODUCT_FULL_NAME}. Built for client-side static deployment on GitHub Pages.</p>
+        <p>Shortcuts: Space (Play/Pause) | R (Replay) | ←/→ (Prev/Next) | 1-4 (Choices) | C (Subtitles)</p>
+      </footer>
+    </div>
+  );
 }
 
-export default App
+export default App;

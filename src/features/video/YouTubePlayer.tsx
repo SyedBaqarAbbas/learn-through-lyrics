@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, useImperativeHandle, forwardRef } from 'react';
-import { VideoPlayerAdapter, PlayerState } from '../../types/player';
-import { YTPlayer } from '../../types/youtube';
+import type { VideoPlayerAdapter, PlayerState } from '../../types/player';
+import type { YTPlayer } from '../../types/youtube';
 import { LoaderIcon, AlertTriangleIcon } from '../../components/icons';
 
 interface YouTubePlayerProps {

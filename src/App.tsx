@@ -182,6 +182,9 @@ export function App() {
           if ((mode === 'multiple-choice' || mode === 'typing') && !completedCueIds.has(currentCue.id)) {
             if (timeMs >= currentCue.endMs - 50) {
               playerAdapterRef.current.pause();
+              if (timeMs > currentCue.endMs + 50) {
+                playerAdapterRef.current.seekTo(Math.max(0, (currentCue.endMs - 50) / 1000));
+              }
             }
           } else if (repeatMode.mode !== 'off') {
             if (timeMs >= currentCue.endMs) {

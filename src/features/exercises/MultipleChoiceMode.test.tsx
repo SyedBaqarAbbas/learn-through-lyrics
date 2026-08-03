@@ -15,8 +15,8 @@ describe('Multiple Choice Exercises', () => {
 
     expect(q1).not.toBeNull();
     expect(q1).toEqual(q2); // deterministic
-    expect(q1?.options).toHaveLength(4);
-    expect(q1?.options).toContain(q1?.targetWord);
+    expect(q1?.items[0].options).toHaveLength(4);
+    expect(q1?.items[0].options).toContain(q1?.items[0].targetWord);
   });
 
   it('renders question and option choices in component', () => {
@@ -35,7 +35,7 @@ describe('Multiple Choice Exercises', () => {
     );
 
     expect(screen.getByText(/intermediate/i)).toBeInTheDocument();
-    // 4 option buttons (1, 2, 3, 4)
+    // Always 4 option buttons (1, 2, 3, 4)
     expect(screen.getByText('1')).toBeInTheDocument();
     expect(screen.getByText('4')).toBeInTheDocument();
   });
@@ -66,7 +66,8 @@ describe('Multiple Choice Exercises', () => {
   it('disables wrong option on click without ending question or revealing correct answer', () => {
     const handleAnswer = vi.fn();
     const q = generateMultipleChoiceQuestion(allCues[0], allCues, 'intermediate', 12345);
-    const wrongIndex = q?.options.findIndex((o) => o !== q.targetWord) ?? 0;
+    const firstItem = q?.items[0];
+    const wrongIndex = firstItem?.options.findIndex((o) => o !== firstItem.targetWord) ?? 0;
 
     render(
       <MultipleChoiceMode
@@ -90,18 +91,21 @@ describe('Multiple Choice Exercises', () => {
     expect(screen.getByText(/try another choice or listen to the line again/i)).toBeInTheDocument();
   });
 
-  it('adjusts option choices count based on difficulty level', () => {
+  it('always provides exactly 4 options across all difficulty levels', () => {
     const qBeginner = generateMultipleChoiceQuestion(allCues[0], allCues, 'beginner', 12345);
-    expect(qBeginner?.options).toHaveLength(2);
+    expect(qBeginner?.items[0].options).toHaveLength(4);
 
     const qIntermediate = generateMultipleChoiceQuestion(allCues[0], allCues, 'intermediate', 12345);
-    expect(qIntermediate?.options).toHaveLength(4);
+    expect(qIntermediate?.items[0].options).toHaveLength(4);
 
     const qAdvanced = generateMultipleChoiceQuestion(allCues[0], allCues, 'advanced', 12345);
-    expect(qAdvanced?.options).toHaveLength(6);
+    expect(qAdvanced?.items[0].options).toHaveLength(4);
+
+    const qExpert = generateMultipleChoiceQuestion(allCues[0], allCues, 'expert', 12345);
+    expect(qExpert?.items[0].options).toHaveLength(4);
   });
 
-  it('calculates target blank count using formula max(len(words) * pct, 1)', () => {
+  it('calculates target blank count and blanks ALL words on expert difficulty', () => {
     const longCue = {
       id: 'c_long',
       index: 0,
@@ -115,12 +119,13 @@ describe('Multiple Choice Exercises', () => {
     expect(qBeginner?.items).toHaveLength(1); // 10 * 0.1 = 1
 
     const qIntermediate = generateMultipleChoiceQuestion(longCue, allCues, 'intermediate', 12345);
-    expect(qIntermediate?.items).toHaveLength(2); // 10 * 0.25 = 2.5 => 2
+    expect(qIntermediate?.items).toHaveLength(2); // 10 * 0.25 = 2
 
     const qAdvanced = generateMultipleChoiceQuestion(longCue, allCues, 'advanced', 12345);
     expect(qAdvanced?.items).toHaveLength(5); // 10 * 0.5 = 5
 
     const qExpert = generateMultipleChoiceQuestion(longCue, allCues, 'expert', 12345);
-    expect(qExpert?.items).toHaveLength(10); // 10 * 1.0 = 10
+    expect(qExpert?.items).toHaveLength(10); // 100% -> ALL 10 words blanked!
+    expect(qExpert?.targetIndices.size).toBe(10);
   });
 });

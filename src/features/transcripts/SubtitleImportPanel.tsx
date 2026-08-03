@@ -1,0 +1,275 @@
+import React, { useState, useRef } from 'react';
+import { SubtitleTrack } from '../../types/transcript';
+import { parseSubtitleFile, MAX_SUBTITLE_FILE_SIZE } from './subtitleParser';
+import {
+  ExternalLinkIcon,
+  CopyIcon,
+  CheckIcon,
+  UploadIcon,
+  AlertCircleIcon,
+  SubtitlesIcon,
+} from '../../components/icons';
+
+interface SubtitleImportPanelProps {
+  youtubeUrl: string;
+  onTrackImported: (track: SubtitleTrack) => void;
+  onCancel?: () => void;
+}
+
+const COMMON_LANGUAGES = [
+  { code: 'en', name: 'English' },
+  { code: 'es', name: 'Spanish' },
+  { code: 'fr', name: 'French' },
+  { code: 'de', name: 'German' },
+  { code: 'ko', name: 'Korean' },
+  { code: 'ja', name: 'Japanese' },
+  { code: 'zh', name: 'Chinese' },
+  { code: 'ar', name: 'Arabic' },
+  { code: 'pt', name: 'Portuguese' },
+  { code: 'it', name: 'Italian' },
+  { code: 'ru', name: 'Russian' },
+  { code: 'hi', name: 'Hindi' },
+];
+
+export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
+  youtubeUrl,
+  onTrackImported,
+  onCancel,
+}) => {
+  const [copied, setCopied] = useState(false);
+  const [selectedLanguage, setSelectedLanguage] = useState('en');
+  const [customLanguage, setCustomLanguage] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleCopyUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(youtubeUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // fallback
+    }
+  };
+
+  const handleOpenDownloader = () => {
+    window.open('https://www.youtube-transcript.io', '_blank', 'noopener,noreferrer');
+  };
+
+  const processFile = async (file: File) => {
+    setError(null);
+    setIsProcessing(true);
+
+    try {
+      if (file.size > MAX_SUBTITLE_FILE_SIZE) {
+        throw new Error('File size exceeds the 5MB maximum limit.');
+      }
+
+      const lowerName = file.name.toLowerCase();
+      if (!lowerName.endsWith('.srt') && !lowerName.endsWith('.vtt')) {
+        throw new Error('Invalid file format. Only .srt and .vtt subtitle files are supported.');
+      }
+
+      const text = await file.text();
+      const cues = parseSubtitleFile(text, file.name);
+
+      const langObj = COMMON_LANGUAGES.find((l) => l.code === selectedLanguage);
+      const languageName = selectedLanguage === 'other' && customLanguage.trim()
+        ? customLanguage.trim()
+        : langObj ? langObj.name : 'Unknown';
+
+      const format = lowerName.endsWith('.vtt') ? 'vtt' : 'srt';
+
+      const track: SubtitleTrack = {
+        id: `track-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
+        languageCode: selectedLanguage,
+        languageName,
+        filename: file.name,
+        format,
+        cues,
+      };
+
+      onTrackImported(track);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to import subtitle file.';
+      setError(msg);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      processFile(file);
+    }
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) {
+      processFile(file);
+    }
+  };
+
+  return (
+    <div className="w-full max-w-3xl mx-auto bg-slate-900/90 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+        <div>
+          <h2 className="text-xl font-bold text-slate-100 flex items-center gap-2">
+            <SubtitlesIcon className="w-6 h-6 text-indigo-400" />
+            <span>Import Subtitles for Learning</span>
+          </h2>
+          <p className="text-sm text-slate-400 mt-1">
+            Follow the simple guided steps below to fetch SRT or VTT subtitles for your video.
+          </p>
+        </div>
+        {onCancel && (
+          <button
+            onClick={onCancel}
+            className="text-xs text-slate-400 hover:text-slate-200 underline cursor-pointer self-start sm:self-auto"
+          >
+            Cancel
+          </button>
+        )}
+      </div>
+
+      {/* Guided steps */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Step 1 */}
+        <div className="p-4 bg-slate-950/60 rounded-xl border border-slate-800/80 space-y-3">
+          <div className="flex items-center gap-2 text-indigo-400 font-semibold text-sm">
+            <span className="flex items-center justify-center w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-300 text-xs">1</span>
+            <span>Get Subtitles from Web</span>
+          </div>
+
+          <p className="text-xs text-slate-300 leading-relaxed">
+            Open the transcript downloader, paste this video URL, download an SRT or VTT file, then import it here.
+          </p>
+
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 p-2 bg-slate-900 rounded-lg border border-slate-800 text-xs text-slate-300 overflow-hidden">
+              <span className="truncate flex-1 font-mono">{youtubeUrl}</span>
+              <button
+                onClick={handleCopyUrl}
+                className="inline-flex items-center gap-1 px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-xs transition cursor-pointer shrink-0"
+                title="Copy URL"
+              >
+                {copied ? <CheckIcon className="w-3.5 h-3.5 text-emerald-400" /> : <CopyIcon className="w-3.5 h-3.5" />}
+                <span>{copied ? 'Copied!' : 'Copy'}</span>
+              </button>
+            </div>
+
+            <button
+              onClick={handleOpenDownloader}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600/90 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg transition shadow-md cursor-pointer"
+            >
+              <span>Open Transcript Downloader</span>
+              <ExternalLinkIcon className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Step 2 */}
+        <div className="p-4 bg-slate-950/60 rounded-xl border border-slate-800/80 space-y-3 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center gap-2 text-indigo-400 font-semibold text-sm mb-3">
+              <span className="flex items-center justify-center w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-300 text-xs">2</span>
+              <span>Select Subtitle Language</span>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs text-slate-400 block">Target Language:</label>
+              <select
+                value={selectedLanguage}
+                onChange={(e) => setSelectedLanguage(e.target.value)}
+                className="w-full bg-slate-900 border border-slate-700 text-slate-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-indigo-500"
+              >
+                {COMMON_LANGUAGES.map((lang) => (
+                  <option key={lang.code} value={lang.code}>
+                    {lang.name}
+                  </option>
+                ))}
+                <option value="other">Other language...</option>
+              </select>
+
+              {selectedLanguage === 'other' && (
+                <input
+                  type="text"
+                  placeholder="Enter language name (e.g. Swedish)"
+                  value={customLanguage}
+                  onChange={(e) => setCustomLanguage(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-700 text-slate-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-indigo-500 mt-2"
+                />
+              )}
+            </div>
+          </div>
+
+          <div className="text-[11px] text-slate-500 italic">
+            Note: LTL processes and parses subtitle files 100% locally in your browser.
+          </div>
+        </div>
+      </div>
+
+      {/* Upload Zone */}
+      <div
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+        onClick={() => fileInputRef.current?.click()}
+        className={`relative border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all ${
+          isDragging
+            ? 'border-indigo-500 bg-indigo-500/10'
+            : 'border-slate-700 hover:border-indigo-500/60 bg-slate-950/40 hover:bg-slate-950/80'
+        }`}
+      >
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".srt,.vtt"
+          onChange={handleFileChange}
+          className="hidden"
+        />
+
+        <div className="flex flex-col items-center justify-center gap-3">
+          <div className="p-3 bg-indigo-500/10 text-indigo-400 rounded-full border border-indigo-500/20">
+            <UploadIcon className="w-8 h-8" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-slate-200">
+              Drag & drop your <span className="text-indigo-400">.SRT</span> or <span className="text-indigo-400">.VTT</span> file here
+            </p>
+            <p className="text-xs text-slate-400 mt-1">or click to browse from your device (Max 5MB)</p>
+          </div>
+        </div>
+
+        {isProcessing && (
+          <div className="absolute inset-0 bg-slate-950/90 rounded-xl flex items-center justify-center text-indigo-400 text-sm font-medium">
+            Processing subtitle file...
+          </div>
+        )}
+      </div>
+
+      {error && (
+        <div className="flex items-center gap-2 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-xs">
+          <AlertCircleIcon className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+    </div>
+  );
+};

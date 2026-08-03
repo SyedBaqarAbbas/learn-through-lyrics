@@ -393,10 +393,13 @@ export function App() {
             </button>
           )}
 
-          {/* Import JSON file */}
-          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold transition cursor-pointer">
+          {/* Restore Project Backup (.json) */}
+          <label
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold transition cursor-pointer"
+            title="Restore a previously exported LTL project backup file (.json)"
+          >
             <UploadIcon className="w-3.5 h-3.5 text-indigo-400" />
-            <span className="hidden sm:inline">Import JSON</span>
+            <span className="hidden sm:inline">Restore Backup (.json)</span>
             <input type="file" accept=".json" onChange={handleJsonImport} className="hidden" />
           </label>
 

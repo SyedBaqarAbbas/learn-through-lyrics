@@ -1,0 +1,123 @@
+import React from 'react';
+import { VideoProject } from '../../types/transcript';
+import { PlayIcon, TrashIcon, DownloadIcon, YoutubeIcon } from '../../components/icons';
+import { exportProjectToJson } from './db';
+
+interface RecentProjectsListProps {
+  projects: VideoProject[];
+  onSelectProject: (project: VideoProject) => void;
+  onDeleteProject: (projectId: string) => void;
+  className?: string;
+}
+
+export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
+  projects,
+  onSelectProject,
+  onDeleteProject,
+  className = '',
+}) => {
+  const handleExportJson = (project: VideoProject, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const jsonStr = exportProjectToJson(project);
+    const blob = new Blob([jsonStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `LTL-project-${project.youtubeVideoId}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  if (!projects || projects.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className={`w-full max-w-4xl mx-auto space-y-4 ${className}`}>
+      <h3 className="text-lg font-bold text-slate-100 flex items-center gap-2 px-1">
+        <YoutubeIcon className="w-5 h-5 text-indigo-400" />
+        <span>Recent Saved Projects</span>
+      </h3>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {projects.map((proj) => {
+          const track = proj.tracks[0];
+          const cueCount = track?.cues.length || 0;
+          const langName = track?.languageName || 'Subtitles';
+          const thumbUrl = `https://img.youtube.com/vi/${proj.youtubeVideoId}/hqdefault.jpg`;
+
+          return (
+            <div
+              key={proj.id}
+              onClick={() => onSelectProject(proj)}
+              className="group relative flex gap-4 p-4 bg-slate-900/80 hover:bg-slate-800/90 border border-slate-800 hover:border-indigo-500/50 rounded-2xl transition-all shadow-xl cursor-pointer"
+            >
+              {/* Thumbnail */}
+              <div className="relative w-32 h-20 bg-slate-950 rounded-xl overflow-hidden shrink-0 border border-slate-800">
+                <img
+                  src={thumbUrl}
+                  alt="YouTube thumbnail"
+                  className="w-full h-full object-cover group-hover:scale-105 transition duration-200"
+                  onError={(e) => {
+                    // Fallback to placeholder if thumbnail fails
+                    (e.target as HTMLElement).style.display = 'none';
+                  }}
+                />
+                <div className="absolute inset-0 bg-slate-950/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition">
+                  <div className="p-2 bg-indigo-600 text-white rounded-full shadow-lg">
+                    <PlayIcon className="w-4 h-4" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Info */}
+              <div className="flex-1 flex flex-col justify-between min-w-0">
+                <div>
+                  <h4 className="text-sm font-bold text-slate-100 truncate group-hover:text-indigo-300 transition">
+                    {proj.title || `YouTube Video (${proj.youtubeVideoId})`}
+                  </h4>
+                  <p className="text-xs text-slate-400 mt-1 flex items-center gap-2">
+                    <span className="px-2 py-0.5 bg-indigo-950 text-indigo-300 rounded-md font-medium text-[11px] border border-indigo-500/30">
+                      {langName}
+                    </span>
+                    <span>{cueCount} cues</span>
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-800/60">
+                  <span className="text-[10px] text-slate-500 font-mono">
+                    {new Date(proj.updatedAt).toLocaleDateString()}
+                  </span>
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={(e) => handleExportJson(proj, e)}
+                      className="p-1.5 text-slate-400 hover:text-indigo-300 hover:bg-slate-700/60 rounded-lg transition"
+                      title="Export Project JSON"
+                    >
+                      <DownloadIcon className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (confirm('Delete this saved video project?')) {
+                          onDeleteProject(proj.id);
+                        }
+                      }}
+                      className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition"
+                      title="Delete Project"
+                    >
+                      <TrashIcon className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};

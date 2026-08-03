@@ -23,6 +23,8 @@ import {
   importProjectFromJson,
   clearAllLocalData,
 } from './features/persistence/db';
+import { CopyrightNoticeModal } from './components/CopyrightNoticeModal';
+import { LegalDisclaimerBanner } from './components/LegalDisclaimerBanner';
 import {
   YoutubeIcon,
   SubtitlesIcon,
@@ -43,6 +45,7 @@ export function App() {
   const [isFocusMode, setIsFocusMode] = useState<boolean>(false);
   const [pendingDifficulty, setPendingDifficulty] = useState<DifficultyLevel | null>(null);
   const [showDifficultyConfirmModal, setShowDifficultyConfirmModal] = useState<boolean>(false);
+  const [isCopyrightModalOpen, setIsCopyrightModalOpen] = useState<boolean>(false);
 
   const playerAdapterRef = useRef<VideoPlayerAdapter | null>(null);
 
@@ -373,6 +376,13 @@ export function App() {
 
         {/* Action Controls & Navigation */}
         <div className="flex items-center gap-3">
+          <button
+            onClick={() => setIsCopyrightModalOpen(true)}
+            className="text-xs text-amber-400/90 hover:text-amber-300 px-2.5 py-1 rounded-xl bg-amber-500/10 border border-amber-500/20 transition cursor-pointer font-medium"
+          >
+            Legal Notice
+          </button>
+
           {view === 'workspace' && (
             <button
               onClick={() => setView('import')}
@@ -424,6 +434,10 @@ export function App() {
               <div className="pt-4">
                 <YouTubeUrlForm onSubmit={handleUrlSubmit} />
               </div>
+
+              <div className="max-w-2xl mx-auto pt-2">
+                <LegalDisclaimerBanner onOpenNoticeModal={() => setIsCopyrightModalOpen(true)} />
+              </div>
             </div>
 
             {/* Recent Projects Section */}
@@ -437,12 +451,14 @@ export function App() {
 
         {/* VIEW 2: IMPORT SUBTITLES */}
         {view === 'import' && (
-          <div className="py-6 space-y-6">
+          <div className="py-6 space-y-6 max-w-3xl mx-auto">
             <SubtitleImportPanel
               youtubeUrl={activeUrl || `https://www.youtube.com/watch?v=${activeVideoId}`}
               onTrackImported={handleTrackImported}
               onCancel={project ? () => setView('workspace') : undefined}
             />
+
+            <LegalDisclaimerBanner onOpenNoticeModal={() => setIsCopyrightModalOpen(true)} compact />
           </div>
         )}
 
@@ -744,6 +760,32 @@ export function App() {
           </div>
         </div>
       )}
+
+      {/* Global Footer */}
+      <footer className="border-t border-slate-900 bg-slate-950/80 py-8 px-4 text-center text-xs text-slate-400 space-y-3 mt-auto">
+        <div className="max-w-4xl mx-auto space-y-2">
+          <p className="font-bold text-slate-300">
+            Educational Purpose & Copyright Disclaimer
+          </p>
+          <p className="text-slate-400 leading-relaxed max-w-3xl mx-auto">
+            Notice: LTL (Learning Through Lyrics) is created <strong>solely for non-commercial, educational purposes</strong>. Any unauthorized commercial reproduction or copyright infringement is strictly prohibited and results in legal action. If anyone feels their copyrights are violated, please <strong>contact me directly through my profile</strong> so I can take the app down immediately.
+          </p>
+          <div className="pt-1 flex items-center justify-center gap-4 text-xs">
+            <button
+              onClick={() => setIsCopyrightModalOpen(true)}
+              className="text-indigo-400 hover:text-indigo-300 underline font-semibold cursor-pointer"
+            >
+              Copyright Takedown Policy & Legal Statement
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      {/* Copyright Notice & Legal Disclaimer Modal */}
+      <CopyrightNoticeModal
+        isOpen={isCopyrightModalOpen}
+        onClose={() => setIsCopyrightModalOpen(false)}
+      />
     </div>
   );
 }

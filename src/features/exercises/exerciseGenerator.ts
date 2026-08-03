@@ -35,6 +35,17 @@ export function createPRNG(seed: number) {
 }
 
 /**
+ * Cleans leading/trailing punctuation from a word token while preserving inner apostrophes & hyphens.
+ * Normalizes typographic/curly apostrophes (’ or `) to standard apostrophe (').
+ */
+export function cleanTargetWord(rawWord: string): string {
+  if (!rawWord) return '';
+  const normalized = rawWord.replace(/[’'`]/g, "'");
+  const cleaned = normalized.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+  return cleaned || normalized;
+}
+
+/**
  * Gets target blank percentage based on difficulty level.
  */
 export function getBlankPercentage(difficulty: DifficultyLevel): number {
@@ -67,15 +78,17 @@ export function getBlankCount(wordCount: number, difficulty: DifficultyLevel): n
 }
 
 /**
- * Generates all candidate vocabulary words from all transcript cues.
+ * Generates all candidate vocabulary words from all transcript cues, preserving inner apostrophes.
  */
 export function extractTranscriptVocabulary(cues: SubtitleCue[]): string[] {
   const vocabSet = new Set<string>();
   for (const cue of cues) {
-    const normalized = normalizeText(cue.text);
-    const words = normalized.split(/\s+/).filter((w) => w.length > 1);
-    for (const word of words) {
-      vocabSet.add(word);
+    const rawWords = cue.text.trim().split(/\s+/).filter(Boolean);
+    for (const rawWord of rawWords) {
+      const cleaned = cleanTargetWord(rawWord);
+      if (cleaned.length > 0) {
+        vocabSet.add(cleaned);
+      }
     }
   }
   return Array.from(vocabSet);
@@ -125,8 +138,9 @@ export function generateMultipleChoiceQuestion(
 
   const allVocab = extractTranscriptVocabulary(allCues);
   const fallbackDistractors = [
-    'the', 'with', 'from', 'have', 'more', 'this', 'that', 'know', 'love', 'time',
-    'make', 'good', 'just', 'look', 'think', 'come', 'where', 'people', 'sound', 'light'
+    "don't", "it's", "I'm", "we're", "can't", "you're", "that's", "they're", "there's", "won't",
+    "were", "with", "from", "have", "more", "this", "that", "know", "love", "time",
+    "make", "good", "just", "look", "think", "come", "where", "people", "sound", "light"
   ];
 
   const items: MultipleChoiceBlankItem[] = [];
@@ -134,7 +148,7 @@ export function generateMultipleChoiceQuestion(
 
   for (const wordIdx of selectedIndices) {
     const rawWord = rawWords[wordIdx];
-    const targetWord = rawWord.replace(/[^\p{L}\p{N}']/gu, '') || rawWord;
+    const targetWord = cleanTargetWord(rawWord);
     const normTarget = normalizeText(targetWord);
 
     const eligibleDistractors = allVocab.filter(

@@ -128,4 +128,21 @@ describe('Multiple Choice Exercises', () => {
     expect(qExpert?.items).toHaveLength(10); // 100% -> ALL 10 words blanked!
     expect(qExpert?.targetIndices.size).toBe(10);
   });
+
+  it('preserves apostrophes in target words like "we\'re" and "don\'t"', () => {
+    const apostropheCue = {
+      id: 'c_ap',
+      index: 0,
+      startMs: 1000,
+      endMs: 3000,
+      text: "we're ready don't stop",
+      normalizedText: "we're ready don't stop",
+    };
+
+    const q = generateMultipleChoiceQuestion(apostropheCue, allCues, 'expert', 12345);
+    expect(q).not.toBeNull();
+    const words = q?.items.map((item) => item.targetWord);
+    expect(words).toContain("we're");
+    expect(words).toContain("don't");
+  });
 });

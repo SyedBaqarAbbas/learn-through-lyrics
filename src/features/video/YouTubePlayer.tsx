@@ -1,14 +1,14 @@
-import React, { useEffect, useRef, useState, useImperativeHandle, forwardRef } from 'react';
+import { useEffect, useRef, useState, useImperativeHandle, forwardRef } from 'react';
 import type { VideoPlayerAdapter, PlayerState } from '../../types/player';
 import type { YTPlayer } from '../../types/youtube';
-import { LoaderIcon, AlertTriangleIcon } from '../../components/icons';
+import { LoaderIcon, AlertTriangleIcon, PlayIcon, PauseIcon } from '../../components/icons';
 
 interface YouTubePlayerProps {
   videoId: string;
   onStateChange?: (state: PlayerState) => void;
   onReady?: (adapter: VideoPlayerAdapter) => void;
   onError?: (errorMessage: string) => void;
-  onTimeUpdate?: (currentTime: number) => void;
+  onTogglePlay?: () => void;
   className?: string;
 }
 
@@ -47,6 +47,7 @@ export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(
   onStateChange,
   onReady,
   onError,
+  onTogglePlay,
   className = '',
 }, ref) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -54,6 +55,7 @@ export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(
   const [playerState, setPlayerState] = useState<PlayerState>('loading');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isReady, setIsReady] = useState(false);
+  const [showClickBadge, setShowClickBadge] = useState(false);
 
   const adapterRef = useRef<VideoPlayerAdapter>({
     play: () => playerRef.current?.playVideo(),
@@ -89,9 +91,12 @@ export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(
           height: '100%',
           playerVars: {
             autoplay: 0,
-            controls: 1,
-            modestbranding: 1,
-            rel: 0,
+            controls: 0,           // Hide native YouTube controls & seek bar
+            disablekb: 1,          // Disable YouTube keyboard shortcuts
+            fs: 0,                 // Hide native fullscreen button
+            iv_load_policy: 3,     // Hide annotations
+            modestbranding: 1,     // Minimal YouTube branding
+            rel: 0,                // Do not show external related videos
             playsinline: 1,
             origin: window.location.origin,
           },
@@ -143,7 +148,7 @@ export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(
           },
         });
         playerRef.current = player;
-      } catch (err) {
+      } catch {
         if (!isMounted) return;
         const msg = 'Error initializing YouTube Player.';
         setPlayerState('error');
@@ -165,19 +170,53 @@ export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(
     };
   }, [videoId]);
 
+  const handleContainerClick = () => {
+    if (playerState === 'loading' || playerState === 'error') return;
+
+    if (playerState === 'playing') {
+      adapterRef.current.pause();
+    } else {
+      adapterRef.current.play();
+    }
+
+    setShowClickBadge(true);
+    setTimeout(() => setShowClickBadge(false), 800);
+    onTogglePlay?.();
+  };
+
   return (
-    <div className={`relative w-full aspect-video bg-slate-900 rounded-xl overflow-hidden shadow-2xl border border-slate-800/80 ${className}`}>
-      <div ref={containerRef} className="w-full h-full" />
+    <div
+      onClick={handleContainerClick}
+      className={`relative w-full aspect-video bg-slate-900 rounded-2xl overflow-hidden shadow-2xl border border-slate-800/80 cursor-pointer group select-none ${className}`}
+      title="Click to Play/Pause"
+    >
+      <div ref={containerRef} className="w-full h-full pointer-events-none" />
+
+      {/* Transparent Click Surface */}
+      <div className="absolute inset-0 z-10 bg-transparent" />
+
+      {/* Centered Play/Pause Click Indicator Badge */}
+      {(showClickBadge || playerState === 'paused') && playerState !== 'loading' && playerState !== 'error' && (
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/20 backdrop-blur-[2px] transition-all duration-200">
+          <div className="p-5 bg-slate-900/90 border border-slate-700/80 rounded-full text-indigo-400 shadow-2xl group-hover:scale-110 transition-transform">
+            {playerState === 'playing' ? (
+              <PauseIcon className="w-8 h-8 fill-current" />
+            ) : (
+              <PlayIcon className="w-8 h-8 fill-current translate-x-0.5" />
+            )}
+          </div>
+        </div>
+      )}
 
       {playerState === 'loading' && (
-        <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center gap-3 text-slate-300 z-10">
+        <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center gap-3 text-slate-300 z-30">
           <LoaderIcon className="w-8 h-8 text-indigo-400" />
           <p className="text-sm font-medium">Loading YouTube player...</p>
         </div>
       )}
 
       {playerState === 'error' && (
-        <div className="absolute inset-0 bg-slate-950/95 flex flex-col items-center justify-center p-6 text-center gap-3 z-10">
+        <div className="absolute inset-0 bg-slate-950/95 flex flex-col items-center justify-center p-6 text-center gap-3 z-30">
           <div className="p-3 bg-red-500/10 rounded-full text-red-400 border border-red-500/20">
             <AlertTriangleIcon className="w-8 h-8" />
           </div>

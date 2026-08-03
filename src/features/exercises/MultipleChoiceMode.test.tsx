@@ -34,7 +34,7 @@ describe('Multiple Choice Exercises', () => {
       />
     );
 
-    expect(screen.getByText(/fill in the blank/i)).toBeInTheDocument();
+    expect(screen.getByText(/multiple choice/i)).toBeInTheDocument();
     // 4 option buttons (1, 2, 3, 4)
     expect(screen.getByText('1')).toBeInTheDocument();
     expect(screen.getByText('4')).toBeInTheDocument();

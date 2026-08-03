@@ -36,7 +36,7 @@ Second test line of lyrics`;
 
     // 6. Switch to Multiple-Choice Mode
     await page.getByRole('button', { name: /multiple choice/i }).click();
-    await expect(page.getByText(/fill in the blank/i)).toBeVisible();
+    await expect(page.getByText(/select an option to proceed/i)).toBeVisible();
 
     // 7. Submit an answer
     const option1Btn = page.locator('.grid button').first();

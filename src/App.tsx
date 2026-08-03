@@ -169,22 +169,28 @@ export function App() {
         const timeMs = Math.round(seconds * 1000);
         setCurrentTimeMs(timeMs);
 
-        // Handle Line Repeat Mode looping
+        // Handle Line Repeat Mode looping or exercise mode auto-pause
         const currentCue = getActiveCueState().currentCue;
-        if (currentCue && repeatMode.mode !== 'off') {
-          if (timeMs >= currentCue.endMs) {
-            if (repeatMode.mode === 'once') {
-              playerAdapterRef.current.seekTo((currentCue.startMs - CUE_REPLAY_LEAD_IN_MS) / 1000);
-              setRepeatMode({ mode: 'off', count: 0 });
-            } else if (repeatMode.mode === 'three') {
-              if (repeatMode.count > 1) {
+        if (currentCue) {
+          if ((mode === 'multiple-choice' || mode === 'typing') && !completedCueIds.has(currentCue.id)) {
+            if (timeMs >= currentCue.endMs - 50) {
+              playerAdapterRef.current.pause();
+            }
+          } else if (repeatMode.mode !== 'off') {
+            if (timeMs >= currentCue.endMs) {
+              if (repeatMode.mode === 'once') {
                 playerAdapterRef.current.seekTo((currentCue.startMs - CUE_REPLAY_LEAD_IN_MS) / 1000);
-                setRepeatMode({ mode: 'three', count: repeatMode.count - 1 });
-              } else {
                 setRepeatMode({ mode: 'off', count: 0 });
+              } else if (repeatMode.mode === 'three') {
+                if (repeatMode.count > 1) {
+                  playerAdapterRef.current.seekTo((currentCue.startMs - CUE_REPLAY_LEAD_IN_MS) / 1000);
+                  setRepeatMode({ mode: 'three', count: repeatMode.count - 1 });
+                } else {
+                  setRepeatMode({ mode: 'off', count: 0 });
+                }
+              } else if (repeatMode.mode === 'loop') {
+                playerAdapterRef.current.seekTo((currentCue.startMs - CUE_REPLAY_LEAD_IN_MS) / 1000);
               }
-            } else if (repeatMode.mode === 'loop') {
-              playerAdapterRef.current.seekTo((currentCue.startMs - CUE_REPLAY_LEAD_IN_MS) / 1000);
             }
           }
         }
@@ -500,6 +506,7 @@ export function App() {
                     totalAttempts={totalAttempts}
                     correctAnswers={correctAnswers}
                     onAnswerSubmit={handleAnswerSubmit}
+                    onNextLine={handleNextLine}
                     onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
                   />
                 )}

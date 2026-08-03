@@ -125,7 +125,17 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
       <div className="p-8 bg-slate-900/90 border border-slate-800 rounded-3xl shadow-2xl flex flex-col items-center justify-center text-center gap-4 min-h-[160px]">
         <div className="flex flex-wrap items-center justify-between w-full text-xs text-slate-400 pb-2 border-b border-slate-800/80 gap-2">
           <span className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-semibold">Multiple Choice</span>
+            <span className={`px-2.5 py-0.5 rounded-lg font-bold text-xs capitalize border ${
+              difficulty === 'beginner'
+                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                : difficulty === 'intermediate'
+                ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40'
+                : difficulty === 'advanced'
+                ? 'bg-purple-500/20 text-purple-300 border-purple-500/40'
+                : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+            }`}>
+              {difficulty} ({question.options.length} choices)
+            </span>
             <span className="text-slate-400">Select an option to proceed</span>
           </span>
           <div className="flex items-center gap-3">

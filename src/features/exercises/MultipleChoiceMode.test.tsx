@@ -34,7 +34,7 @@ describe('Multiple Choice Exercises', () => {
       />
     );
 
-    expect(screen.getByText(/multiple choice/i)).toBeInTheDocument();
+    expect(screen.getByText(/intermediate/i)).toBeInTheDocument();
     // 4 option buttons (1, 2, 3, 4)
     expect(screen.getByText('1')).toBeInTheDocument();
     expect(screen.getByText('4')).toBeInTheDocument();
@@ -88,5 +88,16 @@ describe('Multiple Choice Exercises', () => {
     expect(handleAnswer).toHaveBeenCalledWith(false);
     expect(wrongBtn.disabled).toBe(true);
     expect(screen.getByText(/incorrect option! try another choice/i)).toBeInTheDocument();
+  });
+
+  it('adjusts option choices count based on difficulty level', () => {
+    const qBeginner = generateMultipleChoiceQuestion(allCues[0], allCues, 'beginner', 12345);
+    expect(qBeginner?.options).toHaveLength(2);
+
+    const qIntermediate = generateMultipleChoiceQuestion(allCues[0], allCues, 'intermediate', 12345);
+    expect(qIntermediate?.options).toHaveLength(4);
+
+    const qAdvanced = generateMultipleChoiceQuestion(allCues[0], allCues, 'advanced', 12345);
+    expect(qAdvanced?.options).toHaveLength(6);
   });
 });

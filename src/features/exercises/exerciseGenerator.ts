@@ -58,6 +58,23 @@ export function extractTranscriptVocabulary(cues: SubtitleCue[]): string[] {
 }
 
 /**
+ * Gets distractor count based on difficulty level.
+ */
+export function getDistractorCount(difficulty: DifficultyLevel): number {
+  switch (difficulty) {
+    case 'beginner':
+      return 1; // 2 options total (1 correct + 1 distractor)
+    case 'intermediate':
+      return 3; // 4 options total (1 correct + 3 distractors)
+    case 'advanced':
+    case 'expert':
+      return 5; // 6 options total (1 correct + 5 distractors)
+    default:
+      return 3;
+  }
+}
+
+/**
  * Generates a multiple choice question for a specific subtitle cue.
  */
 export function generateMultipleChoiceQuestion(
@@ -73,14 +90,31 @@ export function generateMultipleChoiceQuestion(
 
   const rawTokens = cue.text.split(/(\s+|[^\p{L}\p{N}]+)/gu).filter(Boolean);
   
-  // Find eligible word tokens
+  // Find eligible word tokens based on difficulty
   const wordTokenIndices: number[] = [];
   for (let i = 0; i < rawTokens.length; i++) {
     const token = rawTokens[i];
     const norm = normalizeText(token);
-    // Ignore punctuation, spaces, or single-letter words at beginner level
-    if (norm.length > 0 && !(difficulty === 'beginner' && norm.length <= 2)) {
-      wordTokenIndices.push(i);
+    if (norm.length === 0) continue;
+
+    if (difficulty === 'beginner') {
+      // Beginner prefers simpler/shorter words
+      if (norm.length >= 3 && norm.length <= 6) wordTokenIndices.push(i);
+    } else if (difficulty === 'advanced' || difficulty === 'expert') {
+      // Advanced/Expert prefers longer or key words
+      if (norm.length >= 4) wordTokenIndices.push(i);
+    } else {
+      // Intermediate accepts words >= 2 chars
+      if (norm.length >= 2) wordTokenIndices.push(i);
+    }
+  }
+
+  // Fallback if no words match strict length filter
+  if (wordTokenIndices.length === 0) {
+    for (let i = 0; i < rawTokens.length; i++) {
+      if (normalizeText(rawTokens[i]).length > 0) {
+        wordTokenIndices.push(i);
+      }
     }
   }
 
@@ -103,19 +137,24 @@ export function generateMultipleChoiceQuestion(
   const allVocab = extractTranscriptVocabulary(allCues);
   const normTarget = normalizeText(targetWord);
 
+  const targetDistractorCount = getDistractorCount(difficulty);
+
   const eligibleDistractors = allVocab.filter(
-    (w) => normalizeText(w) !== normTarget && Math.abs(w.length - normTarget.length) <= 4
+    (w) => normalizeText(w) !== normTarget && Math.abs(w.length - normTarget.length) <= (difficulty === 'expert' ? 2 : 4)
   );
 
   // Fallback distractors if transcript vocab is small
-  const fallbackDistractors = ['the', 'with', 'from', 'have', 'more', 'this', 'that', 'know', 'love', 'time'];
+  const fallbackDistractors = [
+    'the', 'with', 'from', 'have', 'more', 'this', 'that', 'know', 'love', 'time',
+    'make', 'good', 'just', 'look', 'think', 'come', 'where', 'people', 'sound', 'light'
+  ];
   const pool = [...eligibleDistractors, ...fallbackDistractors].filter(
     (w, idx, self) => self.indexOf(w) === idx && normalizeText(w) !== normTarget
   );
 
-  // Pick 3 distractors
+  // Pick distractors matching target count
   const distractors: string[] = [];
-  while (distractors.length < 3 && pool.length > 0) {
+  while (distractors.length < targetDistractorCount && pool.length > 0) {
     const randIdx = Math.floor(prng() * pool.length);
     const chosen = pool.splice(randIdx, 1)[0];
     distractors.push(chosen);

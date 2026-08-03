@@ -46,13 +46,13 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   useEffect(() => {
     setTypedInput('');
     setAttempts(0);
-    setShowHint(false);
+    setShowHint(difficulty === 'beginner');
     setShowReveal(false);
     setIsAnswered(false);
     setIsCorrect(false);
     setAnnouncement('');
     setTimeout(() => inputRef.current?.focus(), 100);
-  }, [currentCue?.id]);
+  }, [currentCue?.id, difficulty]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,7 +62,8 @@ export const TypingMode: React.FC<TypingModeProps> = ({
     const normTarget = normalizeText(question.targetWord);
     const correct = normTyped === normTarget;
 
-    setAttempts((prev) => prev + 1);
+    const nextAttempts = attempts + 1;
+    setAttempts(nextAttempts);
 
     if (correct) {
       setIsAnswered(true);
@@ -70,9 +71,11 @@ export const TypingMode: React.FC<TypingModeProps> = ({
       setAnnouncement('Correct answer! Resume video.');
       onAnswerSubmit(true);
     } else {
-      setShowHint(true);
+      if (difficulty !== 'expert') {
+        setShowHint(true);
+      }
       setAnnouncement(`Incorrect attempt. Hint available.`);
-      if (attempts >= 2) {
+      if (nextAttempts >= 2 && difficulty !== 'expert') {
         setShowReveal(true);
       }
       onAnswerSubmit(false);
@@ -106,8 +109,21 @@ export const TypingMode: React.FC<TypingModeProps> = ({
 
       {/* Sentence Box */}
       <div className="p-8 bg-slate-900/90 border border-slate-800 rounded-3xl shadow-2xl flex flex-col items-center justify-center text-center gap-4 min-h-[160px]">
-        <div className="flex items-center justify-between w-full text-xs text-slate-400 pb-2 border-b border-slate-800/80">
-          <span>Type the missing word</span>
+        <div className="flex flex-wrap items-center justify-between w-full text-xs text-slate-400 pb-2 border-b border-slate-800/80 gap-2">
+          <span className="flex items-center gap-2">
+            <span className={`px-2.5 py-0.5 rounded-lg font-bold text-xs capitalize border ${
+              difficulty === 'beginner'
+                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                : difficulty === 'intermediate'
+                ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40'
+                : difficulty === 'advanced'
+                ? 'bg-purple-500/20 text-purple-300 border-purple-500/40'
+                : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+            }`}>
+              {difficulty} mode
+            </span>
+            <span className="text-slate-400">Type the missing word</span>
+          </span>
           <div className="flex items-center gap-3">
             <span className="font-mono">Score: <strong className="text-indigo-400">{score}</strong></span>
             <span className="font-mono">Accuracy: <strong className="text-emerald-400">{accuracy}%</strong></span>

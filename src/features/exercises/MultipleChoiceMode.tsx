@@ -30,7 +30,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
   onNextLine,
   onReplayLine,
 }) => {
-  const [selectedOption, setSelectedOption] = useState<number | null>(null);
+  const [disabledOptions, setDisabledOptions] = useState<Set<number>>(new Set());
   const [isAnswered, setIsAnswered] = useState(false);
   const [isCorrect, setIsCorrect] = useState(false);
   const [announcement, setAnnouncement] = useState('');
@@ -42,29 +42,32 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
 
   // Reset local state when current cue changes
   useEffect(() => {
-    setSelectedOption(null);
+    setDisabledOptions(new Set());
     setIsAnswered(false);
     setIsCorrect(false);
     setAnnouncement('');
   }, [currentCue?.id]);
 
   const handleSelectOption = (index: number) => {
-    if (isAnswered || !question) return;
+    if (isAnswered || disabledOptions.has(index) || !question) return;
 
-    setSelectedOption(index);
     const chosen = question.options[index];
     const correct = normalizeText(chosen) === normalizeText(question.targetWord);
 
-    setIsAnswered(true);
-    setIsCorrect(correct);
-
     if (correct) {
-      setAnnouncement('Correct! You can now continue to the next line.');
+      setIsAnswered(true);
+      setIsCorrect(true);
+      setAnnouncement('Correct! You got it right.');
+      onAnswerSubmit(true);
     } else {
-      setAnnouncement(`Incorrect. The correct word is ${question.targetWord}.`);
+      setDisabledOptions((prev) => {
+        const next = new Set(prev);
+        next.add(index);
+        return next;
+      });
+      setAnnouncement('Incorrect. Try another option!');
+      onAnswerSubmit(false);
     }
-
-    onAnswerSubmit(correct);
   };
 
   // Keyboard shortcut listener 1-4
@@ -83,7 +86,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isAnswered, question]);
+  }, [isAnswered, disabledOptions, question]);
 
   if (!currentCue || !question) {
     return (
@@ -128,10 +131,8 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
               <span>{part}</span>
               {i < arr.length - 1 && (
                 <span className={`mx-1 px-3 py-0.5 rounded-lg border font-mono underline underline-offset-4 decoration-2 ${
-                  isAnswered
-                    ? isCorrect
-                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50 decoration-emerald-400'
-                      : 'bg-red-500/20 text-red-300 border-red-500/50 decoration-red-400'
+                  isAnswered && isCorrect
+                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50 decoration-emerald-400'
                     : 'bg-indigo-950 text-indigo-300 border-indigo-500/50 decoration-indigo-400'
                 }`}>
                   {isAnswered ? question.targetWord : '____'}
@@ -141,7 +142,14 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
           ))}
         </p>
 
-        {!isAnswered && (
+        {disabledOptions.size > 0 && !isAnswered && (
+          <p className="text-xs text-red-400 bg-red-950/40 px-3 py-1 rounded-full border border-red-500/20 flex items-center gap-1.5">
+            <AlertCircleIcon className="w-3.5 h-3.5" />
+            <span>Incorrect option! Try another choice or listen to the line again.</span>
+          </p>
+        )}
+
+        {!isAnswered && disabledOptions.size === 0 && (
           <p className="text-xs text-indigo-300/80 bg-indigo-950/40 px-3 py-1 rounded-full border border-indigo-500/20">
             Listen as many times as you need, then pick an option below.
           </p>
@@ -151,33 +159,38 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
       {/* 4 Multiple Choice Options Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {question.options.map((option, index) => {
-          const isChosen = selectedOption === index;
-          const isRight = index === question.correctOptionIndex;
+          const isDisabledOption = disabledOptions.has(index);
+          const isRight = isAnswered && index === question.correctOptionIndex;
 
-          let optionStyle = 'bg-slate-900/90 border-slate-800 text-slate-200 hover:bg-slate-800 hover:border-slate-700';
-          if (isAnswered) {
-            if (isRight) {
-              optionStyle = 'bg-emerald-950/80 border-emerald-500 text-emerald-200 ring-2 ring-emerald-500/40';
-            } else if (isChosen) {
-              optionStyle = 'bg-red-950/80 border-red-500 text-red-200';
-            } else {
-              optionStyle = 'bg-slate-900/40 border-slate-800/40 text-slate-600';
-            }
+          let optionStyle = 'bg-slate-900/90 border-slate-800 text-slate-200 hover:bg-slate-800 hover:border-slate-700 cursor-pointer';
+
+          if (isRight) {
+            optionStyle = 'bg-emerald-950/80 border-emerald-500 text-emerald-200 ring-2 ring-emerald-500/40 cursor-default';
+          } else if (isDisabledOption) {
+            optionStyle = 'bg-red-950/50 border-red-500/50 text-red-300/70 line-through cursor-not-allowed opacity-60';
+          } else if (isAnswered) {
+            optionStyle = 'bg-slate-900/40 border-slate-800/40 text-slate-600 cursor-default';
           }
 
           return (
             <button
               key={index}
               onClick={() => handleSelectOption(index)}
-              disabled={isAnswered}
-              className={`flex items-center gap-3 p-4 rounded-2xl border text-left font-semibold text-base transition-all cursor-pointer disabled:cursor-default ${optionStyle}`}
+              disabled={isAnswered || isDisabledOption}
+              className={`flex items-center gap-3 p-4 rounded-2xl border text-left font-semibold text-base transition-all ${optionStyle}`}
             >
-              <span className="flex items-center justify-center w-7 h-7 rounded-xl bg-slate-800/80 text-xs font-mono font-bold text-slate-400 border border-slate-700">
+              <span className={`flex items-center justify-center w-7 h-7 rounded-xl text-xs font-mono font-bold border ${
+                isDisabledOption
+                  ? 'bg-red-950/60 border-red-500/40 text-red-400'
+                  : isRight
+                  ? 'bg-emerald-900/80 border-emerald-500 text-emerald-300'
+                  : 'bg-slate-800/80 border-slate-700 text-slate-400'
+              }`}>
                 {index + 1}
               </span>
               <span className="flex-1">{option}</span>
-              {isAnswered && isRight && <CheckIcon className="w-5 h-5 text-emerald-400 shrink-0" />}
-              {isAnswered && isChosen && !isRight && <AlertCircleIcon className="w-5 h-5 text-red-400 shrink-0" />}
+              {isRight && <CheckIcon className="w-5 h-5 text-emerald-400 shrink-0" />}
+              {isDisabledOption && <AlertCircleIcon className="w-5 h-5 text-red-400/80 shrink-0" />}
             </button>
           );
         })}

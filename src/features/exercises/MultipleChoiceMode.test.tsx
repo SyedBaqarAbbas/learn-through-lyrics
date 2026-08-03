@@ -62,4 +62,31 @@ describe('Multiple Choice Exercises', () => {
       expect(handleAnswer).toHaveBeenCalledTimes(1);
     }
   });
+
+  it('disables wrong option on click without ending question or revealing correct answer', () => {
+    const handleAnswer = vi.fn();
+    const q = generateMultipleChoiceQuestion(allCues[0], allCues, 'intermediate', 12345);
+    const wrongIndex = q?.options.findIndex((o) => o !== q.targetWord) ?? 0;
+
+    render(
+      <MultipleChoiceMode
+        currentCue={allCues[0]}
+        allCues={allCues}
+        difficulty="intermediate"
+        seed={12345}
+        score={0}
+        totalAttempts={0}
+        correctAnswers={0}
+        onAnswerSubmit={handleAnswer}
+        onReplayLine={vi.fn()}
+      />
+    );
+
+    const wrongBtn = screen.getByText(`${wrongIndex + 1}`).closest('button') as HTMLButtonElement;
+    fireEvent.click(wrongBtn);
+
+    expect(handleAnswer).toHaveBeenCalledWith(false);
+    expect(wrongBtn.disabled).toBe(true);
+    expect(screen.getByText(/incorrect option! try another choice/i)).toBeInTheDocument();
+  });
 });

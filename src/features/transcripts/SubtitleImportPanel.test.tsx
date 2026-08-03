@@ -51,4 +51,26 @@ Test subtitle cue line`;
       expect(track.cues[0].text).toBe('Test subtitle cue line');
     });
   });
+
+  it('parses valid uploaded CSV file and triggers onTrackImported', async () => {
+    const handleImport = vi.fn();
+    const { container } = render(<SubtitleImportPanel youtubeUrl={testUrl} onTrackImported={handleImport} />);
+
+    const csvContent = `Start,Duration,Text
+1.5,3.0,"CSV subtitle line"`;
+
+    const file = new File([csvContent], 'test.csv', { type: 'text/csv' });
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+
+    fireEvent.change(input, { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect(handleImport).toHaveBeenCalledTimes(1);
+      const track = handleImport.mock.calls[0][0];
+      expect(track.filename).toBe('test.csv');
+      expect(track.format).toBe('csv');
+      expect(track.cues).toHaveLength(1);
+      expect(track.cues[0].text).toBe('CSV subtitle line');
+    });
+  });
 });

@@ -83,6 +83,34 @@ Learn languages through lyrics.`;
     });
   });
 
+  describe('CSV Parsing', () => {
+    it('parses CSV with Start, Duration, Text columns', () => {
+      const csv = `Start,Duration,Text
+1.5,3.2,"Hello, welcome to LTL!"
+5.0,4.0,"Learn languages through music"`;
+
+      const cues = parseSubtitleFile(csv, 'transcript.csv');
+      expect(cues).toHaveLength(2);
+      expect(cues[0].startMs).toBe(1500);
+      expect(cues[0].endMs).toBe(4700);
+      expect(cues[0].text).toBe('Hello, welcome to LTL!');
+      expect(cues[0].normalizedText).toBe('hello welcome to ltl');
+
+      expect(cues[1].startMs).toBe(5000);
+      expect(cues[1].endMs).toBe(9000);
+    });
+
+    it('parses CSV with timestamp strings and quoted text', () => {
+      const csv = `Start,Duration,Text
+00:00:02.500,00:00:03.000,"Sing along with lyrics"`;
+
+      const cues = parseSubtitleFile(csv, 'transcript.csv');
+      expect(cues[0].startMs).toBe(2500);
+      expect(cues[0].endMs).toBe(5500);
+      expect(cues[0].text).toBe('Sing along with lyrics');
+    });
+  });
+
   describe('Unicode & Multilingual Subtitles', () => {
     it('parses Korean subtitles', () => {
       const srt = `1

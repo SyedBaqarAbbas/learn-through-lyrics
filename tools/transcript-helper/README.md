@@ -1,6 +1,6 @@
 # LTL Subtitle Helper (Optional Developer Tool)
 
-This local script allows developers to launch a headed browser session with Playwright to easily test fetching subtitles from `youtube-transcript.io`.
+This local script allows developers to launch a headed browser session with Playwright to easily test fetching subtitles from `vidscript.co` or `youtube-transcript.io`.
 
 ## Rules
 - Runs locally in headed mode on your developer machine.

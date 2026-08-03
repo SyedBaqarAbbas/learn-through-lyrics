@@ -55,7 +55,7 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
   };
 
   const handleOpenDownloader = () => {
-    window.open('https://www.youtube-transcript.io', '_blank', 'noopener,noreferrer');
+    window.open('https://www.vidscript.co', '_blank', 'noopener,noreferrer');
   };
 
   const processFile = async (file: File) => {
@@ -68,8 +68,8 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
       }
 
       const lowerName = file.name.toLowerCase();
-      if (!lowerName.endsWith('.srt') && !lowerName.endsWith('.vtt')) {
-        throw new Error('Invalid file format. Only .srt and .vtt subtitle files are supported.');
+      if (!lowerName.endsWith('.srt') && !lowerName.endsWith('.vtt') && !lowerName.endsWith('.csv')) {
+        throw new Error('Invalid file format. Only .csv, .srt, and .vtt subtitle files are supported.');
       }
 
       const text = await file.text();
@@ -80,7 +80,7 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
         ? customLanguage.trim()
         : langObj ? langObj.name : 'Unknown';
 
-      const format = lowerName.endsWith('.vtt') ? 'vtt' : 'srt';
+      const format = lowerName.endsWith('.csv') ? 'csv' : lowerName.endsWith('.vtt') ? 'vtt' : 'srt';
 
       const track: SubtitleTrack = {
         id: `track-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
@@ -135,7 +135,7 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
             <span>Import Subtitles for Learning</span>
           </h2>
           <p className="text-sm text-slate-400 mt-1">
-            Follow the simple guided steps below to fetch SRT or VTT subtitles for your video.
+            Follow the simple guided steps below to fetch CSV, SRT, or VTT subtitles for your video.
           </p>
         </div>
         {onCancel && (
@@ -158,7 +158,7 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
           </div>
 
           <p className="text-xs text-slate-300 leading-relaxed">
-            Open the transcript downloader, paste this video URL, download an SRT or VTT file, then import it here.
+            Open the transcript downloader (vidscript.co), paste this video URL, download a CSV, SRT, or VTT file, then import it here.
           </p>
 
           <div className="space-y-2">
@@ -178,7 +178,7 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
               onClick={handleOpenDownloader}
               className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600/90 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg transition shadow-md cursor-pointer"
             >
-              <span>Open Transcript Downloader</span>
+              <span>Open Transcript Downloader (vidscript.co)</span>
               <ExternalLinkIcon className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -240,7 +240,7 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
         <input
           ref={fileInputRef}
           type="file"
-          accept=".srt,.vtt"
+          accept=".csv,.srt,.vtt"
           onChange={handleFileChange}
           className="hidden"
         />
@@ -251,7 +251,7 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
           </div>
           <div>
             <p className="text-sm font-semibold text-slate-200">
-              Drag & drop your <span className="text-indigo-400">.SRT</span> or <span className="text-indigo-400">.VTT</span> file here
+              Drag & drop your <span className="text-indigo-400">.CSV</span>, <span className="text-indigo-400">.SRT</span>, or <span className="text-indigo-400">.VTT</span> file here
             </p>
             <p className="text-xs text-slate-400 mt-1">or click to browse from your device (Max 5MB)</p>
           </div>

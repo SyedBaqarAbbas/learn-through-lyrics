@@ -129,7 +129,7 @@ export const projectExportSchema = z.object({
         languageCode: z.string(),
         languageName: z.string(),
         filename: z.string(),
-        format: z.enum(['srt', 'vtt']),
+        format: z.enum(['srt', 'vtt', 'csv']),
         cues: z.array(
           z.object({
             id: z.string(),

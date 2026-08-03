@@ -7,8 +7,8 @@ async function main() {
   const browser = await chromium.launch({ headless: false });
   const page = await browser.newPage();
 
-  await page.goto('https://www.youtube-transcript.io');
-  console.log('[LTL Helper] Opened youtube-transcript.io. Paste URL into visible input.');
+  await page.goto('https://www.vidscript.co');
+  console.log('[LTL Helper] Opened vidscript.co. Paste URL into visible input.');
 
   // Fill visible input if present
   try {
@@ -17,7 +17,7 @@ async function main() {
       await input.fill(targetUrl);
       console.log('[LTL Helper] Filled YouTube URL into visible input.');
     }
-  } catch (err) {
+  } catch {
     console.log('[LTL Helper] Could not auto-fill input. Please paste manually.');
   }
 

@@ -12,7 +12,7 @@ export interface SubtitleTrack {
   languageCode: string;
   languageName: string;
   filename: string;
-  format: 'srt' | 'vtt';
+  format: 'srt' | 'vtt' | 'csv';
   cues: SubtitleCue[];
 }
 

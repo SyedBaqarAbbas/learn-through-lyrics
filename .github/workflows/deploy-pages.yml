@@ -105,8 +105,12 @@ jobs:
               fetch('documentation.md')
                 .then(r => r.text())
                 .then(md => {
-                  // Fix image paths for the deployed context
                   document.getElementById('docs').innerHTML = marked.parse(md);
+                  // Scroll to hash anchor after markdown is rendered
+                  if (window.location.hash) {
+                    const el = document.querySelector(window.location.hash);
+                    if (el) el.scrollIntoView();
+                  }
                 });
             </script>
           </body>

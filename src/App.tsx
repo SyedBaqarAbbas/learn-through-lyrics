@@ -28,6 +28,9 @@ import {
   SubtitlesIcon,
   UploadIcon,
   TrashIcon,
+  MaximizeIcon,
+  MinimizeIcon,
+  AlertTriangleIcon,
 } from './components/icons';
 
 type ViewMode = 'home' | 'import' | 'workspace';
@@ -37,6 +40,9 @@ export function App() {
   const [activeUrl, setActiveUrl] = useState<string>('');
   const [activeVideoId, setActiveVideoId] = useState<string>('');
   const [recentProjects, setRecentProjects] = useState<VideoProject[]>([]);
+  const [isFocusMode, setIsFocusMode] = useState<boolean>(false);
+  const [pendingDifficulty, setPendingDifficulty] = useState<DifficultyLevel | null>(null);
+  const [showDifficultyConfirmModal, setShowDifficultyConfirmModal] = useState<boolean>(false);
 
   const playerAdapterRef = useRef<VideoPlayerAdapter | null>(null);
 
@@ -63,6 +69,7 @@ export function App() {
     setCurrentTimeMs,
     setRepeatMode,
     recordAnswer,
+    resetProgress,
     getActiveTrack,
     getActiveCueState,
   } = useLearningStore();
@@ -280,13 +287,45 @@ export function App() {
     }
   };
 
+  // Mid-game difficulty change confirmation handlers
+  const handleRequestDifficultyChange = (newDifficulty: DifficultyLevel) => {
+    if (newDifficulty === difficulty) return;
+    if (playerState === 'playing') {
+      playerAdapterRef.current?.pause();
+    }
+    setPendingDifficulty(newDifficulty);
+    setShowDifficultyConfirmModal(true);
+  };
+
+  const handleConfirmDifficultyChange = () => {
+    if (pendingDifficulty) {
+      setDifficulty(pendingDifficulty);
+      resetProgress();
+      playerAdapterRef.current?.seekTo(0);
+      playerAdapterRef.current?.play();
+    }
+    setShowDifficultyConfirmModal(false);
+    setPendingDifficulty(null);
+  };
+
+  const handleCancelDifficultyChange = () => {
+    setShowDifficultyConfirmModal(false);
+    setPendingDifficulty(null);
+  };
+
   // Keyboard Shortcuts Listener
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
 
-      if (e.code === 'Space') {
+      if (e.key === 'Escape') {
+        if (showDifficultyConfirmModal) {
+          handleCancelDifficultyChange();
+        } else if (isFocusMode) {
+          setIsFocusMode(false);
+        }
+      } else if (e.code === 'Space') {
         e.preventDefault();
         handleTogglePlay();
       } else if (e.key === 'r' || e.key === 'R') {
@@ -302,7 +341,7 @@ export function App() {
 
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [playerState, subtitlesVisible, getActiveCueState]);
+  }, [playerState, subtitlesVisible, getActiveCueState, isFocusMode, showDifficultyConfirmModal, pendingDifficulty, difficulty]);
 
   const activeTrack = getActiveTrack();
   const { currentCue, previousCue, nextCue } = getActiveCueState();
@@ -435,22 +474,33 @@ export function App() {
                 ))}
               </div>
 
-              {/* Difficulty selector for exercise modes */}
-              {(mode === 'multiple-choice' || mode === 'typing') && (
-                <div className="flex items-center gap-1 text-xs">
-                  <span className="text-slate-400 font-medium">Difficulty:</span>
-                  <select
-                    value={difficulty}
-                    onChange={(e) => setDifficulty(e.target.value as DifficultyLevel)}
-                    className="bg-slate-950 border border-slate-800 text-indigo-300 rounded-lg px-2 py-1 text-xs font-semibold focus:outline-none"
-                  >
-                    <option value="beginner">Beginner (10%)</option>
-                    <option value="intermediate">Intermediate (25%)</option>
-                    <option value="advanced">Advanced (50%)</option>
-                    <option value="expert">Expert (100%)</option>
-                  </select>
-                </div>
-              )}
+              {/* Difficulty selector & Focus Mode button for workspace */}
+              <div className="flex items-center gap-3 text-xs">
+                {(mode === 'multiple-choice' || mode === 'typing') && (
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-slate-400 font-medium">Difficulty:</span>
+                    <select
+                      value={difficulty}
+                      onChange={(e) => handleRequestDifficultyChange(e.target.value as DifficultyLevel)}
+                      className="bg-slate-950 border border-slate-800 text-indigo-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold focus:outline-none cursor-pointer"
+                    >
+                      <option value="beginner">Beginner (10%)</option>
+                      <option value="intermediate">Intermediate (25%)</option>
+                      <option value="advanced">Advanced (50%)</option>
+                      <option value="expert">Expert (100%)</option>
+                    </select>
+                  </div>
+                )}
+
+                <button
+                  onClick={() => setIsFocusMode(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-indigo-600/90 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold shadow-md transition cursor-pointer shrink-0"
+                  title="Focus Mode (Only Video & MCQ Screen)"
+                >
+                  <MaximizeIcon className="w-3.5 h-3.5" />
+                  <span>Focus Mode</span>
+                </button>
+              </div>
             </div>
 
             {/* Desktop & Mobile Responsive 2-Column Grid */}
@@ -564,11 +614,133 @@ export function App() {
         )}
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-slate-900 py-6 text-center text-xs text-slate-500 space-y-1">
-        <p>{PRODUCT_NAME} — {PRODUCT_FULL_NAME}. Built for client-side static deployment on GitHub Pages.</p>
-        <p>Shortcuts: Space (Play/Pause) | R (Replay) | ←/→ (Prev/Next) | 1-4 (Choices) | C (Subtitles)</p>
-      </footer>
+      {/* Difficulty Change Mid-Game Confirmation Modal */}
+      {showDifficultyConfirmModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl space-y-6 text-center">
+            <div className="flex flex-col items-center gap-3">
+              <div className="p-3 bg-amber-500/10 text-amber-400 rounded-full border border-amber-500/20">
+                <AlertTriangleIcon className="w-8 h-8" />
+              </div>
+              <h3 className="text-lg font-bold text-slate-100">
+                Change Difficulty Mid-Game?
+              </h3>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Changing difficulty to <strong className="text-amber-300 capitalize">{pendingDifficulty}</strong> will reset your score and replay this song from the beginning.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <button
+                onClick={handleCancelDifficultyChange}
+                className="flex-1 px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold transition cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleConfirmDifficultyChange}
+                className="flex-1 px-4 py-2.5 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-semibold transition shadow-lg cursor-pointer"
+              >
+                Confirm & Restart
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Focus Mode Fullscreen Overlay (Video & MCQ Screen Only) */}
+      {isFocusMode && project && (
+        <div className="fixed inset-0 z-50 bg-slate-950 p-4 sm:p-8 flex flex-col overflow-y-auto animate-in fade-in duration-200">
+          {/* Focus Header */}
+          <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-800 shrink-0">
+            <div className="flex items-center gap-3">
+              <span className="font-extrabold text-base sm:text-lg text-white bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-purple-400">
+                {PRODUCT_NAME} — Focus Mode
+              </span>
+              <span className="text-xs text-indigo-400 bg-indigo-950/80 border border-indigo-500/30 px-2.5 py-0.5 rounded-full capitalize font-mono">
+                {difficulty} ({mode})
+              </span>
+            </div>
+
+            <button
+              onClick={() => setIsFocusMode(false)}
+              className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition cursor-pointer shadow-md"
+            >
+              <MinimizeIcon className="w-4 h-4" />
+              <span>Exit Focus Mode (Esc)</span>
+            </button>
+          </div>
+
+          {/* Focus Content: ONLY Player and Exercise Screen */}
+          <div className="flex-1 max-w-4xl mx-auto w-full py-2 space-y-6 flex flex-col justify-center">
+            <YouTubePlayer
+              videoId={project.youtubeVideoId}
+              onStateChange={(st) => setPlayerState(st)}
+              onReady={(adapter) => {
+                playerAdapterRef.current = adapter;
+              }}
+              onError={(err) => console.error('YouTube player error:', err)}
+            />
+
+            {mode === 'watch' && (
+              <WatchMode
+                currentCue={currentCue}
+                isPlaying={playerState === 'playing'}
+                subtitlesVisible={subtitlesVisible}
+                playbackSpeed={playbackSpeed}
+                onTogglePlay={handleTogglePlay}
+                onToggleSubtitles={() => setSubtitlesVisible(!subtitlesVisible)}
+                onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+                onPrevLine={handlePrevLine}
+                onNextLine={handleNextLine}
+                onChangeSpeed={handleChangeSpeed}
+              />
+            )}
+
+            {mode === 'karaoke' && (
+              <KaraokeMode
+                currentCue={currentCue}
+                previousCue={previousCue}
+                nextCue={nextCue}
+                isPlaying={playerState === 'playing'}
+                onTogglePlay={handleTogglePlay}
+                onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+                onPrevLine={handlePrevLine}
+                onNextLine={handleNextLine}
+              />
+            )}
+
+            {mode === 'multiple-choice' && (
+              <MultipleChoiceMode
+                currentCue={currentCue}
+                allCues={activeTrack?.cues || []}
+                difficulty={difficulty}
+                seed={exerciseSeed}
+                score={score}
+                totalAttempts={totalAttempts}
+                correctAnswers={correctAnswers}
+                onAnswerSubmit={handleAnswerSubmit}
+                onNextLine={handleNextLine}
+                onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+              />
+            )}
+
+            {mode === 'typing' && (
+              <TypingMode
+                currentCue={currentCue}
+                allCues={activeTrack?.cues || []}
+                difficulty={difficulty}
+                seed={exerciseSeed}
+                score={score}
+                totalAttempts={totalAttempts}
+                correctAnswers={correctAnswers}
+                onAnswerSubmit={handleAnswerSubmit}
+                onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+              />
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

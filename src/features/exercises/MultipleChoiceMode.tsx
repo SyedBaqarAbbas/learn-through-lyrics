@@ -5,7 +5,7 @@ import { generateMultipleChoiceQuestion } from './exerciseGenerator';
 import { normalizeText } from '../transcripts/subtitleParser';
 import { calculateActiveWordIndex } from '../transcripts/WordHighlighter';
 import { useLearningStore } from '../../stores/useLearningStore';
-import { RotateCcwIcon, CheckIcon, AlertCircleIcon, ArrowRightIcon } from '../../components/icons';
+import { RotateCcwIcon, AlertCircleIcon, ArrowRightIcon } from '../../components/icons';
 
 interface MultipleChoiceModeProps {
   currentCue: SubtitleCue | null;

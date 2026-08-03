@@ -4,6 +4,8 @@
 
 LTL is a lightweight, client-side language-learning application where users paste a YouTube video URL, import CSV subtitles `(Start, Duration, Text)` from `https://www.vidscript.co`, and practice listening through synchronized interactive exercises.
 
+📖 **[Read the Full User Guide →](docs/documentation.md)**
+
 ---
 
 ## Core MVP Features

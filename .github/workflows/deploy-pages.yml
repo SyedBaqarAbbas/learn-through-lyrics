@@ -46,6 +46,75 @@ jobs:
       - name: Build application
         run: npm run build
 
+      - name: Build documentation site
+        run: |
+          mkdir -p dist/docs/images
+          cp -r docs/images/* dist/docs/images/
+          # Convert documentation.md to a styled HTML page
+          cat > dist/docs/index.html << 'HEREDOC'
+          <!DOCTYPE html>
+          <html lang="en">
+          <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>LTL Documentation — Learning Through Lyrics</title>
+            <meta name="description" content="User guide for LTL (Learning Through Lyrics) — learn languages through YouTube videos and synced subtitles.">
+            <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+            <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/github-markdown-css@5/github-markdown-dark.min.css">
+            <style>
+              body {
+                background: #0d1117;
+                color: #e6edf3;
+                margin: 0;
+                padding: 0;
+                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+              }
+              .markdown-body {
+                max-width: 960px;
+                margin: 0 auto;
+                padding: 2rem 1.5rem 4rem;
+              }
+              .markdown-body img {
+                max-width: 100%;
+                border-radius: 12px;
+                border: 1px solid #30363d;
+                box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+                margin: 1rem 0;
+              }
+              .back-link {
+                display: inline-block;
+                padding: 0.5rem 1rem;
+                margin-bottom: 1.5rem;
+                background: #161b22;
+                border: 1px solid #30363d;
+                border-radius: 8px;
+                color: #58a6ff;
+                text-decoration: none;
+                font-size: 0.875rem;
+                font-weight: 600;
+              }
+              .back-link:hover { background: #1f242b; }
+            </style>
+          </head>
+          <body>
+            <div class="markdown-body" id="content">
+              <a class="back-link" href="../">← Back to App</a>
+              <div id="docs"></div>
+            </div>
+            <script>
+              fetch('documentation.md')
+                .then(r => r.text())
+                .then(md => {
+                  // Fix image paths for the deployed context
+                  document.getElementById('docs').innerHTML = marked.parse(md);
+                });
+            </script>
+          </body>
+          </html>
+          HEREDOC
+          # Also copy the raw markdown for direct linking
+          cp docs/documentation.md dist/docs/documentation.md
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

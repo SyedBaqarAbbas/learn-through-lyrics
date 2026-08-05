@@ -674,7 +674,12 @@ export function App() {
                 )}
 
                 <button
-                  onClick={() => setIsFocusMode(true)}
+                  onClick={() => {
+                    if (playerAdapterRef.current && playerState === 'playing') {
+                      playerAdapterRef.current.pause();
+                    }
+                    setIsFocusMode(true);
+                  }}
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-indigo-600/90 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold shadow-md transition cursor-pointer shrink-0"
                   title="Focus Mode (Only Video & MCQ Screen)"
                 >
@@ -688,15 +693,17 @@ export function App() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* Left Column: Player & Active Mode Area */}
               <div className="lg:col-span-7 space-y-6">
-                {/* Embedded YouTube Player */}
-                <YouTubePlayer
-                  videoId={project.youtubeVideoId}
-                  onStateChange={(st) => setPlayerState(st)}
-                  onReady={(adapter) => {
-                    playerAdapterRef.current = adapter;
-                  }}
-                  onError={(err) => console.error('YouTube player error:', err)}
-                />
+                {/* Embedded YouTube Player (only when NOT in focus mode) */}
+                {!isFocusMode && (
+                  <YouTubePlayer
+                    videoId={project.youtubeVideoId}
+                    onStateChange={(st) => setPlayerState(st)}
+                    onReady={(adapter) => {
+                      playerAdapterRef.current = adapter;
+                    }}
+                    onError={(err) => console.error('YouTube player error:', err)}
+                  />
+                )}
 
                 {/* Mode Specific Learning Experience */}
                 {mode === 'watch' && (
@@ -846,7 +853,12 @@ export function App() {
             </div>
 
             <button
-              onClick={() => setIsFocusMode(false)}
+              onClick={() => {
+                if (playerAdapterRef.current && playerState === 'playing') {
+                  playerAdapterRef.current.pause();
+                }
+                setIsFocusMode(false);
+              }}
               className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition cursor-pointer shadow-md"
             >
               <MinimizeIcon className="w-4 h-4" />

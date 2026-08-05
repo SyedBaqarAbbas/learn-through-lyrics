@@ -92,6 +92,8 @@ export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(
           playerVars: {
             autoplay: 0,
             controls: 0,           // Hide native YouTube controls & seek bar
+            cc_load_policy: 0,     // Force native YouTube subtitles/captions OFF
+            cc_lang_pref: 'none',  // Disable caption language preference
             disablekb: 1,          // Disable YouTube keyboard shortcuts
             fs: 0,                 // Hide native fullscreen button
             iv_load_policy: 3,     // Hide annotations
@@ -105,6 +107,19 @@ export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(
               if (!isMounted) return;
               setIsReady(true);
               setPlayerState('paused');
+
+              // Turn off native YouTube captions module
+              try {
+                if (typeof (player as any).unloadModule === 'function') {
+                  (player as any).unloadModule('captions');
+                  (player as any).unloadModule('cc');
+                }
+                if (typeof (player as any).setOption === 'function') {
+                  (player as any).setOption('captions', 'track', {});
+                }
+              } catch {
+                // ignore
+              }
 
               // Ensure iframe does not accept keyboard tab focus
               const iframe = containerRef.current?.querySelector('iframe');
@@ -121,6 +136,14 @@ export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(
               switch (event.data) {
                 case window.YT?.PlayerState.PLAYING:
                   state = 'playing';
+                  try {
+                    if (typeof (playerRef.current as any)?.unloadModule === 'function') {
+                      (playerRef.current as any).unloadModule('captions');
+                      (playerRef.current as any).unloadModule('cc');
+                    }
+                  } catch {
+                    // ignore
+                  }
                   break;
                 case window.YT?.PlayerState.PAUSED:
                   state = 'paused';

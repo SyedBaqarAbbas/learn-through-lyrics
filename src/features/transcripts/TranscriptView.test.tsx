@@ -30,15 +30,34 @@ describe('TranscriptView Component', () => {
     render(
       <TranscriptView
         cues={cues}
-        activeCueIndex={0}
+        activeCueIndex={1}
         completedCueIds={new Set()}
         onSeekToCue={handleSeek}
       />
     );
 
-    const secondCue = screen.getByText('Second subtitle');
-    fireEvent.click(secondCue);
+    const firstCue = screen.getByText('First subtitle');
+    fireEvent.click(firstCue);
 
-    expect(handleSeek).toHaveBeenCalledWith(cues[1]);
+    expect(handleSeek).toHaveBeenCalledWith(cues[0]);
+  });
+
+  it('hides lyrics for uncompleted cues during multiple-choice mode', () => {
+    render(
+      <TranscriptView
+        cues={cues}
+        activeCueIndex={0}
+        completedCueIds={new Set(['c1'])}
+        onSeekToCue={vi.fn()}
+        mode="multiple-choice"
+      />
+    );
+
+    // Completed active cue 'c1' text is rendered via WordHighlighter
+    expect(screen.getByText('First')).toBeInTheDocument();
+    expect(screen.getByText('subtitle')).toBeInTheDocument();
+    // Uncompleted cue 'c2' text is hidden and replaced with masked indicator
+    expect(screen.queryByText('Second subtitle')).not.toBeInTheDocument();
+    expect(screen.getByText('••••••••••••')).toBeInTheDocument();
   });
 });

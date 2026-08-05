@@ -105,6 +105,14 @@ export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(
               if (!isMounted) return;
               setIsReady(true);
               setPlayerState('paused');
+
+              // Ensure iframe does not accept keyboard tab focus
+              const iframe = containerRef.current?.querySelector('iframe');
+              if (iframe) {
+                iframe.setAttribute('tabindex', '-1');
+                iframe.setAttribute('aria-hidden', 'true');
+              }
+
               onReady?.(adapterRef.current);
             },
             onStateChange: (event) => {
@@ -172,6 +180,11 @@ export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(
 
   const handleContainerClick = () => {
     if (playerState === 'loading' || playerState === 'error') return;
+
+    if (document.activeElement && document.activeElement.tagName === 'IFRAME') {
+      (document.activeElement as HTMLElement).blur();
+      window.focus();
+    }
 
     if (playerState === 'playing') {
       adapterRef.current.pause();

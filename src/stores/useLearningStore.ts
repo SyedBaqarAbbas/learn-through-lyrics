@@ -26,6 +26,7 @@ interface LearningStore {
   playerState: PlayerState;
   activeCueIndex: number;
   repeatMode: RepeatModeState;
+  exerciseLockedCueId: string | null;
 
   // Exercise Score & Progress
   score: number;
@@ -45,6 +46,7 @@ interface LearningStore {
 
   setCurrentTimeMs: (timeMs: number) => void;
   setRepeatMode: (repeat: RepeatModeState) => void;
+  setExerciseLockedCueId: (cueId: string | null) => void;
 
   recordAnswer: (cueId: string, isCorrect: boolean) => void;
   resetProgress: () => void;
@@ -65,6 +67,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
   playerState: 'unstarted',
   activeCueIndex: 0,
   repeatMode: { mode: 'off', count: 0 },
+  exerciseLockedCueId: null,
 
   score: 0,
   completedCueIds: new Set<string>(),
@@ -87,7 +90,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
   },
 
   setActiveTrackId: (trackId) => set({ activeTrackId: trackId }),
-  setMode: (mode) => set({ mode }),
+  setMode: (mode) => set({ mode, exerciseLockedCueId: null }),
   setDifficulty: (difficulty) => set({ difficulty }),
   setSubtitlesVisible: (visible) => set({ subtitlesVisible: visible }),
   setPlaybackSpeed: (speed) => set({ playbackSpeed: speed }),
@@ -134,11 +137,14 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
   },
 
   setRepeatMode: (repeatMode) => set({ repeatMode }),
+  setExerciseLockedCueId: (exerciseLockedCueId) => set({ exerciseLockedCueId }),
 
   recordAnswer: (cueId, isCorrect) => {
     const { completedCueIds, totalAttempts, correctAnswers, score } = get();
     const newCompleted = new Set(completedCueIds);
-    newCompleted.add(cueId);
+    if (isCorrect) {
+      newCompleted.add(cueId);
+    }
 
     const newAttempts = totalAttempts + 1;
     const newCorrect = isCorrect ? correctAnswers + 1 : correctAnswers;

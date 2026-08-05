@@ -71,5 +71,6 @@ describe('Learning Store (Zustand)', () => {
     expect(state.score).toBe(8);
     expect(state.totalAttempts).toBe(2);
     expect(state.correctAnswers).toBe(1);
+    expect(state.completedCueIds.has('c2')).toBe(false);
   });
 });

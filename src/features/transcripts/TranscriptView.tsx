@@ -1,14 +1,17 @@
 import React, { useEffect, useRef } from 'react';
 import type { SubtitleCue } from '../../types/transcript';
+import type { LearningMode } from '../../stores/useLearningStore';
 import { WordHighlighter } from './WordHighlighter';
 import { useLearningStore } from '../../stores/useLearningStore';
-import { PlayIcon, CheckIcon } from '../../components/icons';
+import { PlayIcon, CheckIcon, EyeOffIcon } from '../../components/icons';
 
 interface TranscriptViewProps {
   cues: SubtitleCue[];
   activeCueIndex: number;
   completedCueIds: Set<string>;
   onSeekToCue: (cue: SubtitleCue) => void;
+  mode?: LearningMode;
+  subtitlesVisible?: boolean;
   className?: string;
 }
 
@@ -24,11 +27,16 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
   activeCueIndex,
   completedCueIds,
   onSeekToCue,
+  mode,
+  subtitlesVisible = true,
   className = '',
 }) => {
   const activeCueRef = useRef<HTMLDivElement | null>(null);
   const listContainerRef = useRef<HTMLDivElement | null>(null);
   const currentTimeMs = useLearningStore((state) => state.currentTimeMs);
+
+  const isExerciseMode = mode === 'multiple-choice' || mode === 'typing';
+  const hideUncompletedLyrics = isExerciseMode || subtitlesVisible === false;
 
   // Auto-scroll active cue into view when activeCueIndex changes
   useEffect(() => {
@@ -60,6 +68,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
       {cues.map((cue) => {
         const isActive = activeCueIndex === cue.index;
         const isCompleted = completedCueIds.has(cue.id);
+        const isLyricsHidden = hideUncompletedLyrics && !isCompleted;
 
         return (
           <div
@@ -92,7 +101,15 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
 
             {/* Cue display text */}
             <div className="flex-1 text-sm font-medium leading-relaxed">
-              {isActive ? (
+              {isLyricsHidden ? (
+                <span
+                  className="text-slate-500 font-mono tracking-widest italic select-none text-xs flex items-center gap-1.5 py-0.5"
+                  title={isExerciseMode ? "Lyrics hidden during exercise mode" : "Subtitles hidden"}
+                >
+                  <EyeOffIcon className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                  <span>••••••••••••</span>
+                </span>
+              ) : isActive ? (
                 <WordHighlighter
                   cue={cue}
                   currentTimeMs={currentTimeMs}

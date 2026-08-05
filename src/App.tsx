@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { PRODUCT_NAME, PRODUCT_FULL_NAME, PRODUCT_TAGLINE } from './config/branding';
 import { useLearningStore } from './stores/useLearningStore';
 import type { LearningMode, DifficultyLevel } from './stores/useLearningStore';
@@ -11,6 +11,7 @@ import { KaraokeMode } from './features/exercises/KaraokeMode';
 import { MultipleChoiceMode } from './features/exercises/MultipleChoiceMode';
 import { TypingMode } from './features/exercises/TypingMode';
 import { LineRepeatControls, CUE_REPLAY_LEAD_IN_MS } from './features/exercises/LineRepeatControls';
+import { mergeShortCues, findMergedCueIndex } from './features/exercises/mergeShortCues';
 import { RecentProjectsList } from './features/persistence/RecentProjectsList';
 import type { VideoPlayerAdapter } from './types/player';
 import type { VideoProject, SubtitleTrack, SubtitleCue } from './types/transcript';
@@ -66,6 +67,7 @@ export function App() {
     totalAttempts,
     correctAnswers,
     exerciseSeed,
+    exerciseLockedCueId,
     setProject,
     setMode,
     setDifficulty,
@@ -78,6 +80,7 @@ export function App() {
     resetProgress,
     getActiveTrack,
     getActiveCueState,
+    setExerciseLockedCueId,
   } = useLearningStore();
 
   // Load saved projects on initial render
@@ -183,16 +186,43 @@ export function App() {
         setCurrentTimeMs(timeMs);
 
         // Handle Line Repeat Mode looping or exercise mode auto-pause
-        const currentCue = getActiveCueState().currentCue;
-        if (currentCue) {
-          if ((mode === 'multiple-choice' || mode === 'typing') && !completedCueIds.has(currentCue.id)) {
-            if (timeMs >= currentCue.endMs - 50) {
-              playerAdapterRef.current.pause();
-              if (timeMs > currentCue.endMs + 50) {
-                playerAdapterRef.current.seekTo(Math.max(0, (currentCue.endMs - 50) / 1000));
+        const isExerciseMode = mode === 'multiple-choice' || mode === 'typing';
+
+        if (isExerciseMode) {
+          // Use the exercise-locked cue for auto-pause so we don't race ahead
+          const store = useLearningStore.getState();
+          const lockedId = store.exerciseLockedCueId;
+          const track = store.getActiveTrack();
+
+          if (lockedId && track) {
+            // Find the locked cue in the merged cues list for accurate endMs
+            const merged = mergeShortCues(track.cues);
+            const lockedCue = merged.find((c) => c.id === lockedId);
+
+            if (lockedCue && !store.completedCueIds.has(lockedCue.id)) {
+              if (timeMs >= lockedCue.endMs - 50) {
+                playerAdapterRef.current.pause();
+                // Clamp playback to the end of the locked cue
+                if (timeMs > lockedCue.endMs + 50) {
+                  playerAdapterRef.current.seekTo(Math.max(0, (lockedCue.endMs - 50) / 1000));
+                }
               }
             }
-          } else if (repeatMode.mode !== 'off') {
+          } else if (!lockedId) {
+            // No cue locked yet — find and lock the current merged cue
+            const track2 = store.getActiveTrack();
+            if (track2) {
+              const merged = mergeShortCues(track2.cues);
+              const idx = findMergedCueIndex(merged, timeMs);
+              if (idx >= 0 && !store.completedCueIds.has(merged[idx].id)) {
+                setExerciseLockedCueId(merged[idx].id);
+              }
+            }
+          }
+        } else {
+          // Non-exercise modes: handle repeat mode
+          const currentCue = getActiveCueState().currentCue;
+          if (currentCue && repeatMode.mode !== 'off') {
             if (timeMs >= currentCue.endMs) {
               if (repeatMode.mode === 'once') {
                 playerAdapterRef.current.seekTo((currentCue.startMs - CUE_REPLAY_LEAD_IN_MS) / 1000);
@@ -243,6 +273,24 @@ export function App() {
   };
 
   const handleReplayLine = (leadInMs: number = 0) => {
+    const isExerciseMode = mode === 'multiple-choice' || mode === 'typing';
+    const store = useLearningStore.getState();
+
+    if (isExerciseMode && store.exerciseLockedCueId) {
+      // Replay the locked merged cue
+      const track = store.getActiveTrack();
+      if (track && playerAdapterRef.current) {
+        const merged = mergeShortCues(track.cues);
+        const lockedCue = merged.find((c) => c.id === store.exerciseLockedCueId);
+        if (lockedCue) {
+          const seekTime = Math.max(0, lockedCue.startMs - leadInMs) / 1000;
+          playerAdapterRef.current.seekTo(seekTime);
+          playerAdapterRef.current.play();
+          return;
+        }
+      }
+    }
+
     const cue = getActiveCueState().currentCue;
     if (cue && playerAdapterRef.current) {
       const seekTime = Math.max(0, cue.startMs - leadInMs) / 1000;
@@ -260,10 +308,37 @@ export function App() {
   };
 
   const handleNextLine = () => {
-    const next = getActiveCueState().nextCue;
-    if (next && playerAdapterRef.current) {
-      playerAdapterRef.current.seekTo(next.startMs / 1000);
-      playerAdapterRef.current.play();
+    const isExerciseMode = mode === 'multiple-choice' || mode === 'typing';
+    const store = useLearningStore.getState();
+
+    if (isExerciseMode) {
+      // Navigate using merged cues
+      const track = store.getActiveTrack();
+      if (track && playerAdapterRef.current) {
+        const merged = mergeShortCues(track.cues);
+        const lockedId = store.exerciseLockedCueId;
+        let currentIdx = -1;
+        if (lockedId) {
+          currentIdx = merged.findIndex((c) => c.id === lockedId);
+        } else {
+          const timeMs = Math.round(playerAdapterRef.current.getCurrentTime() * 1000);
+          currentIdx = findMergedCueIndex(merged, timeMs);
+        }
+
+        const nextIdx = currentIdx + 1;
+        if (nextIdx < merged.length) {
+          setExerciseLockedCueId(null); // Clear lock so the new cue gets locked
+          playerAdapterRef.current.seekTo(merged[nextIdx].startMs / 1000);
+          playerAdapterRef.current.play();
+          return;
+        }
+      }
+    } else {
+      const next = getActiveCueState().nextCue;
+      if (next && playerAdapterRef.current) {
+        playerAdapterRef.current.seekTo(next.startMs / 1000);
+        playerAdapterRef.current.play();
+      }
     }
   };
 
@@ -299,10 +374,15 @@ export function App() {
 
   // Answer Submit Callback (Auto-resume playback on correct answer)
   const handleAnswerSubmit = (isCorrect: boolean) => {
-    const cue = getActiveCueState().currentCue;
-    if (cue) {
-      recordAnswer(cue.id, isCorrect);
+    const store = useLearningStore.getState();
+    const lockedId = store.exerciseLockedCueId;
+    // Use the locked cue id if available, otherwise fall back to active cue
+    const cueId = lockedId || getActiveCueState().currentCue?.id;
+    if (cueId) {
+      recordAnswer(cueId, isCorrect);
       if (isCorrect && playerAdapterRef.current) {
+        // Clear the exercise lock so the next cue can be locked
+        setExerciseLockedCueId(null);
         setTimeout(() => {
           playerAdapterRef.current?.play();
         }, 1200);
@@ -354,20 +434,51 @@ export function App() {
       } else if (e.key === 'r' || e.key === 'R') {
         handleReplayLine(CUE_REPLAY_LEAD_IN_MS);
       } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
         handlePrevLine();
       } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        const isExerciseMode = mode === 'multiple-choice' || mode === 'typing';
+        if (isExerciseMode) {
+          const store = useLearningStore.getState();
+          const lockedId = store.exerciseLockedCueId;
+          // Block ArrowRight from skipping forward in exercise mode if current cue is not completed!
+          if (lockedId && !store.completedCueIds.has(lockedId)) {
+            return;
+          }
+        }
         handleNextLine();
+      } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault();
       } else if (e.key === 'c' || e.key === 'C') {
-        setSubtitlesVisible(!subtitlesVisible);
+        if (mode === 'watch' || mode === 'karaoke') {
+          setSubtitlesVisible(!subtitlesVisible);
+        }
       }
     };
 
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [playerState, subtitlesVisible, getActiveCueState, isFocusMode, showDifficultyConfirmModal, pendingDifficulty, difficulty]);
+  }, [playerState, subtitlesVisible, mode, getActiveCueState, isFocusMode, showDifficultyConfirmModal, pendingDifficulty, difficulty]);
 
   const activeTrack = getActiveTrack();
   const { currentCue, previousCue, nextCue } = getActiveCueState();
+
+  // Compute merged cues for exercise modes (cues <5s get concatenated with next)
+  const mergedCues = useMemo(() => {
+    if (!activeTrack) return [];
+    return mergeShortCues(activeTrack.cues);
+  }, [activeTrack]);
+
+  // Find the current merged cue based on exercise lock or current time
+  const currentMergedCue = useMemo(() => {
+    if (exerciseLockedCueId) {
+      return mergedCues.find((c) => c.id === exerciseLockedCueId) || null;
+    }
+    const timeMs = useLearningStore.getState().currentTimeMs;
+    const idx = findMergedCueIndex(mergedCues, timeMs);
+    return idx >= 0 ? mergedCues[idx] : null;
+  }, [mergedCues, activeCueIndex, exerciseLockedCueId]);
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
@@ -618,8 +729,8 @@ export function App() {
 
                 {mode === 'multiple-choice' && (
                   <MultipleChoiceMode
-                    currentCue={currentCue}
-                    allCues={activeTrack?.cues || []}
+                    currentCue={currentMergedCue}
+                    allCues={mergedCues}
                     difficulty={difficulty}
                     seed={exerciseSeed}
                     score={score}
@@ -633,8 +744,8 @@ export function App() {
 
                 {mode === 'typing' && (
                   <TypingMode
-                    currentCue={currentCue}
-                    allCues={activeTrack?.cues || []}
+                    currentCue={currentMergedCue}
+                    allCues={mergedCues}
                     difficulty={difficulty}
                     seed={exerciseSeed}
                     score={score}
@@ -676,6 +787,8 @@ export function App() {
                     activeCueIndex={activeCueIndex}
                     completedCueIds={completedCueIds}
                     onSeekToCue={handleSeekToCue}
+                    mode={mode}
+                    subtitlesVisible={subtitlesVisible}
                   />
                 </div>
               </div>
@@ -782,8 +895,8 @@ export function App() {
 
             {mode === 'multiple-choice' && (
               <MultipleChoiceMode
-                currentCue={currentCue}
-                allCues={activeTrack?.cues || []}
+                currentCue={currentMergedCue}
+                allCues={mergedCues}
                 difficulty={difficulty}
                 seed={exerciseSeed}
                 score={score}
@@ -797,8 +910,8 @@ export function App() {
 
             {mode === 'typing' && (
               <TypingMode
-                currentCue={currentCue}
-                allCues={activeTrack?.cues || []}
+                currentCue={currentMergedCue}
+                allCues={mergedCues}
                 difficulty={difficulty}
                 seed={exerciseSeed}
                 score={score}

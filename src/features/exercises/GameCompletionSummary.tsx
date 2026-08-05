@@ -1,0 +1,172 @@
+import React from 'react';
+import { useLearningStore } from '../../stores/useLearningStore';
+import { TrophyIcon, StarIcon, BookOpenIcon, RefreshCwIcon, ArrowRightIcon, CheckIcon } from '../../components/icons';
+
+interface GameCompletionSummaryProps {
+  totalCues: number;
+  onRestartGame: () => void;
+  onSwitchMode?: (mode: 'watch' | 'karaoke') => void;
+}
+
+export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
+  totalCues,
+  onRestartGame,
+  onSwitchMode,
+}) => {
+  const { score, correctAnswers, totalAttempts, mistakes } = useLearningStore();
+
+  const accuracy = totalAttempts > 0 ? Math.round((correctAnswers / totalAttempts) * 100) : 100;
+
+  // Rating calculation
+  let ratingTitle = 'Keep Practicing!';
+  let ratingColor = 'from-amber-400 to-orange-500';
+  let badgeText = 'Practice Makes Perfect 💪';
+  let IconComponent = BookOpenIcon;
+
+  if (accuracy === 100 && mistakes.length === 0) {
+    ratingTitle = 'Flawless Victory!';
+    ratingColor = 'from-amber-300 via-yellow-400 to-amber-500';
+    badgeText = 'Perfect Score! 🏆';
+    IconComponent = TrophyIcon;
+  } else if (accuracy >= 85) {
+    ratingTitle = 'Outstanding Listening!';
+    ratingColor = 'from-emerald-400 to-teal-500';
+    badgeText = 'Master Listener 🌟';
+    IconComponent = StarIcon;
+  } else if (accuracy >= 70) {
+    ratingTitle = 'Great Effort!';
+    ratingColor = 'from-indigo-400 to-purple-500';
+    badgeText = 'Solid Progress 👍';
+    IconComponent = StarIcon;
+  }
+
+  return (
+    <div className="w-full max-w-3xl mx-auto p-6 sm:p-10 bg-slate-900/95 border border-slate-800 rounded-3xl shadow-2xl space-y-8 animate-in fade-in zoom-in-95 duration-300 relative overflow-hidden">
+      {/* Subtle Glowing Radial Background Effect */}
+      <div className="absolute -top-24 -left-24 w-72 h-72 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-24 -right-24 w-72 h-72 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
+
+      {/* Header Banner */}
+      <div className="text-center space-y-3 relative z-10">
+        <div className="inline-flex items-center justify-center p-4 bg-slate-800/90 border border-slate-700/80 rounded-2xl shadow-xl mb-2">
+          <IconComponent className="w-10 h-10 text-amber-400 animate-bounce" />
+        </div>
+
+        <span className="px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-indigo-500/10 text-indigo-300 border border-indigo-500/30 inline-block">
+          {badgeText}
+        </span>
+
+        <h2 className={`text-3xl sm:text-5xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r ${ratingColor}`}>
+          {ratingTitle}
+        </h2>
+        <p className="text-sm text-slate-400 max-w-md mx-auto">
+          You completed all <strong className="text-slate-200">{totalCues}</strong> subtitle lines in this exercise! Here is your performance breakdown:
+        </p>
+      </div>
+
+      {/* Primary Metrics Grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 relative z-10">
+        <div className="p-4 bg-slate-950/70 border border-slate-800/80 rounded-2xl text-center space-y-1">
+          <span className="text-xs text-slate-400 font-medium uppercase tracking-wider">Final Score</span>
+          <p className="text-2xl sm:text-3xl font-extrabold text-indigo-400 font-mono">{score}</p>
+        </div>
+
+        <div className="p-4 bg-slate-950/70 border border-slate-800/80 rounded-2xl text-center space-y-1">
+          <span className="text-xs text-slate-400 font-medium uppercase tracking-wider">Accuracy</span>
+          <p className={`text-2xl sm:text-3xl font-extrabold font-mono ${accuracy >= 80 ? 'text-emerald-400' : 'text-amber-400'}`}>
+            {accuracy}%
+          </p>
+        </div>
+
+        <div className="p-4 bg-slate-950/70 border border-slate-800/80 rounded-2xl text-center space-y-1">
+          <span className="text-xs text-slate-400 font-medium uppercase tracking-wider">Lines Mastered</span>
+          <p className="text-2xl sm:text-3xl font-extrabold text-purple-400 font-mono">{totalCues} / {totalCues}</p>
+        </div>
+
+        <div className="p-4 bg-slate-950/70 border border-slate-800/80 rounded-2xl text-center space-y-1">
+          <span className="text-xs text-slate-400 font-medium uppercase tracking-wider">Mistakes</span>
+          <p className={`text-2xl sm:text-3xl font-extrabold font-mono ${mistakes.length === 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+            {mistakes.length}
+          </p>
+        </div>
+      </div>
+
+      {/* Words to Revise Section */}
+      <div className="space-y-4 text-left relative z-10 pt-2 border-t border-slate-800/80">
+        <div className="flex items-center justify-between">
+          <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
+            <BookOpenIcon className="w-5 h-5 text-indigo-400" />
+            <span>Words to Revise ({mistakes.length})</span>
+          </h3>
+          <span className="text-xs text-slate-400 font-medium">
+            {mistakes.length > 0 ? 'Review your missed words below' : 'No review needed!'}
+          </span>
+        </div>
+
+        {mistakes.length === 0 ? (
+          <div className="p-6 bg-emerald-950/30 border border-emerald-500/30 rounded-2xl text-center space-y-2">
+            <div className="inline-flex p-2 bg-emerald-500/20 text-emerald-400 rounded-full mb-1">
+              <CheckIcon className="w-6 h-6" />
+            </div>
+            <p className="text-sm font-semibold text-emerald-300">Flawless Listening!</p>
+            <p className="text-xs text-emerald-400/80">
+              You answered every question correctly on your first attempt without any incorrect choices.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3 max-h-64 overflow-y-auto pr-2 scroll-smooth">
+            {mistakes.map((record, index) => (
+              <div
+                key={index}
+                className="p-4 bg-slate-950/80 border border-rose-500/20 rounded-2xl space-y-2 hover:border-rose-500/40 transition"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-bold text-rose-300 font-mono bg-rose-950/60 border border-rose-500/30 px-2.5 py-0.5 rounded-lg">
+                    Target Word: <strong className="text-white underline underline-offset-2">{record.targetWord}</strong>
+                  </span>
+                  <span className="text-xs text-rose-400/80 font-medium">
+                    {record.incorrectOptions.length} incorrect {record.incorrectOptions.length === 1 ? 'attempt' : 'attempts'}
+                  </span>
+                </div>
+
+                <p className="text-xs text-slate-300 leading-relaxed italic bg-slate-900/60 p-2.5 rounded-xl border border-slate-800">
+                  "{record.cueText}"
+                </p>
+
+                <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-400 pt-1">
+                  <span className="font-semibold text-slate-400">Chosen distractors:</span>
+                  {record.incorrectOptions.map((opt, i) => (
+                    <span key={i} className="px-2 py-0.5 bg-rose-950/50 text-rose-300 border border-rose-500/30 rounded-md font-mono line-through text-[11px]">
+                      {opt}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Navigation & Action Buttons */}
+      <div className="flex flex-wrap items-center justify-center gap-4 pt-4 border-t border-slate-800/80 relative z-10">
+        <button
+          onClick={onRestartGame}
+          className="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold inline-flex items-center gap-2 transition shadow-lg cursor-pointer"
+        >
+          <RefreshCwIcon className="w-4 h-4" />
+          <span>Play Again / Replay Game</span>
+        </button>
+
+        {onSwitchMode && (
+          <button
+            onClick={() => onSwitchMode('watch')}
+            className="px-6 py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold inline-flex items-center gap-2 transition border border-slate-700 cursor-pointer"
+          >
+            <span>Switch to Watch Mode</span>
+            <ArrowRightIcon className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+};

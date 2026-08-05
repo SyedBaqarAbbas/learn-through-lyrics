@@ -372,6 +372,15 @@ export function App() {
     URL.revokeObjectURL(url);
   };
 
+  const handleRestartGame = () => {
+    resetProgress();
+    setExerciseLockedCueId(null);
+    if (playerAdapterRef.current) {
+      playerAdapterRef.current.seekTo(0);
+      playerAdapterRef.current.play();
+    }
+  };
+
   // Answer Submit Callback (Auto-resume playback on correct answer)
   const handleAnswerSubmit = (isCorrect: boolean) => {
     const store = useLearningStore.getState();
@@ -746,6 +755,8 @@ export function App() {
                     onAnswerSubmit={handleAnswerSubmit}
                     onNextLine={handleNextLine}
                     onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+                    onRestartGame={handleRestartGame}
+                    onSwitchMode={(m) => setMode(m)}
                   />
                 )}
 
@@ -917,6 +928,8 @@ export function App() {
                 onAnswerSubmit={handleAnswerSubmit}
                 onNextLine={handleNextLine}
                 onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+                onRestartGame={handleRestartGame}
+                onSwitchMode={(m) => setMode(m)}
               />
             )}
 

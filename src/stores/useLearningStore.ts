@@ -10,6 +10,12 @@ export interface RepeatModeState {
   count: number;
 }
 
+export interface MistakeRecord {
+  targetWord: string;
+  cueText: string;
+  incorrectOptions: string[];
+}
+
 interface LearningStore {
   // Active Project & Track
   project: VideoProject | null;
@@ -34,6 +40,7 @@ interface LearningStore {
   totalAttempts: number;
   correctAnswers: number;
   exerciseSeed: number;
+  mistakes: MistakeRecord[];
 
   // Actions
   setProject: (project: VideoProject | null) => void;
@@ -49,6 +56,7 @@ interface LearningStore {
   setExerciseLockedCueId: (cueId: string | null) => void;
 
   recordAnswer: (cueId: string, isCorrect: boolean) => void;
+  recordMistake: (targetWord: string, cueText: string, incorrectOption: string) => void;
   resetProgress: () => void;
   getActiveTrack: () => SubtitleTrack | null;
   getActiveCueState: () => ActiveCueState;
@@ -86,6 +94,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
       score: 0,
       totalAttempts: 0,
       correctAnswers: 0,
+      mistakes: [],
     });
   },
 
@@ -158,6 +167,36 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
     });
   },
 
+  recordMistake: (targetWord, cueText, incorrectOption) => {
+    const mistakes = get().mistakes || [];
+    const existingIndex = mistakes.findIndex(
+      (m) => m.targetWord.toLowerCase() === targetWord.toLowerCase() && m.cueText === cueText
+    );
+
+    if (existingIndex >= 0) {
+      const updated = [...mistakes];
+      const prev = updated[existingIndex];
+      if (!prev.incorrectOptions.includes(incorrectOption)) {
+        updated[existingIndex] = {
+          ...prev,
+          incorrectOptions: [...prev.incorrectOptions, incorrectOption],
+        };
+      }
+      set({ mistakes: updated });
+    } else {
+      set({
+        mistakes: [
+          ...mistakes,
+          {
+            targetWord,
+            cueText,
+            incorrectOptions: [incorrectOption],
+          },
+        ],
+      });
+    }
+  },
+
   resetProgress: () => {
     set({
       completedCueIds: new Set<string>(),
@@ -166,6 +205,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
       correctAnswers: 0,
       activeCueIndex: 0,
       currentTimeMs: 0,
+      mistakes: [],
     });
   },
 

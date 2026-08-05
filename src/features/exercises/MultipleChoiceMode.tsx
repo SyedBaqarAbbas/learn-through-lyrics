@@ -6,6 +6,7 @@ import { normalizeText } from '../transcripts/subtitleParser';
 import { calculateActiveWordIndex } from '../transcripts/WordHighlighter';
 import { useLearningStore } from '../../stores/useLearningStore';
 import { RotateCcwIcon, AlertCircleIcon, ArrowRightIcon } from '../../components/icons';
+import { GameCompletionSummary } from './GameCompletionSummary';
 
 interface MultipleChoiceModeProps {
   currentCue: SubtitleCue | null;
@@ -18,6 +19,8 @@ interface MultipleChoiceModeProps {
   onAnswerSubmit: (isCorrect: boolean) => void;
   onReplayLine: () => void;
   onNextLine?: () => void;
+  onRestartGame?: () => void;
+  onSwitchMode?: (mode: 'watch' | 'karaoke') => void;
 }
 
 export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
@@ -31,6 +34,8 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
   onAnswerSubmit,
   onNextLine,
   onReplayLine,
+  onRestartGame,
+  onSwitchMode,
 }) => {
   const [activeBlankIndex, setActiveBlankIndex] = useState(0);
   const [solvedBlankIndices, setSolvedBlankIndices] = useState<Set<number>>(new Set());
@@ -39,6 +44,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
   const [announcement, setAnnouncement] = useState('');
 
   const currentTimeMs = useLearningStore((state) => state.currentTimeMs);
+  const completedCueIds = useLearningStore((state) => state.completedCueIds);
 
   const question = useMemo(() => {
     if (!currentCue) return null;
@@ -57,7 +63,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
   const activeItem = question?.items?.[activeBlankIndex] || null;
 
   const handleSelectOption = (index: number) => {
-    if (isAnswered || disabledOptions.has(index) || !question || !activeItem) return;
+    if (isAnswered || disabledOptions.has(index) || !question || !activeItem || !currentCue) return;
 
     const chosen = activeItem.options[index];
     const correct = normalizeText(chosen) === normalizeText(activeItem.targetWord);
@@ -77,6 +83,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
         onAnswerSubmit(true);
       }
     } else {
+      useLearningStore.getState().recordMistake(activeItem.targetWord, currentCue.text, chosen);
       setDisabledOptions((prev) => {
         const next = new Set(prev);
         next.add(index);
@@ -104,6 +111,24 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isAnswered, disabledOptions, question, activeItem]);
+
+  const isGameComplete = allCues.length > 0 && completedCueIds.size >= allCues.length;
+
+  if (isGameComplete) {
+    return (
+      <GameCompletionSummary
+        totalCues={allCues.length}
+        onRestartGame={() => {
+          if (onRestartGame) {
+            onRestartGame();
+          } else {
+            useLearningStore.getState().resetProgress();
+          }
+        }}
+        onSwitchMode={onSwitchMode}
+      />
+    );
+  }
 
   if (!currentCue || !question || !activeItem) {
     return (

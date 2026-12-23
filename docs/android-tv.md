@@ -11,8 +11,9 @@ Choose **Open lesson** under **The Last Train**, then press OK on **Play**. This
 - In Watch and Karaoke, the controls let you move between lines or loop one. In Quiz and Type, an unanswered question pauses at the end of its clip. Previous, Next, Rewind and Fast Forward cannot change questions. You can replay the clip, pause it or change playback speed.
 - In Quiz, solve every blank and the song keeps playing through the gap. The next question appears when you hear its line. If the song already stopped to wait for an answer, it resumes from that spot. A pause you requested stays in effect until you press **Play**.
 - The question counter and blank counter are separate. Quiz can group several short, adjacent subtitles into one question. A gap longer than one second separates questions. Music-only captions are excluded.
+- To start over mid-quiz, select **Restart quiz** between playback speed and difficulty. Press Right and OK to confirm. You return to question 1 with the same difficulty and blanks. This clears the current quiz’s answers, mistakes and score. Your Type progress stays intact. Choose **Cancel** or press Back to keep your place.
 - To change difficulty, select the current level in the controls. After your first attempt, the app asks before starting over. Cancel or Back keeps your round.
-- If a video fails, select **Retry** or explicitly choose **Text only** to continue without audio. Text-only results are labeled. A new round tries playback again.
+- If a video fails, select **Retry** or explicitly choose **Text only** to continue without audio. Text-only results are labeled. Choosing **Practice again** on the results screen retries playback.
 
 ## Review a finished quiz
 

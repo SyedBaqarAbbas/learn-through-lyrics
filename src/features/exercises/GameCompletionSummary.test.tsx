@@ -55,6 +55,19 @@ describe('GameCompletionSummary Component', () => {
     expect(screen.getByText('need')).toBeInTheDocument();
   });
 
+  it('counts each blank and retry separately from questions and unique words', () => {
+    useLearningStore.setState({
+      correctAnswers: 7, totalAttempts: 9,
+      mistakes: [{ targetWord: 'wish', cueText: 'I wish', incorrectOptions: ['think', 'hope'] }],
+    });
+    render(<GameCompletionSummary totalCues={3} onRestartGame={vi.fn()} />);
+    expect(screen.getByText(/7 of 9 answers correct/)).toBeVisible();
+    expect(screen.getByText('78%')).toBeVisible();
+    expect(screen.getByText('3 / 3')).toBeVisible();
+    expect(screen.getByText('Wrong answers').parentElement).toHaveTextContent('2');
+    expect(screen.getByText('Words to Revise (1)')).toBeVisible();
+  });
+
   it('triggers onRestartGame callback when Play Again button is clicked', () => {
     const handleRestart = vi.fn();
     render(

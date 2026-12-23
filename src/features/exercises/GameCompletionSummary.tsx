@@ -16,7 +16,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
 }) => {
   const { score, correctAnswers, totalAttempts, mistakes } = useLearningStore();
 
-  const { accuracy, rating, title: ratingTitle } = quizResult(correctAnswers, totalAttempts, mistakes.length);
+  const { accuracy, rating, wrongAnswers, title: ratingTitle } = quizResult(correctAnswers, totalAttempts, mistakes.length);
   let ratingColor = 'from-amber-400 to-orange-500';
   let badgeText = 'Practice Makes Perfect 💪';
   let IconComponent = BookOpenIcon;
@@ -55,7 +55,8 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
           {ratingTitle}
         </h2>
         <p className="text-sm text-slate-400 max-w-md mx-auto">
-          You completed all <strong className="text-slate-200">{totalCues}</strong> subtitle lines in this exercise! Here is your performance breakdown:
+          You completed all <strong className="text-slate-200">{totalCues}</strong> {totalCues === 1 ? 'question' : 'questions'}.
+          {' '}{correctAnswers} of {totalAttempts} answers correct, counting each blank and retry.
         </p>
       </div>
 
@@ -74,14 +75,14 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
         </div>
 
         <div className="p-4 bg-slate-950/70 border border-slate-800/80 rounded-2xl text-center space-y-1">
-          <span className="text-xs text-slate-400 font-medium uppercase tracking-wider">Lines Mastered</span>
+          <span className="text-xs text-slate-400 font-medium uppercase tracking-wider">Questions</span>
           <p className="text-2xl sm:text-3xl font-extrabold text-purple-400 font-mono">{totalCues} / {totalCues}</p>
         </div>
 
         <div className="p-4 bg-slate-950/70 border border-slate-800/80 rounded-2xl text-center space-y-1">
-          <span className="text-xs text-slate-400 font-medium uppercase tracking-wider">Mistakes</span>
-          <p className={`text-2xl sm:text-3xl font-extrabold font-mono ${mistakes.length === 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-            {mistakes.length}
+          <span className="text-xs text-slate-400 font-medium uppercase tracking-wider">Wrong answers</span>
+          <p className={`text-2xl sm:text-3xl font-extrabold font-mono ${wrongAnswers === 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+            {wrongAnswers}
           </p>
         </div>
       </div>
@@ -94,11 +95,13 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
             <span>Words to Revise ({mistakes.length})</span>
           </h3>
           <span className="text-xs text-slate-400 font-medium">
-            {mistakes.length > 0 ? 'Review your missed words below' : 'No review needed!'}
+            {mistakes.length > 0 ? 'Review your missed words below' : wrongAnswers ? '' : 'No review needed!'}
           </span>
         </div>
 
-        {mistakes.length === 0 ? (
+        {mistakes.length === 0 && wrongAnswers > 0 ? (
+          <p className="text-sm text-slate-300">This saved quiz has totals only. Play again to review missed words.</p>
+        ) : mistakes.length === 0 ? (
           <div className="p-6 bg-emerald-950/30 border border-emerald-500/30 rounded-2xl text-center space-y-2">
             <div className="inline-flex p-2 bg-emerald-500/20 text-emerald-400 rounded-full mb-1">
               <CheckIcon className="w-6 h-6" />
@@ -117,7 +120,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-bold text-rose-300 font-mono bg-rose-950/60 border border-rose-500/30 px-2.5 py-0.5 rounded-lg">
-                    Target Word: <strong className="text-white underline underline-offset-2">{record.targetWord}</strong>
+                    Correct word · <strong className="text-white underline underline-offset-2">{record.targetWord}</strong>
                   </span>
                   <span className="text-xs text-rose-400/80 font-medium">
                     {record.incorrectOptions.length} incorrect {record.incorrectOptions.length === 1 ? 'attempt' : 'attempts'}
@@ -129,7 +132,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
                 </p>
 
                 <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-400 pt-1">
-                  <span className="font-semibold text-slate-400">Chosen distractors:</span>
+                  <span className="font-semibold text-slate-400">Your answers</span>
                   {record.incorrectOptions.map((opt, i) => (
                     <span key={i} className="px-2 py-0.5 bg-rose-950/50 text-rose-300 border border-rose-500/30 rounded-md font-mono line-through text-[11px]">
                       {opt}

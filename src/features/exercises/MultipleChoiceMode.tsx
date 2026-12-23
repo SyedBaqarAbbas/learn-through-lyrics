@@ -170,7 +170,9 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
           </span>
           <div className="flex items-center gap-3">
             <span className="font-mono">Score: <strong className="text-indigo-400">{score}</strong></span>
-            <span className="font-mono">Accuracy: <strong className="text-emerald-400">{accuracy}%</strong></span>
+            <span className="font-mono">Accuracy: <strong className="text-emerald-400">
+              {totalAttempts ? `${accuracy}% (${correctAnswers}/${totalAttempts})` : '—'}
+            </strong></span>
           </div>
         </div>
 

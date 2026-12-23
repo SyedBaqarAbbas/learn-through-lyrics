@@ -31,6 +31,7 @@ export function QuizSummary({ questions, round, restart, exit }: Props) {
       <div>
         <span className="eyebrow"><Trophy/> Lesson complete{textOnly && ' · Text only'}</span>
         <h2>{heading}</h2>
+        <p>{correctAnswers} of {totalAttempts} answers correct</p>
       </div>
       <dl>
         <div><dt>Score</dt><dd>{points(round)}</dd></div>

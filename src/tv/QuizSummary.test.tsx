@@ -8,6 +8,7 @@ it('keeps the grade for an older quiz without claiming its lost answers were cor
   render(<QuizSummary questions={22} round={round} restart={vi.fn()} exit={vi.fn()}/>);
   expect(screen.getByText('Great Effort!')).toBeVisible();
   expect(screen.getByText('76%')).toBeVisible();
+  expect(screen.getByText('22 of 29 answers correct')).toBeVisible();
   expect(screen.getByText('7')).toBeVisible();
   expect(screen.getByText('Only the score and totals were saved')).toBeVisible();
   expect(screen.queryByText(/flawless/i)).toBeNull();

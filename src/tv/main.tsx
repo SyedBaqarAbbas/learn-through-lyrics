@@ -37,7 +37,7 @@ export function TvApp() {
   }, [lesson, remove, receiving]);
 
   async function open(project: VideoProject) {
-    const saved = await getProgress(project.id);
+    const saved = project === starter ? undefined : await getProgress(project.id);
     const store = useLearningStore.getState();
     store.setProject(project);
     store.setMode((saved?.mode || 'watch') as LearningMode);

@@ -1,0 +1,84 @@
+import { test, expect, type Page } from '@playwright/test';
+
+test.use({ viewport: { width: 960, height: 540 } });
+
+async function press(page: Page, ...keys: string[]) {
+  for (const key of keys) await page.keyboard.press(key);
+}
+
+test('opens, plays, moves between lines and returns with the remote', async ({ page }) => {
+  await page.goto('/tv.html');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await expect(button('Open lesson')).toBeFocused();
+  await press(page, 'Enter');
+  await expect(button('Play')).toBeFocused();
+  await press(page, 'Enter');
+  await expect(button('Pause')).toBeFocused();
+  await expect(page.locator('.now')).toBeVisible();
+  await press(page, 'Enter', 'ArrowRight', 'ArrowRight', 'ArrowRight');
+  await expect(button('Next line')).toBeFocused();
+  await press(page, 'Enter');
+  await expect(page.getByText('Line 2 of 6')).toBeVisible();
+  await press(page, 'Escape');
+  await expect(button('Open lesson')).toBeFocused();
+  await press(page, 'ArrowRight', 'Enter');
+  await expect(page.getByRole('heading', { name: 'Add a lesson' })).toBeVisible();
+  await press(page, 'Escape', 'Enter');
+  await expect(page.getByText('Line 1 of 6')).toBeVisible();
+});
+
+test('waits on a quiz line, allows retries and completes the offline lesson', async ({ page }) => {
+  await page.goto('/tv.html');
+  await expect(page.getByRole('button', { name: 'Open lesson' })).toBeFocused();
+  await press(page, 'Enter');
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeFocused();
+  await press(page, 'ArrowUp', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'Enter');
+  const choices = page.locator('.choices button');
+  await expect(choices.first()).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible({ timeout: 6500 });
+  if (await choices.first().innerText() === 'train') await press(page, 'ArrowRight');
+  await press(page, 'Enter');
+  await expect(page.getByText(/Try again/)).toBeVisible();
+  await page.getByRole('button', { name: 'train', exact: true }).click();
+  await expect(page.getByText('10 pts')).toBeVisible();
+  for (const word of ['pink', 'put', 'spread', 'mile', 'slowly']) {
+    await page.getByRole('button', { name: word, exact: true }).click();
+  }
+  await expect(page.getByText('Lesson complete')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Practice again' })).toBeFocused();
+  await press(page, 'Enter');
+  await expect(choices.first()).toBeFocused();
+});
+
+test('accepts an incoming project, reopens it from storage and removes it', async ({ page }) => {
+  await page.route('https://www.youtube.com/iframe_api', route => route.abort());
+  await page.goto('/tv.html');
+  await expect(page.getByRole('button', { name: 'Open lesson' })).toBeFocused();
+  await page.evaluate(() => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = ({ data }) => {
+      if (data !== 'start') return;
+      const upload = JSON.stringify({ url: 'abcdefghijk', filename: 'Example.csv', title: 'My video',
+        text: 'Start,Duration,Text\n0,3,First line\n3,4,Second line' });
+      port1.postMessage(JSON.stringify({ upload }));
+    };
+    window.dispatchEvent(new MessageEvent('message', { data: 'ltl', ports: [port2] }));
+  });
+  await press(page, 'ArrowRight', 'Enter');
+  await expect(page.getByRole('button', { name: 'Save and open' })).toBeFocused();
+  await press(page, 'Enter');
+  await expect(page.getByText('Could not connect to YouTube.')).toBeVisible();
+  await press(page, 'ArrowRight', 'ArrowRight', 'ArrowRight', 'Enter');
+  await expect(page.getByText('Line 2 of 2')).toBeVisible();
+  await page.reload();
+  const lesson = page.getByRole('button', { name: 'My video 2 lines' });
+  await expect(lesson).toBeVisible();
+  await press(page, 'ArrowDown', 'Enter');
+  await expect(page.getByText('Line 2 of 2')).toBeVisible();
+  await press(page, 'Escape', 'ArrowDown', 'ArrowRight', 'Enter');
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await press(page, 'ArrowRight', 'Enter');
+  await expect(page.getByText(/to send a video/)).toBeVisible();
+  await expect(lesson).toHaveCount(0);
+});

@@ -19,9 +19,15 @@ export function Quiz({ cue, cues, pause, advance }: QuizProps) {
   const [hint, setHint] = useState(false);
   const first = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const question = useMemo(() => generateMultipleChoiceQuestion(cue, cues, difficulty), [cue, cues, difficulty]);
+  // Mix in the timestamp so early lines do not all hide the first word.
+  const question = useMemo(() => generateMultipleChoiceQuestion(cue, cues, difficulty,
+    12345 + cue.startMs * 155), [cue, cues, difficulty]);
   const item = question?.items[blank];
-  useEffect(() => { first.current?.focus(); }, [blank]);
+  const gap = useRef<HTMLElement>(null);
+  useEffect(() => {
+    (first.current || input.current)?.focus();
+    gap.current?.scrollIntoView({ block: 'nearest' });
+  }, [blank]);
   if (!question || !item) return null;
 
   function answer(value: string) {
@@ -41,7 +47,7 @@ export function Quiz({ cue, cues, pause, advance }: QuizProps) {
       setBlank(blank + 1);
       input.current?.focus();
     } else {
-      recordAnswer(cue.id, true);
+      if (!useLearningStore.getState().completedCueIds.has(cue.id)) recordAnswer(cue.id, true);
       advance();
     }
   }
@@ -50,7 +56,7 @@ export function Quiz({ cue, cues, pause, advance }: QuizProps) {
     <span className="eyebrow">{wrong.length ? 'Try again' : 'Fill the gap'} · {blank + 1} / {question.items.length}</span>
     <h2 dir="auto" className={cue.text.length > 85 ? 'long' : ''}>
       {cue.text.split(/\s+/).map((word, i) => <span key={i}>
-        {i === item.wordIndex ? <strong>{hint ? item.targetWord[0] : ''}____</strong>
+        {i === item.wordIndex ? <strong ref={gap}>{hint ? item.targetWord[0] : ''}____</strong>
           : i > item.wordIndex && question.targetIndices.has(i) ? '____' : word}{' '}
       </span>)}
     </h2>

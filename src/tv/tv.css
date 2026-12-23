@@ -17,7 +17,7 @@ button,input {
   font-weight: 600; background: var(--panel); padding: .62em 1.1em; justify-content: center;
   min-height: 4.3vw; gap: .55em; flex-shrink: 0;
 }
-button:disabled { opacity: .45 }
+button[aria-disabled=true]:not(:focus) { opacity: .45 }
 button[aria-pressed=true] { color: var(--mint); background: #224346 }
 button:focus,input:focus {
   outline: .25vw solid white; outline-offset: .28vw; background: var(--mint); color: #112233;
@@ -82,3 +82,9 @@ input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
 .receive p, .receive strong { display: block; margin: 1.4vw 0; font-size: 1.18rem }
 .receive .small { font-size: .95rem }
 .receive [data-row] { margin-top: 2.6vw; gap: 1.5vw }
+
+.exercise h2 { max-height: 15vw; overflow: hidden }
+.exercise h2.long { font-size: 1.22rem }
+.lyrics h2 { max-height: 18vw; overflow: hidden }
+.exercise strong { display: inline-block; scroll-margin: 3vw }
+.choices button { max-height: 5.8vw; overflow: hidden }

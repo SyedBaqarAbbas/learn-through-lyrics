@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Pause, Play, Repeat1, RotateCcw, SkipBack, SkipForward, Gauge } from 'lucide-react';
 import { useLearningStore, type DifficultyLevel, type LearningMode } from '../stores/useLearningStore';
 import { saveProgress } from '../features/persistence/db';
-import { mergeShortCues, findMergedCueIndex } from '../features/exercises/mergeShortCues';
+import type { SubtitleCue } from '../types/transcript';
+import { mergeShortCues } from '../features/exercises/mergeShortCues';
 import { WordHighlighter } from '../features/transcripts/WordHighlighter';
 import type { VideoPlayerAdapter } from '../types/player';
 import { Media } from './Media';
@@ -13,24 +14,47 @@ const levels: DifficultyLevel[] = ['beginner', 'intermediate', 'advanced', 'expe
 const speeds = [1, 1.25, 1.5, 0.5, 0.75];
 const clock = (ms: number) => Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0');
 
+// Seeking with the remote must select the new line even when it starts at
+// the exact end of the previous line, or those lines overlap.
+function lineAt(lines: SubtitleCue[], time: number) {
+  let low = 0, high = lines.length;
+  while (low + 1 < high) {
+    const mid = (low + high) >>> 1;
+    if (lines[mid].startMs <= time) low = mid;
+    else high = mid;
+  }
+  return low;
+}
+
 export function Lesson({ exit }: { exit: () => void }) {
   const store = useLearningStore();
   const { project, playerState, setPlayerState, mode, difficulty, setCurrentTimeMs, currentTimeMs,
     completedCueIds, totalAttempts, correctAnswers, score, mistakes } = store;
   const track = project!.tracks[0];
   const practice = mode === 'multiple-choice' || mode === 'typing';
-  const cues = useMemo(() => practice && project!.youtubeVideoId ? mergeShortCues(track.cues) : track.cues,
-    [practice, project, track]);
+  const practiceCues = useMemo(() => project!.youtubeVideoId ? mergeShortCues(track.cues) : track.cues,
+    [project, track]);
+  const cues = practice ? practiceCues : track.cues;
   const player = useRef<VideoPlayerAdapter | null>(null);
+  const pendingPlay = useRef(false);
+  const words = useRef<HTMLHeadingElement>(null);
   const playButton = useRef<HTMLButtonElement>(null);
   const [repeat, setRepeat] = useState(false);
   const [speed, setSpeed] = useState(1);
-  const [locked, setLocked] = useState(() => Math.max(0, findMergedCueIndex(cues, currentTimeMs)));
+  const [locked, setLocked] = useState(() => lineAt(cues, currentTimeMs));
   const [duration, setDuration] = useState(0);
-  const index = practice || repeat ? locked : Math.max(0, store.activeCueIndex);
+  const index = practice || repeat ? locked : lineAt(cues, currentTimeMs);
   const cue = cues[index];
   const playing = playerState === 'playing' || playerState === 'buffering';
-  const complete = practice && cues.every(c => completedCueIds.has(c.id));
+  const complete = practice && completedCueIds.size === cues.length;
+
+  useEffect(() => {
+    const line = words.current;
+    if (!line || line.scrollHeight <= line.clientHeight) return;
+    const word = line.querySelector('.now');
+    if (word) word.scrollIntoView({ block: 'nearest' });
+    else line.scrollTop = 0;
+  }, [currentTimeMs]);
 
   const ready = useCallback((adapter: VideoPlayerAdapter) => {
     player.current = adapter;
@@ -38,7 +62,12 @@ export function Lesson({ exit }: { exit: () => void }) {
     if (currentTimeMs > 0) adapter.seekTo(currentTimeMs / 1000);
     setDuration(adapter.getDuration() * 1000);
     setPlayerState('paused');
-    adapter.pause();
+    if (pendingPlay.current) {
+      pendingPlay.current = false;
+      adapter.play();
+    } else {
+      adapter.pause();
+    }
   }, [setPlayerState]);
 
   useEffect(() => {
@@ -71,45 +100,54 @@ export function Lesson({ exit }: { exit: () => void }) {
   }, [playerState, practice, repeat, cue, setCurrentTimeMs]);
 
   useEffect(() => {
+    if (!project?.youtubeVideoId) return;
     const state = useLearningStore.getState();
     void saveProgress({
-      projectId: project!.id, mode, difficulty, activeCueIndex: index, score,
-      currentTimeMs: practice ? cue.startMs : state.currentTimeMs,
+      projectId: project.id, mode, difficulty, activeCueIndex: index, score,
+      currentTimeMs: practice ? cue.startMs : playerState === 'ended' ? 0 : state.currentTimeMs,
       correctAnswers, totalAttempts, completedCueIds: Array.from(completedCueIds), updatedAt: '',
     });
   }, [project, mode, difficulty, index, cue, practice, score, totalAttempts, correctAnswers, completedCueIds, playerState]);
 
-  function seek(next: number, play = true) {
+  function play() {
+    if (player.current) player.current.play();
+    else pendingPlay.current = true;
+  }
+  function pause() {
+    pendingPlay.current = false;
+    player.current?.pause();
+  }
+  function seek(next: number) {
     const line = cues[next];
     if (!line) return;
     setLocked(next);
     setCurrentTimeMs(line.startMs);
     player.current?.seekTo(line.startMs / 1000);
-    if (play) player.current?.play();
+    play();
   }
   function toggle() {
-    if (playing) player.current?.pause();
+    if (playing || pendingPlay.current) pause();
     else if (practice && (currentTimeMs >= cue.endMs - 100 || currentTimeMs < cue.startMs)) seek(index);
     else if (playerState === 'ended') seek(0);
-    else player.current?.play();
+    else play();
   }
   function changeMode(next: LearningMode) {
     if (next === mode) return;
-    player.current?.pause();
+    pause();
     setRepeat(false);
-    const lines = next === 'typing' || next === 'multiple-choice'
-      ? (project!.youtubeVideoId ? mergeShortCues(track.cues) : track.cues) : track.cues;
-    const target = Math.max(0, findMergedCueIndex(lines, currentTimeMs));
+    const exercise = next === 'typing' || next === 'multiple-choice';
+    const lines = exercise ? practiceCues : track.cues;
+    const target = lineAt(lines, currentTimeMs);
     setLocked(target);
     store.setMode(next);
     setCurrentTimeMs(lines[target].startMs);
     player.current?.seekTo(lines[target].startMs / 1000);
-    if (next === 'typing' || next === 'multiple-choice') player.current?.play();
+    if ((exercise && !lines.every(c => completedCueIds.has(c.id))) || (!exercise && playing)) play();
   }
 
   useEffect(() => {
     window.tvMedia = action => {
-      if (action === 'pause') player.current?.pause();
+      if (action === 'pause') pause();
       if (complete) return;
       if (action === 'toggle' || (action === 'play' && !playing)) toggle();
       if (action === 'previous') seek(Math.max(0, index - 1));
@@ -141,12 +179,12 @@ export function Lesson({ exit }: { exit: () => void }) {
         {!!mistakes.length && <p>Review · {mistakes.map(m => m.targetWord).join(', ')}</p>}
         <div data-row><button onClick={() => { store.resetProgress(); seek(0); }}>Practice again</button>
           <button onClick={exit}>Done</button></div>
-      </section> : practice ? <>
+      </section> : practice ?
         <Quiz key={mode + cue.id + difficulty} cue={cue} cues={cues}
-          pause={() => player.current?.pause()} advance={advance} />
-      </> : <section className="lyrics">
+          pause={pause} advance={advance} />
+      : <section className="lyrics">
         <span className="eyebrow">Line {index + 1} of {cues.length}</span>
-        <h2 dir="auto" className={cue.text.length > 65 ? 'long' : ''}>
+        <h2 ref={words} dir="auto" className={cue.text.length > 65 ? 'long' : ''}>
           <WordHighlighter cue={cue} currentTimeMs={currentTimeMs} wordClassName="future"
             activeWordClassName="now" spokenWordClassName="spoken"/>
         </h2>
@@ -163,7 +201,7 @@ export function Lesson({ exit }: { exit: () => void }) {
         <button ref={playButton} onClick={toggle}>{playing ? <Pause/> : <Play/>}{playing ? 'Pause' : 'Play'}</button>
         <button aria-label="Previous line" onClick={() => seek(Math.max(0, index - 1))}><SkipBack/></button>
         <button onClick={() => seek(index)}><RotateCcw/> Replay</button>
-        <button aria-label="Next line" disabled={index === cues.length - 1} onClick={() => seek(index + 1)}><SkipForward/></button>
+        <button aria-label="Next line" aria-disabled={index === cues.length - 1} onClick={() => seek(index + 1)}><SkipForward/></button>
         <button onClick={() => {
           const rate = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
           setSpeed(rate);

@@ -46,16 +46,17 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
           const track = proj.tracks[0];
           const cueCount = track?.cues.length || 0;
           const langName = track?.languageName || 'Subtitles';
+          const title = proj.title || `YouTube Video (${proj.youtubeVideoId})`;
+          const filename = track?.format === 'lrc' ? '' : track?.filename;
           const thumbUrl = `https://img.youtube.com/vi/${proj.youtubeVideoId}/hqdefault.jpg`;
 
           return (
             <div
               key={proj.id}
-              onClick={() => onSelectProject(proj)}
-              className="group relative flex gap-4 p-4 bg-slate-900/80 hover:bg-slate-800/90 border border-slate-800 hover:border-indigo-500/50 rounded-2xl transition-all shadow-xl cursor-pointer"
+              className="group relative flex gap-3 p-3 sm:gap-4 sm:p-4 bg-slate-900/80 hover:bg-slate-800/90 border border-slate-800 hover:border-indigo-500/50 rounded-2xl transition-all shadow-xl cursor-pointer"
             >
               {/* Thumbnail */}
-              <div className="relative w-32 h-20 bg-slate-950 rounded-xl overflow-hidden shrink-0 border border-slate-800">
+              <div className="relative w-24 sm:w-32 h-20 bg-slate-950 rounded-xl overflow-hidden shrink-0 border border-slate-800">
                 <img
                   src={thumbUrl}
                   alt="YouTube thumbnail"
@@ -75,9 +76,17 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
               {/* Info */}
               <div className="flex-1 flex flex-col justify-between min-w-0">
                 <div>
-                  <h4 className="text-sm font-bold text-slate-100 truncate group-hover:text-indigo-300 transition">
-                    {proj.title || `YouTube Video (${proj.youtubeVideoId})`}
+                  <h4 className="text-sm font-bold text-slate-100 group-hover:text-indigo-300 transition">
+                    <button
+                      type="button"
+                      onClick={() => onSelectProject(proj)}
+                      aria-label={`Open ${title}${filename ? `, ${filename}` : ''}`}
+                      className="block w-full text-left truncate cursor-pointer after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-indigo-400"
+                    >
+                      {title}
+                    </button>
                   </h4>
+                  {filename && <p className="text-xs text-slate-400 truncate" title={filename}>{filename}</p>}
                   <p className="text-xs text-slate-400 mt-1 flex flex-wrap items-center gap-2">
                     <span className="px-2 py-0.5 bg-indigo-950 text-indigo-300 rounded-md font-medium text-[11px] border border-indigo-500/30">
                       {langName}
@@ -91,7 +100,7 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
                     {new Date(proj.updatedAt).toLocaleDateString()}
                   </span>
 
-                  <div className="flex items-center gap-1">
+                  <div className="relative flex items-center gap-1">
                     <button
                       onClick={(e) => handleExportJson(proj, e)}
                       className="p-1.5 text-slate-400 hover:text-indigo-300 hover:bg-slate-700/60 rounded-lg transition"

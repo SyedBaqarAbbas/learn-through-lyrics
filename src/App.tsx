@@ -386,6 +386,7 @@ export function App() {
         setIsFocusMode(false);
       }
     } else if (e.code === 'Space') {
+      if (target instanceof HTMLButtonElement) return;
       e.preventDefault();
       handleTogglePlay();
     } else if (e.key === 'r' || e.key === 'R') {
@@ -414,23 +415,25 @@ export function App() {
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
       {/* App Header */}
       <header inert={isFocusMode} className="sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-slate-800/80 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-xl">
-        <div
+        <button
+          type="button"
+          aria-label="Home"
           onClick={() => setView('home')}
-          className="flex items-center gap-3 cursor-pointer group shrink-0"
+          className="flex items-center gap-2 sm:gap-3 cursor-pointer group shrink-0 rounded-xl text-left focus-visible:outline-indigo-400"
         >
-          <div className="p-2 bg-gradient-to-tr from-indigo-600 to-purple-600 rounded-xl text-white shadow-lg shadow-indigo-600/30 group-hover:scale-105 transition">
+          <span className="p-2 bg-gradient-to-tr from-indigo-600 to-purple-600 rounded-xl text-white shadow-lg shadow-indigo-600/30 group-hover:scale-105 transition">
             <YoutubeIcon className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xl font-extrabold tracking-tight text-white">{PRODUCT_NAME}</span>
-              <span className="text-xs text-indigo-400 font-medium px-2 py-0.5 rounded-full bg-indigo-500/10 border border-indigo-500/20 hidden sm:inline-block">
-                MVP
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-400 hidden sm:block">{PRODUCT_FULL_NAME}</p>
-          </div>
-        </div>
+          </span>
+          <span>
+            <span className="flex items-center gap-2">
+              <span className={`text-xl font-extrabold tracking-tight text-white ${view === 'home' ? '' : 'hidden sm:block'}`}>{PRODUCT_NAME}</span>
+              {view !== 'home' && (
+                <span className="text-sm font-semibold text-indigo-200 group-hover:underline">Home</span>
+              )}
+            </span>
+            <span className="text-[11px] text-slate-400 hidden sm:block">{PRODUCT_FULL_NAME}</span>
+          </span>
+        </button>
 
         {/* Action Controls & Navigation */}
         <div className="flex flex-wrap justify-end items-center gap-1.5 lg:gap-3">
@@ -465,6 +468,7 @@ export function App() {
                 onClick={() => handleExportProject(project)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold shadow-md transition cursor-pointer"
                 title="Export & download project (.json)"
+                aria-label="Download Project"
               >
                 <DownloadIcon className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Download Project</span>
@@ -474,12 +478,12 @@ export function App() {
 
           {/* Restore Project Backup (.json) */}
           <label
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold transition cursor-pointer"
+            className="focus-within:ring-2 focus-within:ring-indigo-400 inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold transition cursor-pointer"
             title="Restore a previously exported LTL project backup file (.json)"
           >
             <UploadIcon className="w-3.5 h-3.5 text-indigo-400" />
             <span className="hidden sm:inline">Restore Backup (.json)</span>
-            <input type="file" accept=".json" onChange={handleJsonImport} className="hidden" />
+            <input type="file" aria-label="Restore Backup (.json)" accept=".json" onChange={handleJsonImport} className="sr-only" />
           </label>
 
           {/* Clear All Data */}

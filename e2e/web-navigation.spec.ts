@@ -31,3 +31,21 @@ test('starts with song search and routes pasted video links directly to subtitle
   await expect(page.getByLabel('Choose a CSV, SRT or VTT subtitle file')).toHaveAttribute('accept', '.csv,.srt,.vtt');
   expect(queries).toEqual(['Abracadabra']);
 });
+
+test('keyboard users can return Home and open saved lessons independently of export and delete', async ({ page }) => {
+  await page.getByRole('button', { name: 'Paste link' }).click();
+  await page.getByRole('textbox').fill('https://youtu.be/' + song.videoId);
+  await page.getByRole('button', { name: 'Start Learning' }).click();
+  await page.locator('input[accept*=".csv"]').setInputFiles({
+    name: 'weather.csv', mimeType: 'text/csv', buffer: Buffer.from('Start,Duration,Text\n0,6,rain falls'),
+  });
+  await expect(page.getByText('Synchronized Subtitles')).toBeVisible();
+  await page.getByRole('button', { name: 'Home' }).press('Space');
+  const open = page.getByRole('button', { name: /Open YouTube Video .*weather.csv/ });
+  await expect(open).toBeVisible();
+  await expect(page.getByText('weather.csv', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Export Project JSON' }).press('Shift+Tab');
+  await expect(open).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Synchronized Subtitles')).toBeVisible();
+});

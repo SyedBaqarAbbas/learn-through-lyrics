@@ -666,13 +666,11 @@ export function App() {
               </div>
             </div>
 
-            {/* Desktop & Mobile Responsive 2-Column Grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Left Column: Player & Active Mode Area */}
+            <div className="grid grid-cols-1 gap-6">
               {/* Keep one player and one set of answer handlers mounted across focus changes. */}
               <div className={isFocusMode
                 ? 'fixed inset-0 z-50 bg-slate-950 p-4 sm:p-8 flex flex-col overflow-y-auto'
-                : exercise ? 'lg:col-span-12 space-y-4 min-w-0' : 'lg:col-span-7 space-y-6'}>
+                : 'min-w-0'}>
                 {isFocusMode && (
                   <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-800 shrink-0">
                     <div className="flex items-center gap-3">
@@ -698,11 +696,7 @@ export function App() {
                     </button>
                   </div>
                 )}
-                <div className={exercise
-                  ? `grid items-start lg:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4 lg:gap-6 ${isFocusMode ? 'w-full max-w-7xl mx-auto my-auto' : ''}`
-                  : isFocusMode
-                  ? 'flex-1 max-w-4xl mx-auto w-full py-2 space-y-6 flex flex-col justify-center'
-                  : 'space-y-6'}>
+                <div className={`grid items-start lg:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4 lg:gap-6 ${isFocusMode ? 'w-full max-w-7xl mx-auto my-auto' : ''}`}>
                   <YouTubePlayer
                     key={project.updatedAt}
                     videoId={project.youtubeVideoId}
@@ -719,31 +713,35 @@ export function App() {
                     onError={(err) => console.error('YouTube player error:', err)}
                   />
 
-                  {/* Mode Specific Learning Experience */}
-                  {mode === 'watch' && (
-                    <WatchMode
-                      currentCue={currentCue}
-                      isPlaying={playerState === 'playing'}
-                      subtitlesVisible={subtitlesVisible}
-                      onTogglePlay={handleTogglePlay}
-                      onToggleSubtitles={() => setSubtitlesVisible(!subtitlesVisible)}
-                      onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
-                      onPrevLine={handlePrevLine}
-                      onNextLine={handleNextLine}
-                    />
-                  )}
+                  {/* Place the active lyric beside the player, leaving speed and replay directly below it. */}
+                  {!exercise && (
+                    <div className="lg:col-start-2 lg:row-start-1 lg:row-span-2 min-w-0">
+                      {mode === 'watch' && (
+                        <WatchMode
+                          currentCue={currentCue}
+                          isPlaying={playerState === 'playing'}
+                          subtitlesVisible={subtitlesVisible}
+                          onTogglePlay={handleTogglePlay}
+                          onToggleSubtitles={() => setSubtitlesVisible(!subtitlesVisible)}
+                          onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+                          onPrevLine={handlePrevLine}
+                          onNextLine={handleNextLine}
+                        />
+                      )}
 
-                  {mode === 'karaoke' && (
-                    <KaraokeMode
-                      currentCue={currentCue}
-                      previousCue={previousCue}
-                      nextCue={nextCue}
-                      isPlaying={playerState === 'playing'}
-                      onTogglePlay={handleTogglePlay}
-                      onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
-                      onPrevLine={handlePrevLine}
-                      onNextLine={handleNextLine}
-                    />
+                      {mode === 'karaoke' && (
+                        <KaraokeMode
+                          currentCue={currentCue}
+                          previousCue={previousCue}
+                          nextCue={nextCue}
+                          isPlaying={playerState === 'playing'}
+                          onTogglePlay={handleTogglePlay}
+                          onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+                          onPrevLine={handlePrevLine}
+                          onNextLine={handleNextLine}
+                        />
+                      )}
+                    </div>
                   )}
 
                   {exercise && (
@@ -807,8 +805,8 @@ export function App() {
                 </div>
               </div>
 
-              {/* Right Column: Synchronized Transcript */}
-              <div inert={isFocusMode} className={exercise ? 'lg:col-span-12 min-w-0' : 'lg:col-span-5 space-y-4'}>
+              {/* Synchronized Transcript */}
+              <div inert={isFocusMode} className="min-w-0">
                 <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
                   <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                     <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">

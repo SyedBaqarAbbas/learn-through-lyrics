@@ -10,7 +10,9 @@ export async function musicApi(url: URL): Promise<Response> {
       const query = searchQuery.safeParse(params.get('q'));
       const kind = searchKind.safeParse(params.get('kind'));
       if (!query.success || !kind.success) return new Response(null, { status: 400 });
-      return Response.json(await searchMusic(query.data, kind.data));
+      // Web Songs can rank more of the same shelf without another provider request.
+      const limit = kind.data === 'songs' && params.get('more') === '1' ? 24 : 8;
+      return Response.json(await searchMusic(query.data, kind.data, limit));
     }
     if (url.pathname === '/api/music/lyrics') {
       const song = recordingSchema.safeParse({

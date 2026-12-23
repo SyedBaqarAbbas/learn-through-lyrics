@@ -1,3 +1,6 @@
+import type { SubtitleCue } from '../../types/transcript';
+import { cleanTargetWord } from './exerciseGenerator';
+import { normalizeText } from '../transcripts/subtitleParser';
 import { quizResult } from './quizResult';
 import React from 'react';
 import { useLearningStore } from '../../stores/useLearningStore';
@@ -5,16 +8,96 @@ import { TrophyIcon, StarIcon, BookOpenIcon, RefreshCwIcon, ArrowRightIcon, Chec
 
 interface GameCompletionSummaryProps {
   totalCues: number;
+  allCues?: SubtitleCue[];
+  onReplayPhrase?: (cue: SubtitleCue) => void;
   onRestartGame: () => void;
   onSwitchMode?: (mode: 'watch' | 'karaoke') => void;
 }
 
+// A saved miss has the answer and the original cue, but no token index or locale.
+function retryPrompt(cueText: string, targetWord: string) {
+  const text = cueText.normalize('NFC');
+  const answer = cleanTargetWord(targetWord.trim());
+  if (!answer) return text;
+
+  const literal = answer.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/'/g, "['’`]").replace(/\s+/g, '\\s+');
+  const unspaced = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+  // Keep apostrophes and hyphens inside a word, but leave surrounding quotes visible.
+  const letter = String.raw`[\p{L}\p{M}\p{N}]`;
+  const joiner = "['’`-]?";
+  const pattern = unspaced.test(answer) ? literal
+    : `(?<!${letter}${joiner})${literal}(?!${joiner}${letter})`;
+  return text.replace(new RegExp(pattern, 'giu'), '____');
+}
+
 export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
   totalCues,
+  allCues = [],
+  onReplayPhrase,
   onRestartGame,
   onSwitchMode,
 }) => {
   const { score, correctAnswers, totalAttempts, mistakes } = useLearningStore();
+
+  // Practice stays local so autosave always sees the completed quiz.
+  const [retryIndex, setRetryIndex] = React.useState<number | null>(null);
+  const [incorrect, setIncorrect] = React.useState(false);
+  const answerInput = React.useRef<HTMLInputElement>(null);
+  const cuesByText = React.useMemo(() => {
+    // Saved misses identify a phrase by its text, including for repeated lyrics.
+    const byText = new Map<string, SubtitleCue>();
+    for (const cue of allCues) {
+      if (!byText.has(cue.text)) byText.set(cue.text, cue);
+    }
+    return byText;
+  }, [allCues]);
+  const active = retryIndex === null ? null : mistakes[retryIndex];
+  const replayButton = (text: string, word?: string) => {
+    const cue = cuesByText.get(text);
+    if (!cue || !onReplayPhrase) return null;
+    return (
+      <button type="button" onClick={() => onReplayPhrase(cue)}
+        aria-label={word ? `Replay phrase for ${word}` : 'Replay phrase'}
+        className="text-sm font-bold text-indigo-300 hover:underline cursor-pointer">
+        Replay phrase
+      </button>
+    );
+  };
+
+  if (active && retryIndex !== null) {
+    const target = normalizeText(active.targetWord) || active.targetWord;
+    const prompt = retryPrompt(active.cueText, active.targetWord);
+    return (
+      <form key={retryIndex} className="p-6 space-y-4 bg-slate-900 rounded-2xl text-center text-white"
+        onSubmit={event => {
+          event.preventDefault();
+          const input = answerInput.current;
+          if (!input) return;
+          const answer = input.value.trim();
+          if (!answer) return;
+          if ((normalizeText(answer) || answer) !== target) {
+            setIncorrect(true);
+            input.select();
+            return;
+          }
+          setIncorrect(false);
+          setRetryIndex(retryIndex + 1 < mistakes.length ? retryIndex + 1 : null);
+        }}>
+        <h2 className="font-bold">Missed word {retryIndex + 1} of {mistakes.length}</h2>
+        <p className="text-lg">{prompt}</p>
+        {replayButton(active.cueText)}
+        <input autoFocus ref={answerInput} aria-label="Type missing word" placeholder="Type missing word"
+          autoComplete="off" spellCheck={false} className="block w-full bg-slate-800 rounded-xl p-3" />
+        <p role="status" className="text-rose-300">{incorrect && 'Try again.'}</p>
+        <div className="flex flex-wrap justify-center gap-4">
+          <button className="rounded-xl bg-indigo-600 px-4 py-2 font-bold cursor-pointer">Check answer</button>
+          <button type="button" onClick={() => { setRetryIndex(null); setIncorrect(false); }}
+            className="text-slate-300 cursor-pointer">Back to results</button>
+        </div>
+      </form>
+    );
+  }
 
   const { accuracy, rating, wrongAnswers, title: ratingTitle } = quizResult(correctAnswers, totalAttempts, mistakes.length);
   let ratingColor = 'from-amber-400 to-orange-500';
@@ -131,6 +214,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
                   "{record.cueText}"
                 </p>
 
+                {replayButton(record.cueText, record.targetWord)}
                 <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-400 pt-1">
                   <span className="font-semibold text-slate-400">Your answers</span>
                   {record.incorrectOptions.map((opt, i) => (
@@ -147,6 +231,12 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
 
       {/* Navigation & Action Buttons */}
       <div className="flex flex-wrap items-center justify-center gap-4 pt-4 border-t border-slate-800/80 relative z-10">
+        {mistakes.length > 0 && (
+          <button onClick={() => setRetryIndex(0)}
+            className="px-6 py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold cursor-pointer">
+            Retry missed words
+          </button>
+        )}
         <button
           onClick={onRestartGame}
           className="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold inline-flex items-center gap-2 transition shadow-lg cursor-pointer"

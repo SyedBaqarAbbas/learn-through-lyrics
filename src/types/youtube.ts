@@ -40,6 +40,7 @@ export interface YTPlayerOptions {
   };
   events?: {
     onReady?: (event: YTPlayerEvent) => void;
+    onPlaybackRateChange?: (event: YTPlayerEvent & { data: number }) => void;
     onStateChange?: (event: YTOnStateChangeEvent) => void;
     onError?: (event: YTOnErrorEvent) => void;
   };

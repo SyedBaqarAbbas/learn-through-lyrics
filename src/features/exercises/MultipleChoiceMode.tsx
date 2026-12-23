@@ -13,6 +13,7 @@ interface MultipleChoiceModeProps {
   firstPlay?: boolean;
   currentCue: SubtitleCue | null;
   allCues: SubtitleCue[];
+  languageCode?: string;
   difficulty: DifficultyLevel;
   seed: number;
   score: number;
@@ -22,6 +23,7 @@ interface MultipleChoiceModeProps {
   onAnswerSubmit: (isCorrect: boolean) => void;
   onReplayLine: () => void;
   onNextLine?: () => void;
+  onReplayPhrase?: (cue: SubtitleCue) => void;
   onRestartGame?: () => void;
   onSwitchMode?: (mode: 'watch' | 'karaoke') => void;
 }
@@ -30,6 +32,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
   firstPlay,
   currentCue,
   allCues,
+  languageCode,
   difficulty,
   seed,
   score,
@@ -39,6 +42,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
   onAnswerSubmit,
   onNextLine,
   onReplayLine,
+  onReplayPhrase,
   onRestartGame,
   onSwitchMode,
 }) => {
@@ -51,8 +55,8 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
 
   const question = useMemo(() => {
     if (!currentCue) return null;
-    return generateMultipleChoiceQuestion(currentCue, allCues, difficulty, seed);
-  }, [currentCue, allCues, difficulty, seed]);
+    return generateMultipleChoiceQuestion(currentCue, allCues, difficulty, seed, languageCode);
+  }, [currentCue, allCues, difficulty, seed, languageCode]);
 
   const isAnswered = !!currentCue && completedCueIds.has(currentCue.id);
   const isGameComplete = allCues.length > 0 && completedCueIds.size >= allCues.length;
@@ -112,6 +116,8 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
     return (
       <GameCompletionSummary
         totalCues={allCues.length}
+        allCues={allCues}
+        onReplayPhrase={onReplayPhrase}
         onRestartGame={() => {
           if (onRestartGame) {
             onRestartGame();
@@ -133,7 +139,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
   }
 
   const accuracy = totalAttempts > 0 ? Math.round((correctAnswers / totalAttempts) * 100) : 0;
-  const words = currentCue.text.split(/\s+/).filter(Boolean);
+  const { words, separators } = question;
   const activeWordIndex = calculateActiveWordIndex(currentCue, currentTimeMs, words.length);
 
   return (
@@ -161,7 +167,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
             <span className="text-slate-400">
               {question.items.length > 1
                 ? `Blank ${activeBlankIndex + 1} of ${question.items.length}`
-                : 'Select an option to proceed'}
+                : question.isPhrase ? 'Select the whole phrase' : 'Select an option to proceed'}
             </span>
           </span>
           <div className="flex items-center gap-3">
@@ -174,6 +180,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
 
         {/* Masked Sentence with Progressive Karaoke & Multi-Blank Rendering */}
         <p className="text-xl sm:text-2xl wrap-anywhere font-extrabold text-slate-100 leading-relaxed tracking-wide">
+          {separators[0]}
           {words.map((word, idx) => {
             const isTarget = question.targetIndices.has(idx);
             const isSolved = isAnswered || idx < activeItem.wordIndex;
@@ -198,7 +205,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
                   >
                     {isSolved ? word : '____'}
                   </span>
-                  {idx < words.length - 1 && ' '}
+                  {separators[idx + 1]}
                 </React.Fragment>
               );
             }
@@ -216,7 +223,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
                 >
                   {word}
                 </span>
-                {idx < words.length - 1 && ' '}
+                {separators[idx + 1]}
               </React.Fragment>
             );
           })}

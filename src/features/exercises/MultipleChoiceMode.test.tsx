@@ -1,5 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { useLearningStore } from '../../stores/useLearningStore';
 import { MultipleChoiceMode } from './MultipleChoiceMode';
 import { generateMultipleChoiceQuestion } from './exerciseGenerator';
 
@@ -8,6 +9,28 @@ describe('Multiple Choice Exercises', () => {
     { id: 'c1', index: 0, startMs: 1000, endMs: 3000, text: 'Learning languages through music and lyrics', normalizedText: 'learning languages through music and lyrics' },
     { id: 'c2', index: 1, startMs: 4000, endMs: 7000, text: 'Sing along with your favorite song', normalizedText: 'sing along with your favorite song' },
   ];
+
+  beforeEach(() => useLearningStore.getState().resetProgress());
+
+  it('retains partial blanks and rejected options when a question remounts', () => {
+    const question = <MultipleChoiceMode
+      currentCue={allCues[0]} allCues={allCues} difficulty="expert" seed={12345}
+      score={0} totalAttempts={0} correctAnswers={0}
+      onAnswerSubmit={vi.fn()} onReplayLine={vi.fn()}
+    />;
+    const view = render(question);
+    fireEvent.click(screen.getByRole('button', { name: /Learning$/ }));
+    const wrong = screen.getAllByRole('button', { name: /^\d(?!\s*languages$)/ })[0];
+    const label = wrong.textContent!;
+    fireEvent.click(wrong);
+    view.unmount();
+
+    render(question);
+    expect(screen.getByText('Blank 2 of 6')).toBeVisible();
+    expect(screen.getAllByRole('button').find(b => b.textContent === label)).toBeDisabled();
+    expect(screen.getByRole('button', { name: /languages$/ })).toBeEnabled();
+    expect(useLearningStore.getState().correctAnswers).toBe(1);
+  });
 
   it('generates multiple choice question deterministically', () => {
     const q1 = generateMultipleChoiceQuestion(allCues[0], allCues, 'intermediate', 12345);

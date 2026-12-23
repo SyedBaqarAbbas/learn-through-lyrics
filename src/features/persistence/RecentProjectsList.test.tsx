@@ -37,6 +37,7 @@ describe('RecentProjectsList Component', () => {
 
     expect(screen.getByText('Never Gonna Give You Up')).toBeInTheDocument();
     expect(screen.getByText('English')).toBeInTheDocument();
+    expect(screen.getByText('1 line')).toBeVisible();
 
     const open = screen.getByRole('button', { name: 'Open Never Gonna Give You Up, subs.srt' });
     expect(screen.getByText('subs.srt')).toBeVisible();

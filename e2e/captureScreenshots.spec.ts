@@ -146,7 +146,7 @@ Never gonna let you down`;
     // Navigate back to home – there should be a saved project now
     // Click the logo/brand to go home
     await page.locator('header').getByText('LTL').first().click();
-    await expect(page.getByText(/recent saved projects/i)).toBeVisible();
+    await expect(page.getByText(/recent lessons/i)).toBeVisible();
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, '10_home_recent_projects.png'),
       fullPage: true,

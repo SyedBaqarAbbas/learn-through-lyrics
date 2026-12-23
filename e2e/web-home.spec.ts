@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { song, track } from './musicFixture';
 import { mockTvPlayer } from './tvPlayer';
 
 async function checkHome(page: Page) {
@@ -21,6 +22,10 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 667 
   test(`Home keeps song search ahead of legal and backup details at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await mockTvPlayer(page);
+    await page.route('https://*.ytimg.com/**', route => route.abort());
+    await page.route('https://img.youtube.com/**', route => route.abort());
+    await page.route('**/api/music/search?*', route => route.fulfill({ json: [song] }));
+    await page.route('**/api/music/lyrics?*', route => route.fulfill({ json: track }));
     await page.goto('/');
     await checkHome(page);
     const footer = page.getByRole('contentinfo');
@@ -35,5 +40,27 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 667 
     const file = await chooser;
     expect(await file.element().getAttribute('accept')).toBe('.json');
     await file.setFiles([]);
+
+    const search = page.getByRole('searchbox');
+    await search.fill(song.title);
+    await search.press('Enter');
+    await page.getByRole('button', { name: /^Test Song/ }).press('Enter');
+    await expect(page.getByText('Synchronized Subtitles')).toBeVisible();
+    await page.getByRole('button', { name: 'Home' }).press('Enter');
+    await expect(page.getByRole('heading', { name: 'Recent lessons' })).toBeInViewport();
+    await expect(page.getByText('2 lines', { exact: true })).toBeVisible();
+    await expect(page.getByText('Synced lyrics', { exact: true })).toBeVisible();
+    await checkHome(page);
+
+    await page.getByRole('button', { name: 'Delete lesson' }).press('Tab');
+    await expect(restore).toBeFocused();
+    await page.keyboard.press('Tab');
+    const clear = footer.getByRole('button', { name: 'Clear saved data' });
+    await expect(clear).toBeFocused();
+    page.once('dialog', dialog => dialog.dismiss());
+    await page.keyboard.press('Enter');
+
+    await page.reload();
+    await expect(page.getByRole('button', { name: /^Open Test Song/ })).toBeInViewport();
   });
 }

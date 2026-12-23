@@ -186,13 +186,13 @@ Want fewer distractions? Click the **Focus Mode** button in the workspace header
 
 ## Saved Projects
 
-LTL automatically saves your projects and progress to your browser's local storage (IndexedDB). When you return to the Home View, you'll see your **Recent Saved Projects**.
+LTL saves lessons and progress in this browser. On Home, find **Recent lessons** below the search box. Each lesson shows its language or synced lyrics and the number of lines.
 
 ![Home View with recent saved projects](images/10_home_recent_projects.png)
 
 **What you can do:**
-- **Click a project** to resume where you left off
-- **Delete** a project you no longer need
+- **Open a lesson** to resume where you left off
+- **Delete** a lesson you no longer need
 - Your learning mode, difficulty, score, and completed lines are all preserved
 
 ---

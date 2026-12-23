@@ -85,6 +85,24 @@ describe('GameCompletionSummary Component', () => {
     expect(handleRestart).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['北京', '我喜欢北京。', '我喜欢____。'],
+    ['喜欢', '我喜欢北京。', '我____北京。'],
+    ['北京', '「北京」，再见北京！', '「____」，再见____！'],
+    ['唱歌 跳舞', '「唱歌 跳舞！」', '「____！」'],
+    ['blue sky', 'A “Blue sky” today.', 'A “____” today.'],
+    ['rain', 'Train, raincoat,  rain, RAIN!', 'Train, raincoat,  ____, ____!'],
+    ['can', 'Can we? We can’t, but “can” is here.', '____ we? We can’t, but “____” is here.'],
+    ['a.b', 'A.B, axb.', '____, axb.'],
+    ['รัก', 'ฉันรักแมว', 'ฉัน____แมว'],
+    ["don't", 'Don’t rush.', '____ rush.'],
+  ])('masks the saved answer %s in %s without losing its surroundings', (targetWord, cueText, expected) => {
+    useLearningStore.getState().recordMistake(targetWord, cueText, 'wrong');
+    render(<GameCompletionSummary totalCues={1} onRestartGame={vi.fn()} />);
+    fireEvent.click(screen.getByText('Retry missed words'));
+    expect(screen.getByText(expected, { normalizer: text => text })).toBeVisible();
+  });
+
   it('replays and retries distinct misses without changing saved results', () => {
     const cues = ['rain falls', 'sun shines', 'clouds gather'].map((text, index) => ({
       id: String(index), index, text, normalizedText: text, startMs: index * 6000, endMs: index * 6000 + 6000,

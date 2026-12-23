@@ -14,6 +14,23 @@ interface GameCompletionSummaryProps {
   onSwitchMode?: (mode: 'watch' | 'karaoke') => void;
 }
 
+// A saved miss has the answer and the original cue, but no token index or locale.
+function retryPrompt(cueText: string, targetWord: string) {
+  const text = cueText.normalize('NFC');
+  const answer = cleanTargetWord(targetWord.trim());
+  if (!answer) return text;
+
+  const literal = answer.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/'/g, "['’`]").replace(/\s+/g, '\\s+');
+  const unspaced = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+  // Keep apostrophes and hyphens inside a word, but leave surrounding quotes visible.
+  const letter = String.raw`[\p{L}\p{M}\p{N}]`;
+  const joiner = "['’`-]?";
+  const pattern = unspaced.test(answer) ? literal
+    : `(?<!${letter}${joiner})${literal}(?!${joiner}${letter})`;
+  return text.replace(new RegExp(pattern, 'giu'), '____');
+}
+
 export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
   totalCues,
   allCues = [],
@@ -50,10 +67,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
 
   if (active && retryIndex !== null) {
     const target = normalizeText(active.targetWord) || active.targetWord;
-    const prompt = active.cueText.split(/\s+/).map(word => {
-      const cleaned = cleanTargetWord(word);
-      return (normalizeText(cleaned) || cleaned) === target ? '____' : word;
-    }).join(' ');
+    const prompt = retryPrompt(active.cueText, active.targetWord);
     return (
       <form key={retryIndex} className="p-6 space-y-4 bg-slate-900 rounded-2xl text-center text-white"
         onSubmit={event => {

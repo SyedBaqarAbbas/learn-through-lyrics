@@ -5,7 +5,7 @@ async function lesson(page: Page, csv = '0,6,rain falls\n6,6,clouds gather\n12,6
   await mockTvPlayer(page);
   await page.goto('/');
   await page.getByPlaceholder(/paste a public youtube video url/i).fill('https://www.youtube.com/watch?v=abcdefghijk');
-  await page.getByRole('button', { name: /start learning/i }).click();
+  await page.getByRole('button', { name: /upload subtitles/i }).click();
   await page.locator('input[type=file][accept*=".csv"]').setInputFiles({
     name: 'weather.csv', mimeType: 'text/csv', buffer: Buffer.from('Start,Duration,Text\n' + csv),
   });
@@ -209,6 +209,9 @@ test('answers fit next to the player at laptop height in normal and Focus Mode',
   await quiz(page);
   await expect(page.getByRole('heading', { name: /abcdefghijk/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: /abcdefghijk/ })).toBeInViewport({ ratio: 1 });
+  const firstLine = page.getByRole('button', { name: 'Play first line' });
+  await expect(firstLine).toBeInViewport({ ratio: 1 });
+  await firstLine.click();
   await expect(page.getByRole('button', { name: /Replay Line/ })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('button', { name: '0.75x', exact: true })).toBeInViewport({ ratio: 1 });
   for (const focus of [false, true]) {

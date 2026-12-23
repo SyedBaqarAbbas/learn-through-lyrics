@@ -22,6 +22,20 @@ export interface PartialAnswer {
   cueId: string;
   activeBlankIndex: number;
   disabledOptions: number[];
+  typingAttempts?: number;
+  hinted?: boolean;
+  revealed?: boolean;
+  unknownHistory?: boolean;
+}
+
+const emptyOutcomes = { firstTry: 0, retry: 0, assisted: 0, revealed: 0 };
+export type BlankOutcomes = typeof emptyOutcomes;
+
+function countSolvedBlank({ outcomes, partialAnswer: partial }: LearningStore) {
+  if (partial?.unknownHistory && !partial.revealed) return outcomes;
+  const retried = partial?.typingAttempts || partial?.disabledOptions.length;
+  const key = partial?.revealed ? 'revealed' : partial?.hinted ? 'assisted' : retried ? 'retry' : 'firstTry';
+  return { ...outcomes, [key]: outcomes[key] + 1 };
 }
 
 interface LearningStore {
@@ -48,6 +62,7 @@ interface LearningStore {
   completedCueIds: Set<string>;
   totalAttempts: number;
   correctAnswers: number;
+  outcomes: BlankOutcomes;
   exerciseSeed: number;
   mistakes: MistakeRecord[];
   partialAnswer: PartialAnswer | null;
@@ -94,6 +109,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
   completedCueIds: new Set<string>(),
   totalAttempts: 0,
   correctAnswers: 0,
+  outcomes: emptyOutcomes,
   exerciseSeed: 12345,
   mistakes: [],
   partialAnswer: null,
@@ -113,6 +129,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
       score: 0,
       totalAttempts: 0,
       correctAnswers: 0,
+      outcomes: emptyOutcomes,
       mistakes: [],
       partialAnswer: null,
     });
@@ -184,6 +201,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
   // Individual blanks count towards accuracy. Points and completion are
   // awarded only when recordAnswer handles the final blank of a question.
   recordCorrectBlank: () => set(state => ({
+    outcomes: countSolvedBlank(state),
     correctAnswers: state.correctAnswers + 1,
     totalAttempts: state.totalAttempts + 1,
   })),
@@ -205,6 +223,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
       partialAnswer: isCorrect ? null : get().partialAnswer,
       totalAttempts: newAttempts,
       correctAnswers: newCorrect,
+      outcomes: isCorrect ? countSolvedBlank(get()) : get().outcomes,
       score: newScore,
     });
   },
@@ -243,6 +262,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
       score: 0,
       totalAttempts: 0,
       correctAnswers: 0,
+      outcomes: emptyOutcomes,
       activeCueIndex: (get().getActiveTrack()?.cues[0]?.startMs ?? 0) > 0 ? -1 : 0,
       exerciseLockedCueId: null,
       questionDifficulty: null,

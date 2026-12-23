@@ -32,6 +32,34 @@ function answer(value: string) {
 describe('TypingMode', () => {
   beforeEach(() => useLearningStore.getState().resetProgress());
 
+  it('counts a revealed retype as a correct submission without awarding first-try recall', () => {
+    renderExercise('sueño', 'intermediate');
+    answer('uno');
+    answer('dos');
+    answer('tres');
+    fireEvent.click(screen.getByRole('button', { name: /reveal answer/i }));
+    answer('SUEÑO');
+    expect(screen.getByText('25%')).toBeVisible();
+    expect(screen.getByText('After reveal').nextElementSibling).toHaveTextContent('1');
+    expect(useLearningStore.getState()).toMatchObject({
+      outcomes: { firstTry: 0, retry: 0, assisted: 0, revealed: 1 },
+    });
+  });
+
+  it('separates a hinted correction from an unassisted retry', () => {
+    renderExercise('sueño', 'intermediate');
+    answer('sol');
+    answer('sueño');
+    expect(useLearningStore.getState().outcomes).toEqual({ firstTry: 0, retry: 0, assisted: 1, revealed: 0 });
+  });
+
+  it('remembers a beginner hint even before the first submission', () => {
+    renderExercise('sueño', 'beginner');
+    expect(useLearningStore.getState().partialAnswer?.hinted).toBe(true);
+    answer('sueño');
+    expect(useLearningStore.getState().outcomes.assisted).toBe(1);
+  });
+
   it('prevents empty submissions and accepts case and punctuation variants', () => {
     const onSubmit = renderExercise('Listening through lyrics app', 'intermediate');
     expect(screen.getByPlaceholderText(/type your answer here/i)).toBeInTheDocument();
@@ -40,6 +68,21 @@ describe('TypingMode', () => {
     expect(onSubmit).not.toHaveBeenCalled();
     answer('LISTENING!');
     expect(onSubmit).toHaveBeenCalledWith(true);
+  });
+
+  it.each([
+    ['qu’il', 'quil', "qu'il", 'q (5 characters)'],
+    ["lorsqu'on", 'lorsquon', 'lorsqu’on', 'l (9 characters)'],
+    ['été', 'ete', 'e\u0301te\u0301', 'é (3 characters)'],
+    ['niño', 'nino', 'niño', 'n (4 characters)'],
+    ['rain!', 'ran', 'rain', 'r (4 characters)'],
+    ['กี่', 'ก', 'กี่', 'กี่ (1 character)'],
+  ])('gives a character hint for %s and checks the retry', (word, mistake, retry, hint) => {
+    const onSubmit = renderExercise(word, 'intermediate');
+    answer(mistake);
+    expect(screen.getByText(/Starts with/)).toHaveTextContent(`Starts with ${hint}`);
+    answer(retry);
+    expect(onSubmit.mock.calls).toEqual([[false], [true]]);
   });
 
   it('solves repeated words in order, preserves original punctuation and awards the line only once', () => {
@@ -61,6 +104,7 @@ describe('TypingMode', () => {
     answer('falls');
     expect(onSubmit.mock.calls).toEqual([[false], [true]]);
     expect(useLearningStore.getState()).toMatchObject({
+      outcomes: { firstTry: 2, retry: 1, assisted: 0, revealed: 0 },
       totalAttempts: 4, correctAnswers: 3, score: 10, partialAnswer: null,
       mistakes: [{ targetWord: 'falls', incorrectOptions: ['rain'] }],
     });
@@ -89,7 +133,7 @@ describe('TypingMode', () => {
     renderExercise('one two three');
     expect(screen.getByText('one')).toBeVisible();
     answer('one');
-    expect(useLearningStore.getState().partialAnswer).toEqual(partial);
+    expect(useLearningStore.getState().partialAnswer).toEqual({ ...partial, typingAttempts: 1 });
     answer('two');
     expect(useLearningStore.getState().partialAnswer).toEqual({ ...partial, activeBlankIndex: 2, disabledOptions: [] });
   });

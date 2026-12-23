@@ -53,7 +53,11 @@ export function questionIndex(round: Round, cues: SubtitleCue[]) {
 }
 
 export function restoreRounds(saved: TvProgress | undefined, cues: SubtitleCue[]): Rounds {
-  if (saved?.rounds) return saved.rounds;
+  // Leaving during the tail of a solved clip should resume at the next blank.
+  if (saved?.rounds) return {
+    'multiple-choice': finishQuestion(saved.rounds['multiple-choice'], cues),
+    typing: finishQuestion(saved.rounds.typing, cues),
+  };
   const rounds = { 'multiple-choice': newRound(), typing: newRound() };
   if (!saved) return rounds;
   // Versions 1.0 and 1.1 kept a single result. If the last screen was

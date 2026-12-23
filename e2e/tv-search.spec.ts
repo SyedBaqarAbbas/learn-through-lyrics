@@ -46,7 +46,7 @@ test('adds a song, reopens it after reload, and preserves a single lesson with p
   await expect(page.getByRole('button', { name: /Test Song.*Open lesson/ })).toBeFocused();
   await press(page, 'Escape');
   await expect(page.getByRole('button', { name: 'Search music' })).toBeFocused();
-  const lesson = page.getByRole('button', { name: projectTitle + ' 2 lines', exact: true });
+  const lesson = page.locator('.project').filter({ hasText: projectTitle });
   await expect(lesson).toBeVisible();
   await page.reload();
   await expect(lesson).toBeVisible();

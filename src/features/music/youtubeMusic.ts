@@ -41,7 +41,7 @@ export function musicSearchBody(query: string, kind: SearchKind) {
   });
 }
 
-export function parseMusicResults(raw: unknown): MusicResult[] {
+export function parseMusicResults(raw: unknown, limit = 8): MusicResult[] {
   const data = responseSchema.parse(raw);
   const sections = data.contents.tabbedSearchResultsRenderer.tabs[0].tabRenderer.content.sectionListRenderer.contents;
   const results = new Map<string, MusicResult>();
@@ -53,20 +53,20 @@ export function parseMusicResults(raw: unknown): MusicResult[] {
       const columns = row.flexColumns.map(col => col.musicResponsiveListItemFlexColumnRenderer.text.runs);
       const details = columns[1];
       const time = details?.at(-1)?.text;
-      if (!time || !/^\d{1,2}:[0-5]\d$/.test(time)) continue;
+      if (!time || details.length < 2 || !/^\d{1,2}:[0-5]\d$/.test(time)) continue;
 
       // A collaboration has multiple artist runs before the first bullet. LRCLIB
       // often credits just the lead artist. Keep the complete credit for display.
       const [minutes, seconds] = time.split(':').map(Number);
       const item = resultSchema.safeParse({
         videoId: row.playlistItemData.videoId,
-        title: columns[0]?.[0]?.text,
+        title: columns[0]?.map(run => run.text).join(''),
         artist: details[0]?.text,
         byline: details.map(run => run.text).join('').split(' • ')[0],
         duration: minutes * 60 + seconds,
       });
       if (item.success) results.set(item.data.videoId, item.data);
-      if (results.size === 8) return [...results.values()];
+      if (results.size === limit) return [...results.values()];
     }
   }
   return [...results.values()];

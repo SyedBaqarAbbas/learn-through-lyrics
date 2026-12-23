@@ -6,11 +6,15 @@ import { normalizeText } from '../transcripts/subtitleParser';
 import { calculateActiveWordIndex } from '../transcripts/WordHighlighter';
 import { useLearningStore } from '../../stores/useLearningStore';
 import { RotateCcwIcon, AlertCircleIcon, ArrowRightIcon } from '../../components/icons';
+import { QuizStart } from './QuizStart';
+import { QuizScore } from './QuizScore';
 import { GameCompletionSummary } from './GameCompletionSummary';
 
 interface MultipleChoiceModeProps {
+  firstPlay?: boolean;
   currentCue: SubtitleCue | null;
   allCues: SubtitleCue[];
+  languageCode?: string;
   difficulty: DifficultyLevel;
   seed: number;
   score: number;
@@ -20,13 +24,16 @@ interface MultipleChoiceModeProps {
   onAnswerSubmit: (isCorrect: boolean) => void;
   onReplayLine: () => void;
   onNextLine?: () => void;
+  onReplayPhrase?: (cue: SubtitleCue) => void;
   onRestartGame?: () => void;
   onSwitchMode?: (mode: 'watch' | 'karaoke') => void;
 }
 
 export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
+  firstPlay,
   currentCue,
   allCues,
+  languageCode,
   difficulty,
   seed,
   score,
@@ -36,6 +43,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
   onAnswerSubmit,
   onNextLine,
   onReplayLine,
+  onReplayPhrase,
   onRestartGame,
   onSwitchMode,
 }) => {
@@ -48,8 +56,8 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
 
   const question = useMemo(() => {
     if (!currentCue) return null;
-    return generateMultipleChoiceQuestion(currentCue, allCues, difficulty, seed);
-  }, [currentCue, allCues, difficulty, seed]);
+    return generateMultipleChoiceQuestion(currentCue, allCues, difficulty, seed, languageCode);
+  }, [currentCue, allCues, difficulty, seed, languageCode]);
 
   const isAnswered = !!currentCue && completedCueIds.has(currentCue.id);
   const isGameComplete = allCues.length > 0 && completedCueIds.size >= allCues.length;
@@ -83,7 +91,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
       }
     } else {
       useLearningStore.getState().recordMistake(activeItem.targetWord, currentCue.text, chosen);
-      setPartialAnswer({ cueId: currentCue.id, activeBlankIndex, disabledOptions: [...disabledOptions, index] });
+      setPartialAnswer({ ...partial, cueId: currentCue.id, activeBlankIndex, disabledOptions: [...disabledOptions, index] });
       setAnnouncement('Incorrect option! Try another choice.');
       onAnswerSubmit(false);
     }
@@ -109,6 +117,8 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
     return (
       <GameCompletionSummary
         totalCues={allCues.length}
+        allCues={allCues}
+        onReplayPhrase={onReplayPhrase}
         onRestartGame={() => {
           if (onRestartGame) {
             onRestartGame();
@@ -123,21 +133,13 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
 
   if (!currentCue || !question || !activeItem) {
     return (
-      <div className="p-8 text-center bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl space-y-4">
-        <p className="text-slate-400">Waiting for a subtitle line to practice...</p>
-        <button
-          onClick={onReplayLine}
-          className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl inline-flex items-center gap-2 cursor-pointer"
-        >
-          <RotateCcwIcon className="w-4 h-4" />
-          <span>Replay Line</span>
-        </button>
+      <div className="p-8 text-center bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl">
+        <QuizStart available={!currentCue && allCues.length > 0} onPlay={onReplayLine} />
       </div>
     );
   }
 
-  const accuracy = totalAttempts > 0 ? Math.round((correctAnswers / totalAttempts) * 100) : 0;
-  const words = currentCue.text.split(/\s+/).filter(Boolean);
+  const { words, separators } = question;
   const activeWordIndex = calculateActiveWordIndex(currentCue, currentTimeMs, words.length);
 
   return (
@@ -165,19 +167,15 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
             <span className="text-slate-400">
               {question.items.length > 1
                 ? `Blank ${activeBlankIndex + 1} of ${question.items.length}`
-                : 'Select an option to proceed'}
+                : question.isPhrase ? 'Select the whole phrase' : 'Select an option to proceed'}
             </span>
           </span>
-          <div className="flex items-center gap-3">
-            <span className="font-mono">Score: <strong className="text-indigo-400">{score}</strong></span>
-            <span className="font-mono">Accuracy: <strong className="text-emerald-400">
-              {totalAttempts ? `${accuracy}% (${correctAnswers}/${totalAttempts})` : '—'}
-            </strong></span>
-          </div>
+          <QuizScore score={score} correctAnswers={correctAnswers} totalAttempts={totalAttempts} />
         </div>
 
         {/* Masked Sentence with Progressive Karaoke & Multi-Blank Rendering */}
         <p className="text-xl sm:text-2xl wrap-anywhere font-extrabold text-slate-100 leading-relaxed tracking-wide">
+          {separators[0]}
           {words.map((word, idx) => {
             const isTarget = question.targetIndices.has(idx);
             const isSolved = isAnswered || idx < activeItem.wordIndex;
@@ -202,7 +200,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
                   >
                     {isSolved ? word : '____'}
                   </span>
-                  {idx < words.length - 1 && ' '}
+                  {separators[idx + 1]}
                 </React.Fragment>
               );
             }
@@ -220,7 +218,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
                 >
                   {word}
                 </span>
-                {idx < words.length - 1 && ' '}
+                {separators[idx + 1]}
               </React.Fragment>
             );
           })}
@@ -276,14 +274,16 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
 
       {/* Action Controls */}
       <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-        <button
-          onClick={onReplayLine}
-          className="px-5 py-3 bg-indigo-600/90 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition shadow-lg cursor-pointer"
-          title="Listen to this line again"
-        >
-          <RotateCcwIcon className="w-4 h-4" />
-          <span>Replay Line (R)</span>
-        </button>
+        {firstPlay ? <QuizStart available onPlay={onReplayLine} /> : (
+          <button
+            onClick={onReplayLine}
+            className="px-5 py-3 bg-indigo-600/90 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition shadow-lg cursor-pointer"
+            title="Listen to this line again"
+          >
+            <RotateCcwIcon className="w-4 h-4" />
+            <span>Replay Line (R)</span>
+          </button>
+        )}
 
         {isAnswered && onNextLine && (
           <button

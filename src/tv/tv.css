@@ -94,6 +94,19 @@ input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
 .lyrics h2 { max-height: 18vw; overflow: hidden }
 .exercise strong { display: inline-block; max-width: 100%; scroll-margin: 3vw }
 
+/* Android shortens the WebView while the TV keyboard is open. */
+@media (min-aspect-ratio: 2/1) {
+  .typing + footer .timeline { display: none }
+  .typing .screen { width: auto; height: 100%; max-height: 24vw }
+  .typing .exercise {
+    display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto minmax(0, auto) auto;
+    height: 100%; align-content: center; row-gap: 2.2vh;
+  }
+  .typing [role=status] { grid-area: 1 / 2 }
+  .typing .exercise h2, .typing .exercise form { grid-column: 1 / -1; margin: 0 }
+  .typing h2:not(.long) { font-size: 1.55rem }
+}
+
 .summary { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1.5vw; padding-top: 1vw }
 .result, .result dl, .review-title, .review-title span, .summary h3, .review h4, .guesses, .guesses s {
   display: flex; align-items: center; gap: .65em;
@@ -156,3 +169,11 @@ input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
 .credit > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .credit span, .duration { font-weight: 400; font-size: .93rem; opacity: .82 }
 .duration { margin-right: 2vw; font-variant-numeric: tabular-nums }
+.feature.resume { background: #242039; padding-block: 1.7vw }
+.feature.resume h1 { font-size: 2rem }
+.feature.resume [data-row] { margin-top: 1.3vw }
+.feature.resume h1, .feature.resume p, .project small {
+  display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.project small { font-weight: 400 }
+.project span { max-width: 56%; font-size: .9rem }

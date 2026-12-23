@@ -100,3 +100,21 @@ test('the offline recording plays across the first gap without a pause or seek',
   expect(await audio.evaluate(el => (el as HTMLAudioElement).currentTime)).toBeGreaterThanOrEqual(4.4);
   await expect(button(page, 'Pause')).toBeVisible();
 });
+
+test('TV relaunch focuses the unfinished quiz with search one press away', async ({ page }) => {
+  await begin(page);
+  await button(page, 'clouds').click();
+  await button(page, 'rain').click();
+  await at(page, 10);
+  await expect(question(page)).toContainText('Question 2/2');
+  await page.reload();
+  await expect(button(page, 'Continue')).toBeFocused();
+  await expect(page.locator('.feature')).toContainText('My video');
+  await expect(page.locator('.feature')).toContainText('Quiz · Question 2 of 2');
+  await expect(page.locator('.feature')).toContainText('1 to review');
+  await page.keyboard.press('ArrowUp');
+  await expect(button(page, 'Search music')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(question(page)).toContainText('Question 2/2');
+});

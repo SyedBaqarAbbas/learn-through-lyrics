@@ -323,7 +323,6 @@ export function App() {
 
   const handleRestartGame = () => {
     resetProgress();
-    setExerciseLockedCueId(null);
     if (playerAdapterRef.current) {
       playerAdapterRef.current.seekTo(0);
       playerAdapterRef.current.play();
@@ -376,8 +375,9 @@ export function App() {
   // Keyboard Shortcuts Listener
   const handleGlobalKeyDown = useEffectEvent((e: KeyboardEvent) => {
     if (view !== 'workspace') return;
-    const target = e.target as HTMLElement;
-    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+    if (isCopyrightModalOpen || (showDifficultyConfirmModal && e.key !== 'Escape')) return;
+    const target = e.target;
+    if (target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable) && e.key !== 'Escape') return;
 
     if (e.key === 'Escape') {
       if (showDifficultyConfirmModal) {
@@ -689,6 +689,7 @@ export function App() {
 
                   {mode === 'multiple-choice' && (
                     <MultipleChoiceMode
+                      shortcutsDisabled={showDifficultyConfirmModal || isCopyrightModalOpen}
                       currentCue={currentMergedCue}
                       allCues={mergedCues}
                       difficulty={difficulty}

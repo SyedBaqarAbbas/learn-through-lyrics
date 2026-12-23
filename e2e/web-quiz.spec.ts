@@ -142,3 +142,31 @@ test('entering focus mode preserves the unanswered blank and only handles each k
   await expect(page.getByText('Blank 3 of 4', { exact: true })).toBeVisible();
   expect(await state(page)).toBe(2);
 });
+
+test('number keys release the current auto-pause only when answering the quiz', async ({ page }) => {
+  await lesson(page, '0,6,rain\n6,6,clouds');
+  await play(page);
+  await quiz(page);
+  const key = (await option(page, 'rain').innerText()).trim().charAt(0);
+  await at(page, 6);
+  await expect.poll(() => state(page)).toBe(2);
+  await page.getByRole('combobox').selectOption('expert');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).focus();
+  await page.keyboard.press(key);
+  await page.keyboard.press('r');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(option(page, 'rain')).toBeEnabled();
+  expect(await state(page)).toBe(2);
+  await page.keyboard.press(key);
+  await expect.poll(() => state(page)).toBe(1);
+  await at(page, 6.25);
+  await expect(option(page, 'clouds')).toBeEnabled();
+});
+
+test('a single-question replay starts unsolved', async ({ page }) => {
+  await lesson(page, '0,6,sun');
+  await quiz(page);
+  await option(page, 'sun').click();
+  await page.getByRole('button', { name: /play again/i }).click();
+  await expect(option(page, 'sun')).toBeEnabled();
+});

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useEffectEvent, useMemo } from 'react';
 import type { SubtitleCue } from '../../types/transcript';
 import type { DifficultyLevel } from '../../stores/useLearningStore';
 import { generateMultipleChoiceQuestion } from './exerciseGenerator';
@@ -16,6 +16,7 @@ interface MultipleChoiceModeProps {
   score: number;
   totalAttempts: number;
   correctAnswers: number;
+  shortcutsDisabled?: boolean;
   onAnswerSubmit: (isCorrect: boolean) => void;
   onReplayLine: () => void;
   onNextLine?: () => void;
@@ -31,6 +32,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
   score,
   totalAttempts,
   correctAnswers,
+  shortcutsDisabled = false,
   onAnswerSubmit,
   onNextLine,
   onReplayLine,
@@ -40,7 +42,6 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
   const [activeBlankIndex, setActiveBlankIndex] = useState(0);
   const [solvedBlankIndices, setSolvedBlankIndices] = useState<Set<number>>(new Set());
   const [disabledOptions, setDisabledOptions] = useState<Set<number>>(new Set());
-  const [isAnswered, setIsAnswered] = useState(false);
   const [announcement, setAnnouncement] = useState('');
 
   const currentTimeMs = useLearningStore((state) => state.currentTimeMs);
@@ -51,14 +52,16 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
     return generateMultipleChoiceQuestion(currentCue, allCues, difficulty, seed);
   }, [currentCue, allCues, difficulty, seed]);
 
-  // Reset state when current cue or difficulty changes
+  const isAnswered = !!currentCue && completedCueIds.has(currentCue.id);
+  const isGameComplete = allCues.length > 0 && completedCueIds.size >= allCues.length;
+
+  // A one-question game can restart without changing the cue ID.
   useEffect(() => {
     setActiveBlankIndex(0);
     setSolvedBlankIndices(new Set());
     setDisabledOptions(new Set());
-    setIsAnswered(false);
     setAnnouncement('');
-  }, [currentCue?.id, difficulty]);
+  }, [currentCue?.id, difficulty, isGameComplete]);
 
   const activeItem = question?.items?.[activeBlankIndex] || null;
 
@@ -78,7 +81,6 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
         setActiveBlankIndex((prev) => prev + 1);
         setAnnouncement(`Correct! Solve blank ${activeBlankIndex + 2} of ${question.items.length}.`);
       } else {
-        setIsAnswered(true);
         setAnnouncement('Correct! You completed the sentence.');
         onAnswerSubmit(true);
       }
@@ -94,25 +96,21 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
     }
   };
 
-  // Keyboard shortcut listener 1-4/6
+  // An automatic pause changes the submit callback even when the blank stays the same.
+  const handleNumberKey = useEffectEvent((event: KeyboardEvent) => {
+    if (shortcutsDisabled || isGameComplete || !activeItem || event.repeat ||
+        event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target;
+    if (target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable)) return;
+    const num = Number(event.key);
+    if (num >= 1 && num <= activeItem.options.length) handleSelectOption(num - 1);
+  });
+
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
-
-      if (!isAnswered && question && activeItem) {
-        const num = parseInt(e.key, 10);
-        if (!isNaN(num) && num >= 1 && num <= activeItem.options.length) {
-          handleSelectOption(num - 1);
-        }
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isAnswered, disabledOptions, question, activeItem]);
-
-  const isGameComplete = allCues.length > 0 && completedCueIds.size >= allCues.length;
+    const listener = (event: KeyboardEvent) => handleNumberKey(event);
+    window.addEventListener('keydown', listener);
+    return () => window.removeEventListener('keydown', listener);
+  }, []);
 
   if (isGameComplete) {
     return (
@@ -187,7 +185,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
         <p className="text-xl sm:text-3xl font-extrabold text-slate-100 leading-relaxed tracking-wide">
           {words.map((word, idx) => {
             const isTarget = question.targetIndices.has(idx);
-            const isSolved = solvedBlankIndices.has(idx);
+            const isSolved = isAnswered || solvedBlankIndices.has(idx);
             const isActiveBlank = activeItem.wordIndex === idx;
             const isActivePlaying = idx === activeWordIndex;
 

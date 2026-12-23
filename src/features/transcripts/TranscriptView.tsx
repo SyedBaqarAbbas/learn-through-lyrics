@@ -34,6 +34,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
   const activeCueRef = useRef<HTMLDivElement | null>(null);
   const listContainerRef = useRef<HTMLDivElement | null>(null);
   const currentTimeMs = useLearningStore((state) => state.currentTimeMs);
+  const paused = useLearningStore(state => state.playerState === 'paused');
 
   const isExerciseMode = mode === 'multiple-choice' || mode === 'typing';
   const hideUncompletedLyrics = isExerciseMode || subtitlesVisible === false;
@@ -113,6 +114,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
                 </span>
               ) : isActive ? (
                 <WordHighlighter
+                  lookupEnabled={paused && subtitlesVisible && !isExerciseMode}
                   cue={cue}
                   currentTimeMs={currentTimeMs}
                   wordClassName="text-slate-300 transition-colors duration-150"

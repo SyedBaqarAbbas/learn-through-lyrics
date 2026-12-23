@@ -81,8 +81,15 @@ describe('Project Persistence & JSON Export/Import', () => {
     });
   });
 
-  it('throws error on corrupted or invalid JSON import', () => {
-    expect(() => importProjectFromJson('not json')).toThrow('Invalid JSON format.');
-    expect(() => importProjectFromJson('{"invalid": true}')).toThrow();
+  const backup = JSON.parse(exportProjectToJson(dummyProject));
+  it.each([
+    ['{', 'This file contains incomplete or invalid JSON.'],
+    ['{}', 'LTL could not recognize this backup.'],
+    [JSON.stringify({ ...backup, progress: {} }), 'LTL could not recognize this backup.'],
+    [JSON.stringify({ ...backup, version: 2 }), 'LTL cannot restore this backup version.'],
+  ])('explains how to retry an invalid backup (case %#)', (input, reason) => {
+    expect(() => importProjectFromJson(input)).toThrow(new Error(
+      reason + ' Use Download Project in an LTL lesson, then select the .json file in Restore Backup.',
+    ));
   });
 });

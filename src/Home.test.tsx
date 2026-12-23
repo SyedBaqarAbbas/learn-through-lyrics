@@ -93,7 +93,7 @@ test('Home keeps every lesson and retries an unreadable quiz without saving a fr
     const resume = await screen.findByRole('button', { name: /^Continue/ });
     expect(resume).toHaveTextContent('older.csv');
     expect(screen.getByRole('button', { name: /^Open done.csv/ })).toBeVisible();
-    expect(screen.getByText('6 cues')).toBeVisible();
+    expect(screen.getAllByText('6 lines')).toHaveLength(3);
     const retry = screen.getByRole('button', { name: /^Open recent.csv/ });
     fireEvent.click(retry);
     await vi.waitFor(() => expect(alert).toHaveBeenCalledWith(expect.stringContaining('saved progress')));

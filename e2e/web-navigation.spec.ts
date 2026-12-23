@@ -27,16 +27,23 @@ test('starts with song search and routes pasted video links directly to subtitle
   const link = 'https://youtu.be/' + song.videoId;
   await search.fill(link);
   await expect(page.getByRole('status')).toContainText('CSV, SRT or VTT');
-  await page.getByRole('button', { name: 'Start Learning' }).click();
+  await page.getByRole('button', { name: 'Upload subtitles' }).click();
   await expect(page.getByText('https://www.youtube.com/watch?v=' + song.videoId)).toBeVisible();
   await expect(page.getByLabel('Choose a CSV, SRT or VTT subtitle file')).toHaveAttribute('accept', '.csv,.srt,.vtt');
+  await page.goBack();
+  await expect(search).toHaveValue(link);
+  await page.getByRole('button', { name: 'Search by title instead' }).click();
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('');
+  await page.getByRole('button', { name: 'Paste link' }).click();
+  await expect(page.getByRole('textbox')).toHaveValue(link);
   expect(queries).toEqual(['Abracadabra']);
 });
 
 test('keyboard users can return Home and open saved lessons independently of export and delete', async ({ page }) => {
   await page.getByRole('button', { name: 'Paste link' }).click();
   await page.getByRole('textbox').fill('https://youtu.be/' + song.videoId);
-  await page.getByRole('button', { name: 'Start Learning' }).click();
+  await page.getByRole('button', { name: 'Upload subtitles' }).click();
   await page.locator('input[accept*=".csv"]').setInputFiles({
     name: 'weather.csv', mimeType: 'text/csv', buffer: Buffer.from('Start,Duration,Text\n0,6,rain falls'),
   });
@@ -46,6 +53,8 @@ test('keyboard users can return Home and open saved lessons independently of exp
   await expect(open).toBeVisible();
   await expect(page.getByText('weather.csv', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Export Project JSON' }).press('Shift+Tab');
+  await expect(page.getByRole('button', { name: 'New attempt', exact: true })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
   await expect(open).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByText('Synchronized Subtitles')).toBeVisible();
@@ -89,7 +98,7 @@ test('Cancel and browser Back restore the selected result, filter, query, scroll
 
 test('Back returns from nested imports and focus mode without leaving the site', async ({ page }) => {
   await page.getByRole('searchbox').fill('https://youtu.be/' + song.videoId);
-  await page.getByRole('button', { name: 'Start Learning' }).click();
+  await page.getByRole('button', { name: 'Upload subtitles' }).click();
   await page.locator('input[accept*=".csv"]').setInputFiles({
     name: 'weather.csv', mimeType: 'text/csv', buffer: Buffer.from('Start,Duration,Text\n0,6,rain falls'),
   });
@@ -121,4 +130,43 @@ test('returning to results after opening a lesson leaves the original song usabl
   await expect(result).toBeEnabled();
   await expect(page.getByText('Finding synced lyrics…')).toHaveCount(0);
   await expect(input).toHaveValue('Test Song');
+});
+
+test('Legal Notice keeps keyboard focus in the dialog and returns it to the opener', async ({ page }) => {
+  await page.getByRole('searchbox').fill('https://youtu.be/' + song.videoId);
+  await page.getByRole('button', { name: 'Upload subtitles' }).click();
+  await page.locator('input[accept*=".csv"]').setInputFiles({
+    name: 'weather.csv', mimeType: 'text/csv', buffer: Buffer.from('Start,Duration,Text\n0,6,rain falls'),
+  });
+  const lesson = page.getByText('Synchronized Subtitles');
+  await expect(lesson).toBeVisible();
+  const opener = page.getByRole('button', { name: 'Legal Notice', exact: true });
+  const dismiss = page.getByRole('button', { name: 'I Understand' });
+  const actions: string[] = [];
+  page.on('filechooser', () => actions.push('restore'));
+  page.on('download', () => actions.push('download'));
+
+  await opener.press('Enter');
+  await expect(dismiss).toBeVisible();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Import Subtitles for Learning' })).toHaveCount(0);
+  await expect(dismiss).toBeHidden();
+  await expect(opener).toBeFocused();
+  await expect(lesson).toBeVisible();
+
+  await opener.press('Enter');
+  await expect(dismiss).toBeFocused();
+  for (const key of ['Shift+Tab', 'Tab', 'Tab', 'Tab']) {
+    await page.keyboard.press(key);
+    await expect(dismiss).toBeFocused();
+  }
+  await page.keyboard.press('Escape');
+  await expect(dismiss).toBeHidden();
+  await expect(opener).toBeFocused();
+
+  await opener.click();
+  await dismiss.click();
+  await expect(opener).toBeFocused();
+  expect(actions).toEqual([]);
 });

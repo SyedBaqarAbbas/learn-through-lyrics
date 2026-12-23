@@ -7,6 +7,7 @@ interface RecentProjectsListProps {
   projects: VideoProject[];
   statuses?: Map<string, HomeStatus>;
   onSelectProject: (project: VideoProject) => void;
+  onNewAttempt?: (project: VideoProject) => void;
   onDeleteProject: (projectId: string) => void;
   onExportProject: (project: VideoProject) => void;
   className?: string;
@@ -16,6 +17,7 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
   projects,
   statuses,
   onSelectProject,
+  onNewAttempt,
   onDeleteProject,
   onExportProject,
   className = '',
@@ -24,17 +26,27 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
     return null;
   }
 
+  // The list is newest first. Number attempts from the oldest saved copy.
+  const attempts = new Map<string, VideoProject[]>();
+  for (const project of projects) {
+    const group = attempts.get(project.youtubeVideoId) ?? [];
+    group.push(project);
+    attempts.set(project.youtubeVideoId, group);
+  }
+
   return (
     <div className={`w-full max-w-4xl mx-auto space-y-4 ${className}`}>
       <h3 className="text-lg font-bold text-slate-100 flex items-center gap-2 px-1">
         <YoutubeIcon className="w-5 h-5 text-indigo-400" />
-        <span>Recent Saved Projects</span>
+        <span>Recent lessons</span>
       </h3>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {projects.map((proj) => {
+          const group = attempts.get(proj.youtubeVideoId)!;
+          const attempt = group.length > 1 ? `Attempt ${group.length - group.indexOf(proj)}` : '';
           const track = proj.tracks[0];
-          const cueCount = track?.cues.length || 0;
+          const lineCount = track?.cues.length || 0;
           const { language, title, detail } = lessonIdentity(proj);
           const status = statuses?.get(proj.id);
           const thumbUrl = `https://img.youtube.com/vi/${proj.youtubeVideoId}/hqdefault.jpg`;
@@ -69,7 +81,7 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectProject(proj)}
-                      aria-label={`Open ${title}${detail ? `, ${detail}` : ''}`}
+                      aria-label={`Open ${title}${detail ? `, ${detail}` : ''}${attempt ? `, ${language}, ${attempt}` : ''}`}
                       className="block w-full text-left wrap-anywhere cursor-pointer after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-indigo-400"
                     >
                       {title}
@@ -80,7 +92,9 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
                     <span className="px-2 py-0.5 bg-indigo-950 text-indigo-300 rounded-md font-medium text-[11px] border border-indigo-500/30">
                       {language}
                     </span>
-                    <span>{status?.text ?? `${cueCount} cues`}</span>
+                    {attempt && <span>{attempt}</span>}
+                    <span>{lineCount} {lineCount === 1 ? 'line' : 'lines'}</span>
+                    {status && <span>{status.text}</span>}
                   </p>
                 </div>
 
@@ -90,6 +104,12 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
                   </span>
 
                   <div className="relative flex items-center gap-1">
+                    {track && onNewAttempt && (
+                      <button type="button" onClick={() => onNewAttempt(proj)}
+                        className="text-xs font-semibold text-indigo-300 hover:underline cursor-pointer">
+                        New attempt
+                      </button>
+                    )}
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
@@ -103,12 +123,12 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        if (confirm('Delete this saved video project?')) {
+                        if (confirm('Delete this lesson and its progress?')) {
                           onDeleteProject(proj.id);
                         }
                       }}
                       className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition"
-                      title="Delete Project"
+                      title="Delete lesson"
                     >
                       <TrashIcon className="w-3.5 h-3.5" />
                     </button>

@@ -40,3 +40,44 @@ test('wraps long answer labels and lets the D-pad read even taller choices', asy
   await expect(tall).toBeFocused();
   expect(await panel.evaluate(node => node.scrollTop)).toBeLessThan(scrolled);
 });
+
+test('Type keeps the prompt and answer together when the TV keyboard resizes the window', async ({ page }) => {
+  const tv = { width: 1280, height: 720 };
+  await page.setViewportSize(tv);
+  await mockTvPlayer(page);
+  // This cue puts the blank on the last line of a scrollable prompt.
+  const word = 'extraordinary';
+  await openTvLesson(page, 'Start,Duration,Text\n0.7,6,' + (word + ' ').repeat(18) + '\n7,6,clouds');
+  await page.getByRole('button', { name: 'Type', exact: true }).click();
+  const input = page.getByPlaceholder('Missing word');
+  const check = page.getByRole('button', { name: 'Check', exact: true });
+  await expect(input).toBeFocused();
+
+  // The 720p TV emulator leaves 400 pixels above the keyboard.
+  await page.setViewportSize({ ...tv, height: 400 });
+  await page.keyboard.type(word);
+  await expect(input).toHaveValue(word);
+  for (const item of [page.locator('.exercise strong'), input, check,
+    page.getByRole('button', { name: 'Hint' }), page.getByRole('button', { name: 'Replay' })]) {
+    await expect(item).toBeInViewport({ ratio: 1 });
+  }
+
+  // Android handles Back while the keyboard is open, restoring the WebView height.
+  await page.setViewportSize(tv);
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue(word);
+  await page.keyboard.press('ArrowRight');
+  await expect(check).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Correct!');
+  await finishClip(page);
+  await expect(page.locator('.exercise')).toContainText('Question 2/2');
+  await expect(input).toBeFocused();
+  await page.setViewportSize({ ...tv, height: 400 });
+  await page.keyboard.type('clouds');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Correct!');
+  await page.setViewportSize(tv);
+  await finishClip(page);
+  await expect(page.locator('.summary dd')).toHaveText(['20', '100%', '2 / 2', '0']);
+});

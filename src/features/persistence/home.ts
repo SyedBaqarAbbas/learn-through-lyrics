@@ -6,8 +6,9 @@ export function lessonIdentity(project: VideoProject) {
   const generic = !project.title || project.title === project.youtubeVideoId ||
     project.title === `YouTube Video (${project.youtubeVideoId})`;
   const title = generic && track?.filename ? track.filename : project.title || project.youtubeVideoId;
-  const detail = generic ? project.youtubeVideoId : track?.filename;
-  const language = track?.languageName || track?.languageCode || 'Language unknown';
+  const detail = generic ? project.youtubeVideoId : track?.format === 'lrc' ? undefined : track?.filename;
+  const language = track?.format === 'lrc' && track.languageCode === 'und'
+    ? 'Synced lyrics' : track?.languageName || track?.languageCode || 'Language unknown';
   return { title, detail, language };
 }
 

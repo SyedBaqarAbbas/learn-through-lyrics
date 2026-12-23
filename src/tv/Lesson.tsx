@@ -53,8 +53,13 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   const index = practice ? (complete ? questions.length - 1 : number)
     : repeat ? loopIndex : lineAt(track.cues, currentTimeMs);
   const cue = practice ? questions[index] : track.cues[index];
-  const playback = usePlayback(cue, practice, repeat, complete || textOnly);
-  const { start: playFrom, playing, finished, started, duration } = playback;
+  const nextRound = useMemo(() => practice && round.solved ? finishQuestion(round, questions) : null,
+    [practice, round, questions]);
+  const nextCue = useMemo(() => nextRound ? questions[questionIndex(nextRound, questions)] : undefined,
+    [nextRound, questions]);
+  const playback = usePlayback(cue, practice, repeat, complete || textOnly,
+    mode === 'multiple-choice' && !textOnly ? nextCue : undefined);
+  const { start: playFrom, playing, finished, started, duration, continuous, resumeAfterClip } = playback;
   const start = useCallback((line: SubtitleCue, autoplay = true) => {
     setAdvancePaused(false);
     playFrom(line, autoplay);
@@ -93,18 +98,31 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
     void saveProgress(progress);
   }, [project, mode, rounds, round, index, cue, practice, playerState]);
 
-  // The automatic stop at the clip boundary is distinct from a remote or
-  // lifecycle pause, which must also hold the next question until Play.
   useEffect(() => {
-    if (!practice || !round.solved || pending || (!textOnly && (!finished || advancePaused))) return;
+    if (!nextRound || pending || (!textOnly && advancePaused)) return;
+    if (!textOnly && !finished) {
+      // Let the recording carry the solved line through any instrumental gap.
+      // Change only the question when the player reaches the next lyric.
+      if (!continuous || !nextCue || playerState !== 'playing' || currentTimeMs < nextCue.startMs) return;
+      updateRound(nextRound);
+      // A discontinuous player clock must never skip an entire unanswered line.
+      if (currentTimeMs >= nextCue.endMs) start(nextCue);
+      return;
+    }
+
+    // An answer after the automatic stop can resume in place. Preserve the
+    // feedback window and let an explicit pause hold it until Play.
     const timer = setTimeout(() => {
-      const next = finishQuestion(round, questions);
-      const nextIndex = questionIndex(next, questions);
-      updateRound(next);
-      if (nextIndex >= 0) start(questions[nextIndex], !textOnly);
+      if (continuous && nextCue && playerState !== 'ended' && currentTimeMs < nextCue.endMs) {
+        resumeAfterClip();
+        return;
+      }
+      updateRound(nextRound);
+      if (nextCue) start(nextCue, !textOnly);
     }, 450);
     return () => clearTimeout(timer);
-  }, [practice, round, pending, textOnly, finished, advancePaused, questions, updateRound, start]);
+  }, [nextRound, nextCue, pending, textOnly, finished, advancePaused, continuous, currentTimeMs,
+    playerState, resumeAfterClip, updateRound, start]);
 
   function move(delta: number) {
     if (practice) return;

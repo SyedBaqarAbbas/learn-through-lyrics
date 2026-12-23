@@ -3,7 +3,8 @@ import { useLearningStore } from '../stores/useLearningStore';
 import type { PlayerState, VideoPlayerAdapter } from '../types/player';
 import type { SubtitleCue } from '../types/transcript';
 
-export function usePlayback(cue: SubtitleCue, practice: boolean, repeat: boolean, inactive: boolean) {
+export function usePlayback(cue: SubtitleCue, practice: boolean, repeat: boolean, inactive: boolean,
+  follow?: SubtitleCue) {
   const { currentTimeMs, setCurrentTimeMs, playerState, setPlayerState } = useLearningStore();
   const player = useRef<VideoPlayerAdapter | null>(null);
   const pendingPlay = useRef(practice && !inactive);
@@ -13,6 +14,15 @@ export function usePlayback(cue: SubtitleCue, practice: boolean, repeat: boolean
   const [started, setStarted] = useState(false);
   const [finished, setFinished] = useState(false);
   const playing = playerState === 'playing' || playerState === 'buffering';
+
+  // Simultaneous lines, earlier unfinished questions and timestamps past the
+  // end of the recording cannot be reached just by letting the player run.
+  const continuous = !!follow && follow.startMs > cue.startMs && (!duration || follow.startMs < duration);
+
+  useEffect(() => {
+    // A natural transition changes the retry position without issuing a seek.
+    if (practice) position.current = cue.startMs;
+  }, [practice, cue.startMs]);
 
   const ready = useCallback((adapter: VideoPlayerAdapter) => {
     player.current = adapter;
@@ -55,23 +65,28 @@ export function usePlayback(cue: SubtitleCue, practice: boolean, repeat: boolean
       const length = Math.round(adapter.getDuration() * 1000);
       if (length > 0) setDuration(length);
       const end = length > 0 ? Math.min(cue.endMs, length) : cue.endMs;
-      if ((practice || repeat) && now >= end - 30) {
+      if ((repeat || (practice && !continuous)) && now >= end - 30) {
         if (repeat) {
           adapter.seekTo(cue.startMs / 1000);
           setCurrentTimeMs(cue.startMs);
         } else {
           adapter.pause();
           setFinished(true);
-          setCurrentTimeMs(end);
+          setCurrentTimeMs(now);
         }
       } else setCurrentTimeMs(now);
     }, practice || repeat ? 45 : 90);
     return () => clearInterval(timer);
-  }, [inactive, playerState, practice, repeat, cue, setCurrentTimeMs]);
+  }, [inactive, playerState, practice, repeat, continuous, cue, setCurrentTimeMs]);
 
   const pause = useCallback(() => {
     pendingPlay.current = false;
     player.current?.pause();
+  }, []);
+
+  const resumeAfterClip = useCallback(() => {
+    setFinished(false);
+    player.current?.play();
   }, []);
 
   const start = useCallback((line: SubtitleCue, autoplay = true) => {
@@ -101,5 +116,5 @@ export function usePlayback(cue: SubtitleCue, practice: boolean, repeat: boolean
     rate.current = speed;
     player.current?.setPlaybackRate(speed);
   }
-  return { state, ready, start, toggle, pause, playing, started, finished, duration, setSpeed };
+  return { state, ready, start, toggle, pause, playing, started, finished, duration, setSpeed, continuous, resumeAfterClip };
 }

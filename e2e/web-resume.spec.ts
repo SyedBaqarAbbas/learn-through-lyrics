@@ -133,3 +133,59 @@ test('restart is cancellable, then clears saved answers, score and review histor
   await expect(page.getByText(/Words to Revise \(0\)/)).toBeVisible();
   await expect(page.getByText('100%', { exact: true })).toBeVisible();
 });
+
+test('restoring an older quiz lets learners cancel, keep both or replace local progress', async ({ page }) => {
+  const rejection = await partialQuiz(page);
+  await page.reload();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTitle('Export Project JSON').click(),
+  ]);
+  const backup = JSON.parse(await readFile(await download.path(), 'utf8'));
+  const { project, progress } = backup;
+  const [first, second, third] = project.tracks[0].cues;
+  backup.exportedAt = '2020-01-01T00:00:00Z';
+  backup.progress = {
+    ...progress, difficulty: 'intermediate', completedCueIds: [first.id, second.id + '+' + third.id],
+    partialAnswer: null, exerciseLockedCueId: null, mistakes: [], score: 20, totalAttempts: 2, correctAnswers: 2,
+  };
+  const restore = (lesson = project) => page.locator('input[accept=".json"]').setInputFiles({
+    name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...backup, project: lesson })),
+  });
+  const cards = page.locator('main h4');
+  const dialog = page.getByRole('dialog');
+  const results = page.getByText(/Words to Revise \(0\)/);
+  await restore({ ...project, id: 'other', title: 'Other lesson' });
+  await expect(results).toBeVisible();
+  await page.reload();
+  await restore();
+  await expect(dialog).toContainText(/local.*expert.*blank 2/i);
+  await expect(dialog).toContainText(/backup.*intermediate.*complete/i);
+  await expect(dialog.getByRole('button', { name: 'Keep both' })).toBeFocused();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await page.reload();
+  await expect(cards).toHaveCount(2);
+  await cards.getByText(project.title, { exact: true }).click();
+  await expectPartial(page, rejection);
+
+  await restore();
+  await dialog.getByRole('button', { name: 'Keep both' }).click();
+  await expect(results).toBeVisible();
+  await page.reload();
+  await expect(cards).toHaveCount(3);
+  await cards.getByText(/restored/i).click();
+  await expect(results).toBeVisible();
+  await page.reload();
+  await cards.getByText(project.title, { exact: true }).click();
+  await expectPartial(page, rejection);
+
+  await restore();
+  await dialog.getByRole('button', { name: 'Replace local' }).click();
+  await expect(results).toBeVisible();
+  await page.reload();
+  await expect(cards).toHaveCount(3);
+  await expect(cards.getByText('Other lesson')).toBeVisible();
+  await cards.getByText(project.title, { exact: true }).click();
+  await expect(page.getByRole('combobox')).toHaveValue('intermediate');
+  await expect(results).toBeVisible();
+});

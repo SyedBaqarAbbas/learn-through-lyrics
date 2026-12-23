@@ -10,6 +10,12 @@ Choose **Open lesson** under **The Last Train**, then press OK on **Play**. This
 - **Quiz** gives four choices per missing word. **Type** uses the TV keyboard. The player waits at the end of the line until you answer. Replay lets you listen again.
 - Use the controls below the video for previous line, replay, next line, playback speed and looping. In the exercise modes, the difficulty control takes the place of looping.
 
+## Review a finished quiz
+
+At the end of Quiz or Type, **Words to revise** shows the correct word, the full subtitle line and your incorrect answers. Use Up and Down to scroll a long review. The total counts wrong answers, so several guesses can appear under one missed word.
+
+Opening a saved lesson restores your review. **Practice again** starts a new round and clears its results. Version 1.0 saved the totals without the individual answers, so those older results only show the totals.
+
 ## Bring a lesson from a phone or computer
 
 1. Connect both devices to the same trusted home network. Select **Add lesson** on the TV.

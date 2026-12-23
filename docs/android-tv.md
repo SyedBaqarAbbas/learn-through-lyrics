@@ -4,17 +4,24 @@ Open **Learning Through Lyrics** in the TV’s Apps list. Use the direction pad 
 
 ## Try it offline
 
-Choose **Open lesson** under **The Last Train**, then press OK on **Play**. This 22-second English listening exercise starts fresh each time. The APK includes the original text, an AI-generated spoken reading and a landscape illustration.
+Choose **Open lesson** under **The Last Train**, then press OK on **Play**. This 22-second English listening exercise now saves your place when you leave. The APK includes the original text, an AI-generated spoken reading and a landscape illustration.
 
 - **Watch** displays the current line and previews the next one. **Karaoke** enlarges the words. Word timing is estimated from the line duration.
-- **Quiz** gives four choices per missing word. **Type** uses the TV keyboard. The player waits at the end of the line until you answer. Replay lets you listen again.
-- Use the controls below the video for previous line, replay, next line, playback speed and looping. In the exercise modes, the difficulty control takes the place of looping.
+- **Quiz** gives four choices per missing word. **Type** uses the TV keyboard. Each mode saves its own difficulty, position, answers and results.
+- In Watch and Karaoke, the controls let you move between lines or loop one. In Quiz and Type, the player waits on the same question until every blank is correct and the clip finishes. Previous, Next, Rewind and Fast Forward cannot change questions. You can replay the clip, pause it or change playback speed.
+- The question counter and blank counter are separate. Quiz can group several short, adjacent subtitles into one question. A gap longer than one second separates questions. Music-only captions are excluded.
+- To change difficulty, select the current level in the controls. After your first attempt, the app asks before starting over. Cancel or Back keeps your round.
+- If a video fails, select **Retry** or explicitly choose **Text only** to continue without audio. Text-only results are labeled. A new round tries playback again.
 
 ## Review a finished quiz
 
-At the end of Quiz or Type, **Words to revise** shows the correct word, the full subtitle line and your incorrect answers. Use Up and Down to scroll a long review. The total counts wrong answers, so several guesses can appear under one missed word.
+Each correct blank earns 10 points and each wrong guess costs 2. The score never displays below zero. Accuracy is the percentage of correct guesses across all attempts. For example, solving four blanks with one wrong guess gives 38 points and 80% accuracy.
 
-Opening a saved lesson restores your review. **Practice again** starts a new round and clears its results. Version 1.0 saved the totals without the individual answers, so those older results only show the totals.
+At the end of Quiz or Type, **Words to revise** shows each missed word, its question number, the original line and your guesses. Repeated choruses have separate entries. Use Up and Down to scroll the review.
+
+Reopening a lesson restores the current blank or the finished review. **Practice again** starts a new round with newly selected blanks and shuffled choices. The lyrics stay in song order. The other mode keeps its own progress.
+
+Version 1.2 retains earlier saved scores. Older versions counted completed questions and did not save partially solved blanks. Version 1.0 also lacked individual mistakes. If the old shared score was last saved in Watch or Karaoke, it appears under Quiz.
 
 ## Bring a lesson from a phone or computer
 
@@ -43,4 +50,4 @@ adb -s TV_SERIAL install -r app/build/outputs/apk/sideload/app-sideload.apk
 
 Replace `TV_SERIAL` with the authorized device shown by ADB. The sideload build disables debugging and uses the local Android debug signing key. Keep that key for updates to the existing install. This build is for personal use.
 
-The Android build invokes `npm run build:tv` automatically. For browser testing, run `npm run dev` at the repository root and open `/tv.html`. The QR transfer needs the Android host. Run `npx playwright test e2e/tv.spec.ts --workers=1` for the remote and library tests.
+The Android build invokes `npm run build:tv` automatically. For browser testing, run `npm run dev` at the repository root and open `/tv.html`. The QR transfer needs the Android host. Run `npx playwright test 'e2e/tv.*spec.ts' --workers=1` for the remote and library tests.

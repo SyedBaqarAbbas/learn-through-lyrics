@@ -139,9 +139,11 @@ export const progressSchema = z.object({
   exerciseLockedCueId: z.string().nullish(),
 });
 
+const BACKUP_VERSION = 1;
+const BACKUP_HELP = 'Use Download Project in an LTL lesson, then select the .json file in Restore Backup.';
 
 export const projectExportSchema = z.object({
-  version: z.literal(1),
+  version: z.literal(BACKUP_VERSION),
   exportedAt: z.string(),
   project: z.object({
     id: z.string(),
@@ -160,7 +162,7 @@ export const projectExportSchema = z.object({
  */
 export function exportProjectToJson(project: VideoProject, progress?: SavedProjectProgress): string {
   const data = {
-    version: 1,
+    version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
     project,
     progress,
@@ -176,10 +178,19 @@ export function importProjectFromJson(jsonString: string): { project: VideoProje
   try {
     parsed = JSON.parse(jsonString);
   } catch {
-    throw new Error('Invalid JSON format.');
+    throw new Error(`This file contains incomplete or invalid JSON. ${BACKUP_HELP}`);
   }
 
-  const validated = projectExportSchema.parse(parsed);
+  if (parsed && typeof parsed === 'object' && 'version' in parsed
+      && typeof parsed.version === 'number' && parsed.version !== BACKUP_VERSION) {
+    throw new Error(`LTL cannot restore this backup version. ${BACKUP_HELP}`);
+  }
+
+  const result = projectExportSchema.safeParse(parsed);
+  if (!result.success) {
+    throw new Error(`LTL could not recognize this backup. ${BACKUP_HELP}`);
+  }
+  const validated = result.data;
   return {
     project: validated.project as VideoProject,
     progress: validated.progress ? {

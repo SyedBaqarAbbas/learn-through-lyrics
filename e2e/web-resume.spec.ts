@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { test, expect, type Page } from '@playwright/test';
 import { mockTvPlayer } from './tvPlayer';
 
@@ -74,6 +75,39 @@ test('a saved project download restores a partially solved question in a fresh b
   } finally {
     await fresh.close();
   }
+});
+
+test('invalid backups leave a saved quiz intact and allow an immediate retry on Home', async ({ page }) => {
+  const rejection = await partialQuiz(page);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download Project' }).click(),
+  ]);
+  const backup = JSON.parse(await readFile(await download.path(), 'utf8'));
+  await page.getByRole('button', { name: 'Home' }).click();
+  const restore = (text: string) => page.getByLabel('Restore Backup (.json)').setInputFiles({
+    name: 'lesson.json', mimeType: 'application/json', buffer: Buffer.from(text),
+  });
+  const original = page.getByRole('button', { name: `Open ${backup.project.title}` });
+  const changed = { ...backup.project, title: 'Another lesson' };
+  for (const text of ['{}', '{', JSON.stringify({ ...backup, project: changed, version: 2 })]) {
+    const warning = page.waitForEvent('dialog').then(async dialog => {
+      await dialog.dismiss();
+      return dialog.message();
+    });
+    await restore(text);
+    const message = await warning;
+    expect(message).toContain('Download Project');
+    expect(message).toContain('.json');
+    expect(message).not.toMatch(/invalid_value|exportedAt|undefined|Zod|invalid_type/);
+    await expect(original).toBeVisible();
+  }
+
+  await restore(JSON.stringify({ ...backup, project: { ...changed, id: 'another' } }));
+  await expect(page.getByRole('heading', { name: changed.title })).toBeVisible();
+  await page.reload();
+  await original.click();
+  await expectPartial(page, rejection);
 });
 
 test('restart is cancellable, then clears saved answers, score and review history', async ({ page }) => {

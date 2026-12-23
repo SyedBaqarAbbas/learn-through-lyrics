@@ -51,6 +51,7 @@ export function App() {
   const [isCopyrightModalOpen, setIsCopyrightModalOpen] = useState<boolean>(false);
 
   const playerAdapterRef = useRef<VideoPlayerAdapter | null>(null);
+  const [hasPlayed, setHasPlayed] = useState(false);
   const resumeOnCancel = useRef(false);
   const [roundNumber, setRoundNumber] = useState(0);
 
@@ -191,6 +192,7 @@ export function App() {
   // Keep the solved sentence visible until the next lyric actually starts.
   const currentMergedCue = showPending ? pendingCue
     : mergedCues[pendingIndex < 0 ? mergedCues.length - 1 : pendingIndex - 1] ?? null;
+  const firstPlay = exercise && pendingIndex === 0 && (!currentMergedCue || (!hasPlayed && currentTimeMs === 0));
   const canAdvance = !!(pendingCue && currentMergedCue && completedCueIds.has(currentMergedCue.id));
 
   useEffect(() => {
@@ -305,7 +307,9 @@ export function App() {
   const handleReplayLine = (leadInMs: number = 0) => {
     const cue = exercise ? currentMergedCue ?? pendingCue : repeatTarget.current ?? getActiveCueState().currentCue;
     if (!cue || !playerAdapterRef.current) return;
-    playerAdapterRef.current.seekTo(Math.max(0, cue.startMs - leadInMs) / 1000);
+    if (exercise && (!playerAdapterRef.current.isReady() || playerState === 'error' || playerState === 'buffering')) return;
+    const startMs = firstPlay ? cue.startMs : Math.max(0, cue.startMs - leadInMs);
+    playerAdapterRef.current.seekTo(startMs / 1000);
     playerAdapterRef.current.play();
   };
 
@@ -428,9 +432,11 @@ export function App() {
         setIsFocusMode(false);
       }
     } else if (e.code === 'Space') {
-      if (target instanceof HTMLButtonElement) return;
+      const beforeFirstLine = firstPlay && playerState !== 'playing';
+      if (target instanceof HTMLButtonElement && !(beforeFirstLine && target.dataset.mode === mode)) return;
       e.preventDefault();
-      handleTogglePlay();
+      if (beforeFirstLine) handleReplayLine();
+      else handleTogglePlay();
     } else if (e.key === 'r' || e.key === 'R') {
       handleReplayLine(CUE_REPLAY_LEAD_IN_MS);
     } else if (e.key === 'ArrowLeft') {
@@ -610,6 +616,7 @@ export function App() {
                   <button
                     key={m}
                     onClick={() => setMode(m)}
+                    data-mode={m}
                     aria-pressed={mode === m}
                     className={`px-2 sm:px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition cursor-pointer ${
                       mode === m
@@ -706,15 +713,24 @@ export function App() {
                   <YouTubePlayer
                     key={project.updatedAt}
                     videoId={project.youtubeVideoId}
-                    onStateChange={(st) => setPlayerState(st)}
+                    onStateChange={(st) => {
+                      if (!playerAdapterRef.current?.isReady()) return;
+                      if (st === 'playing') setHasPlayed(true);
+                      setPlayerState(st === 'unstarted' ? 'paused' : st);
+                    }}
                     onReady={(adapter) => {
                       playerAdapterRef.current = adapter;
+                      setHasPlayed(false);
+                      setPlayerState('paused');
                       if (currentTimeMs > 0) {
                         adapter.seekTo(currentTimeMs / 1000);
                         adapter.pause();
                       }
                     }}
-                    onError={(err) => console.error('YouTube player error:', err)}
+                    onError={(err) => {
+                      setPlayerState('error');
+                      console.error('YouTube player error:', err);
+                    }}
                   />
 
                   {/* Mode Specific Learning Experience */}
@@ -757,6 +773,7 @@ export function App() {
                         <MultipleChoiceMode
                           key={roundNumber}
                           shortcutsDisabled={showDifficultyConfirmModal || isCopyrightModalOpen}
+                          firstPlay={firstPlay}
                           currentCue={currentMergedCue}
                           allCues={mergedCues}
                           difficulty={difficulty}
@@ -775,6 +792,7 @@ export function App() {
                       {mode === 'typing' && (
                         <TypingMode
                           key={roundNumber}
+                          firstPlay={firstPlay}
                           currentCue={currentMergedCue}
                           allCues={mergedCues}
                           difficulty={difficulty}

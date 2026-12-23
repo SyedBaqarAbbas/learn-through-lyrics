@@ -44,6 +44,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   const [repeat, setRepeat] = useState(false);
   const [loopIndex, setLoopIndex] = useState(0);
   const [speed, setSpeed] = useState(1);
+  const [advancePaused, setAdvancePaused] = useState(false);
   const [pending, setPending] = useState<DifficultyLevel>();
   const words = useRef<HTMLHeadingElement>(null);
   const playButton = useRef<HTMLButtonElement>(null);
@@ -53,7 +54,11 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
     : repeat ? loopIndex : lineAt(track.cues, currentTimeMs);
   const cue = practice ? questions[index] : track.cues[index];
   const playback = usePlayback(cue, practice, repeat, complete || textOnly);
-  const { start, playing, finished, started, duration } = playback;
+  const { start: playFrom, playing, finished, started, duration } = playback;
+  const start = useCallback((line: SubtitleCue, autoplay = true) => {
+    setAdvancePaused(false);
+    playFrom(line, autoplay);
+  }, [playFrom]);
 
   const updateRound = useCallback((next: Round) => {
     if (isPractice(mode)) setRounds(previous => ({ ...previous, [mode]: next }));
@@ -88,10 +93,10 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
     void saveProgress(progress);
   }, [project, mode, rounds, round, index, cue, practice, playerState]);
 
-  // Wait for both the final answer and the clip. The timeout is cancelled on
-  // exit, replay, difficulty confirmation or a switch to a different mode.
+  // The automatic stop at the clip boundary is distinct from a remote or
+  // lifecycle pause, which must also hold the next question until Play.
   useEffect(() => {
-    if (!practice || !round.solved || pending || !(textOnly || finished)) return;
+    if (!practice || !round.solved || pending || (!textOnly && (!finished || advancePaused))) return;
     const timer = setTimeout(() => {
       const next = finishQuestion(round, questions);
       const nextIndex = questionIndex(next, questions);
@@ -99,7 +104,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
       if (nextIndex >= 0) start(questions[nextIndex], !textOnly);
     }, 450);
     return () => clearTimeout(timer);
-  }, [practice, round, pending, textOnly, finished, questions, updateRound, start]);
+  }, [practice, round, pending, textOnly, finished, advancePaused, questions, updateRound, start]);
 
   function move(delta: number) {
     if (practice) return;
@@ -122,11 +127,26 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
     }
   }
 
+  function togglePlayback() {
+    setAdvancePaused(false);
+    // Play resumes a held transition. Replay still repeats the current clip.
+    if (practice && round.solved && finished) return;
+    playback.toggle(track.cues[0]);
+  }
+
   useEffect(() => {
     window.tvMedia = action => {
-      if (action === 'pause') playback.pause();
+      if (action === 'pause') {
+        resumeOnCancel.current = false;
+        if (practice && !complete && !textOnly && (round.solved || finished)) {
+          setAdvancePaused(true);
+          if (round.solved && !pending) playButton.current?.focus();
+        }
+        playback.pause();
+        return;
+      }
       if (complete || textOnly || pending || playerState === 'error') return;
-      if (action === 'toggle' || (action === 'play' && !playing)) playback.toggle(track.cues[0]);
+      if (action === 'toggle' || (action === 'play' && !playing)) togglePlayback();
       if (action === 'previous') move(-1);
       if (action === 'next') move(1);
     };
@@ -195,7 +215,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
         <span>{clock(end)}</span>
       </div>}
       <div className="controls" data-row>
-        <button ref={playButton} disabled={unavailable} onClick={() => playback.toggle(track.cues[0])}>
+        <button ref={playButton} disabled={unavailable} onClick={togglePlayback}>
           {playing ? <Pause/> : <Play/>}{playing ? 'Pause' : 'Play'}</button>
         <button aria-label="Previous line" disabled={practice || index === 0} onClick={() => move(-1)}><SkipBack/></button>
         <button disabled={unavailable} onClick={() => start(cue)}><RotateCcw/> Replay</button>

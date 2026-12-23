@@ -102,3 +102,40 @@ test('late iframe callbacks cannot bypass the timeout or an Android pause during
   await button('Play').click();
   await expect(button('rain')).toBeEnabled();
 });
+
+test('a media pause during correct feedback holds the next clip until Play', async ({ page }) => {
+  await page.clock.install();
+  await mockTvPlayer(page);
+  await openTvLesson(page);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Quiz').click();
+  await finishClip(page);
+  await expect(button('Play')).toBeVisible();
+  // Solve and send the same pause used by Android onPause before the 450ms delay expires.
+  await button('rain').click();
+  await expect(page.getByRole('status')).toHaveText('Correct!');
+  await page.evaluate(() => window.tvMedia?.('pause'));
+  await page.clock.fastForward(1200);
+  await expect(page.locator('.exercise')).toContainText('Question 1/2', { timeout: 1000 });
+  expect(await page.evaluate(() => window.tvPlayer.getPlayerState())).toBe(2);
+  expect(await page.evaluate(() => window.tvPlayer.calls.filter(call => call === 'play'))).toHaveLength(1);
+  await page.evaluate(() => window.tvMedia?.('play'));
+  await page.clock.fastForward(600);
+  await expect(page.locator('.exercise')).toContainText('Question 2/2');
+  await expect(button('clouds')).toBeEnabled();
+  expect(await page.evaluate(() => window.tvPlayer.time)).toBe(6);
+  expect(await page.evaluate(() => window.tvPlayer.calls.filter(call => call === 'play'))).toHaveLength(2);
+
+  // The on-screen Play control should also release a held final question.
+  await finishClip(page);
+  await expect(button('Play')).toBeVisible();
+  await button('clouds').click();
+  await page.evaluate(() => window.tvMedia?.('pause'));
+  await page.clock.fastForward(1200);
+  await expect(button('Play')).toBeFocused();
+  await expect(page.locator('.summary')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await page.clock.fastForward(600);
+  await expect(page.locator('.result dd')).toHaveText(['20', '100%', '2 / 2', '0']);
+  expect(await page.evaluate(() => window.tvPlayer.calls.filter(call => call === 'play'))).toHaveLength(2);
+});

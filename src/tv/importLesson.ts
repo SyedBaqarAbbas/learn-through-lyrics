@@ -34,6 +34,10 @@ export function importLesson(data: string): VideoProject {
     || (i > 0 && cue.startMs < all[i - 1].startMs)))) {
     throw new Error('Check that the subtitles have valid times and text.');
   }
+  return createLesson(videoId, name, tracks);
+}
+
+export function createLesson(videoId: string, name: string, tracks: SubtitleTrack[]): VideoProject {
   // Use local IDs so an upload cannot overwrite another lesson or target the offline recording.
   const now = new Date().toISOString();
   return { id: crypto.randomUUID(), youtubeVideoId: videoId,

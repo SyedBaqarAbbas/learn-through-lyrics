@@ -129,3 +129,26 @@ input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
 .difficulty { background: #1b1e35; color: white; padding: 3vw; border: 0; border-radius: 1.6vw; width: 50vw }
 .difficulty::backdrop { background: #090916cc }
 .difficulty p { margin: 1em 0 1.6em }
+
+.home header button { margin-left: auto; font-size: 1rem; background: #363551; color: var(--mint) }
+.home header button:focus { background: var(--mint); color: #112233 }
+.song-search { gap: 2.6vh }
+.song-search h1 { font-size: 1.5rem }
+.song-search header span { margin-left: auto }
+.song-search input { background: var(--panel); color: white; font-weight: 400 }
+.song-search input::placeholder { color: var(--muted) }
+.song-search input:focus { background: white; color: #112233 }
+.song-search input:focus::placeholder { color: #555970 }
+.song-search [role=status] { margin-left: .6vw; font-size: .96rem }
+.matches { flex: 1; min-height: 0; overflow-y: auto; margin: -.65vw; padding: .65vw; scroll-padding: .9vw }
+.matches [data-row] + [data-row] { margin-top: 1.15vw }
+.matches button { width: 100%; padding: .58vw 1.45vw .58vw .7vw }
+.matches .cover {
+  display: grid; place-items: center; width: 5.3vw; height: 5.3vw; position: relative;
+  background: #121427; border-radius: .62vw; overflow: hidden; color: var(--mint);
+}
+.matches img { position: absolute; width: 100%; height: 100%; object-fit: cover }
+.credit { flex: 1; min-width: 0; text-align: left; margin: 0 .7vw }
+.credit > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.credit span, .duration { font-weight: 400; font-size: .93rem; opacity: .82 }
+.duration { margin-right: 2vw; font-variant-numeric: tabular-nums }

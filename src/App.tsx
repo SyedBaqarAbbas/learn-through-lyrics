@@ -490,7 +490,7 @@ export function App() {
           </a>
           <button
             onClick={() => setIsCopyrightModalOpen(true)}
-            className="text-xs text-amber-400/90 hover:text-amber-300 px-2.5 py-1 rounded-xl bg-amber-500/10 border border-amber-500/20 transition cursor-pointer font-medium"
+            className="text-xs text-slate-300 hover:text-white px-2.5 py-1 rounded-xl border border-slate-700 transition cursor-pointer font-medium"
           >
             Legal Notice
           </button>
@@ -517,32 +517,6 @@ export function App() {
               </button>
             </>
           )}
-
-          {/* Restore Project Backup (.json) */}
-          <label
-            className="focus-within:ring-2 focus-within:ring-indigo-400 inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold transition cursor-pointer"
-            title="Restore a previously exported LTL project backup file (.json)"
-          >
-            <UploadIcon className="w-3.5 h-3.5 text-indigo-400" />
-            <span className="hidden sm:inline">Restore Backup (.json)</span>
-            <input type="file" aria-label="Restore Backup (.json)" accept=".json" onChange={handleJsonImport} className="sr-only" />
-          </label>
-
-          {/* Clear All Data */}
-          <button
-            onClick={async () => {
-              if (confirm('Clear all local saved projects and progress?')) {
-                await clearAllLocalData();
-                setProject(null);
-                setView('home');
-                refreshProjects();
-              }
-            }}
-            className="p-2 text-slate-500 hover:text-red-400 hover:bg-slate-900 rounded-xl transition cursor-pointer"
-            title="Clear all local data"
-          >
-            <TrashIcon className="w-4 h-4" />
-          </button>
         </div>
       </header>
 
@@ -550,16 +524,13 @@ export function App() {
       <main inert={showDifficultyConfirmModal} className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
         {/* Keep the search form and results ready for Cancel and browser Back. */}
         <Activity mode={view === 'home' ? 'visible' : 'hidden'}>
-          <div className="space-y-12 py-8">
-            <div className="text-center space-y-4 max-w-3xl mx-auto">
-              <h1 className="text-3xl sm:text-5xl font-black text-slate-100 tracking-tight leading-tight">
+          <div className="space-y-6 sm:space-y-8 py-1 sm:py-6">
+            <div className="text-center space-y-3 sm:space-y-4 max-w-3xl mx-auto">
+              <h1 className="text-[22px] sm:text-4xl text-balance font-black text-slate-100 tracking-tight leading-tight">
                 Master Any Language Through <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">Song Lyrics & Videos</span>
               </h1>
               <ProjectStarter onImport={startImport} onCreate={createProject} />
 
-              <div className="max-w-2xl mx-auto pt-2">
-                <LegalDisclaimerBanner onOpenNoticeModal={() => setIsCopyrightModalOpen(true)} />
-              </div>
             </div>
 
             {/* Recent Projects Section */}
@@ -581,7 +552,7 @@ export function App() {
               onCancel={() => window.history.back()}
             />
 
-            <LegalDisclaimerBanner onOpenNoticeModal={() => setIsCopyrightModalOpen(true)} compact />
+            <LegalDisclaimerBanner onOpenNoticeModal={() => setIsCopyrightModalOpen(true)} />
           </div>
         )}
 
@@ -874,21 +845,34 @@ export function App() {
       )}
 
       {/* Global Footer */}
-      <footer inert={isFocusMode || showDifficultyConfirmModal} className="border-t border-slate-900 bg-slate-950/80 py-8 px-4 text-center text-xs text-slate-400 space-y-3 mt-auto">
-        <div className="max-w-4xl mx-auto space-y-2">
-          <p className="font-bold text-slate-300">
-            Educational Purpose & Copyright Disclaimer
-          </p>
-          <p className="text-slate-400 leading-relaxed max-w-3xl mx-auto">
-            Notice: LTL (Learning Through Lyrics) is created <strong>solely for non-commercial, educational purposes</strong>. Any unauthorized commercial reproduction or copyright infringement is strictly prohibited and results in legal action. If anyone feels their copyrights are violated, please <strong>contact me directly through my profile</strong> so I can take the app down immediately.
-          </p>
-          <div className="pt-1 flex items-center justify-center gap-4 text-xs">
-            <button
-              onClick={() => setIsCopyrightModalOpen(true)}
-              className="text-indigo-400 hover:text-indigo-300 underline font-semibold cursor-pointer"
+      <footer inert={isFocusMode || showDifficultyConfirmModal} className="border-t border-slate-800 px-4 py-5 text-xs text-slate-400">
+        <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-center sm:justify-between gap-3">
+          <p className="text-center">For non-commercial learning only. Please respect copyright.</p>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <label
+              className="focus-within:ring-2 focus-within:ring-indigo-400 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-indigo-300 hover:bg-slate-800 font-semibold cursor-pointer"
+              title="Restore a lesson from an LTL backup file (.json)"
             >
-              Copyright Takedown Policy & Legal Statement
-            </button>
+              <UploadIcon className="w-3.5 h-3.5" />
+              <span>Restore Backup</span>
+              <input type="file" aria-label="Restore Backup (.json)" accept=".json" onChange={handleJsonImport} className="sr-only" />
+            </label>
+            {recentProjects.length > 0 && (
+              <button
+                onClick={async () => {
+                  if (confirm('Clear all lessons, progress and settings saved in this browser?')) {
+                    await clearAllLocalData();
+                    setProject(null);
+                    setView('home');
+                    refreshProjects();
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl hover:text-red-400 hover:bg-slate-900 cursor-pointer"
+              >
+                <TrashIcon className="w-3.5 h-3.5" />
+                Clear saved data
+              </button>
+            )}
           </div>
         </div>
       </footer>

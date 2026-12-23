@@ -58,8 +58,8 @@ When you first open the app, you'll see the **Home View**. This is where your le
 **What you see:**
 - The **LTL** branding and tagline: *"Master Any Language Through Song Lyrics & Videos"*
 - A text input asking you to **paste a public YouTube video URL**
-- A **legal disclaimer banner** reminding you that the app is for educational purposes only
-- Navigation buttons in the header: **Legal Notice**, **Restore Backup**, and **Clear Data**
+- **Legal Notice** in the header for copyright and takedown details
+- **Restore Backup** in the footer, alongside **Clear saved data** when you have saved lessons
 
 **What to do:**
 1. Find a YouTube video in the language you want to practice
@@ -206,7 +206,7 @@ While in the workspace, click the **Download Project** button (in the header or 
 - Your learning progress
 
 ### Restore
-On any screen, click **Restore Backup (.json)** in the header to import a previously exported project file. This is useful for transferring projects between devices or browsers.
+Choose **Restore Backup** at the bottom of the page and select a `.json` file from **Download Project**. You can use this to move a lesson between browsers or devices.
 
 ---
 

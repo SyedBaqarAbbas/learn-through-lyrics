@@ -96,7 +96,7 @@ export function MusicSearch({ apiUrl, onImportLink, onSelect }: MusicSearchProps
     try {
       await onSelect(item, track);
     } catch {
-      if (!signal.aborted) setSelection({ id, error: 'Couldn’t save this project. Check browser storage and try again.' });
+      if (!signal.aborted) setSelection({ id, error: 'Couldn’t save this lesson. Check browser storage and try again.' });
     }
   }
 
@@ -146,8 +146,8 @@ export function MusicSearch({ apiUrl, onImportLink, onSelect }: MusicSearchProps
         {searching ? 'Searching YouTube Music…' : message || (isLink
           ? 'For a video link, you’ll need a CSV, SRT or VTT subtitle file.'
           : kind === 'songs'
-          ? 'Choose a song. We’ll look for synced lyrics on LRCLIB.'
-          : 'Videos may have longer intros. Try Songs for a closer match on LRCLIB.')}
+          ? (results.length ? 'Choose a song to check for synced lyrics.' : 'Search by song title or artist.')
+          : 'Videos may have longer intros. Try Songs if the timing is off.')}
       </p>
 
       {results.length > 0 && (

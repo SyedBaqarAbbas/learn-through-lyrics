@@ -38,6 +38,7 @@ test('waits on a quiz line, allows retries and completes the offline lesson', as
   await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible({ timeout: 6500 });
   if (await choices.first().innerText() === 'train') await press(page, 'ArrowRight');
+  const wrong = await page.locator('.choices :focus').innerText();
   await press(page, 'Enter');
   await expect(page.getByText(/Try again/)).toBeVisible();
   await page.getByRole('button', { name: 'train', exact: true }).click();
@@ -46,6 +47,12 @@ test('waits on a quiz line, allows retries and completes the offline lesson', as
     await page.getByRole('button', { name: word, exact: true }).click();
   }
   await expect(page.getByText('Lesson complete')).toBeVisible();
+  await expect(page.getByText('Outstanding Listening!')).toBeVisible();
+  await expect(page.getByText('86%')).toBeVisible();
+  await expect(page.getByText('Words to revise (1)')).toBeVisible();
+  await expect(page.locator('.review h4')).toHaveText('train');
+  await expect(page.locator('.review p')).toHaveText('We caught the last train to the sea.');
+  await expect(page.locator('.review s')).toHaveText(wrong);
   await expect(page.getByRole('button', { name: 'Practice again' })).toBeFocused();
   await press(page, 'Enter');
   await expect(choices.first()).toBeFocused();
@@ -109,6 +116,39 @@ test('keeps mistakes from both sides of a mid-quiz reload and after completion',
   await expect(page.getByText('0 pts')).toBeVisible();
   await page.getByRole('button', { name: 'rain', exact: true }).click();
   await page.getByRole('button', { name: 'clouds', exact: true }).click();
+  await expect(page.getByText('Flawless Victory!')).toBeVisible();
   await expect(page.locator('.summary')).not.toContainText('rain');
   await expect(page.locator('.summary')).not.toContainText('clouds');
+});
+
+test('groups wrong guesses by word and scrolls the full review with the D-pad', async ({ page }) => {
+  const words = ['blue', 'orange', 'green', 'purple', 'red'];
+  await importLesson(page, 'Start,Duration,Text\n' + words.map((word, i) => [i * 6, 6, word].join(',')).join('\n'));
+  await page.getByRole('button', { name: 'Type', exact: true }).click();
+  const input = page.getByPlaceholder('Missing word');
+  async function submit(value: string) {
+    await input.fill(value);
+    await input.press('Enter');
+  }
+  await submit('first guess');
+  for (const word of words) {
+    await submit('second guess');
+    await submit(word);
+  }
+  const review = page.getByRole('region', { name: 'Missed words' });
+  await expect(review).toBeFocused();
+  await expect(review.getByRole('article')).toHaveCount(5);
+  await expect(review.getByRole('article').first().locator('s')).toHaveText(['first guess', 'second guess']);
+  await expect(page.locator('.result dd')).toHaveText(['42', '45%', '5 / 5', '6']);
+  await expect(review.getByText('red', { exact: true }).first()).not.toBeInViewport();
+  await press(page, 'ArrowDown', 'ArrowDown', 'ArrowDown');
+  await expect(review.getByText('red', { exact: true }).first()).toBeInViewport({ ratio: 1 });
+  await press(page, 'ArrowDown');
+  await expect(page.getByRole('button', { name: 'Practice again' })).toBeFocused();
+  await press(page, 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp');
+  await expect(review.getByText('first guess')).toBeInViewport({ ratio: 1 });
+  await press(page, 'ArrowUp');
+  await expect(page.getByRole('button', { name: 'Watch', exact: true })).toBeFocused();
+  await press(page, 'Enter');
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeFocused();
 });

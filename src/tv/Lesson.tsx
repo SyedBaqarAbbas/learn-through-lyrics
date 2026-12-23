@@ -8,6 +8,7 @@ import { WordHighlighter } from '../features/transcripts/WordHighlighter';
 import type { VideoPlayerAdapter } from '../types/player';
 import { Media } from './Media';
 import { Quiz } from './Quiz';
+import { QuizSummary } from './QuizSummary';
 
 const modes = { watch: 'Watch', karaoke: 'Karaoke', 'multiple-choice': 'Quiz', typing: 'Type' };
 const levels: DifficultyLevel[] = ['beginner', 'intermediate', 'advanced', 'expert'];
@@ -41,6 +42,7 @@ export function Lesson({ exit }: { exit: () => void }) {
   const playButton = useRef<HTMLButtonElement>(null);
   const [repeat, setRepeat] = useState(false);
   const [speed, setSpeed] = useState(1);
+  const rate = useRef(1);
   const [locked, setLocked] = useState(() => lineAt(cues, currentTimeMs));
   const [duration, setDuration] = useState(0);
   const index = practice || repeat ? locked : lineAt(cues, currentTimeMs);
@@ -62,6 +64,7 @@ export function Lesson({ exit }: { exit: () => void }) {
     if (currentTimeMs > 0) adapter.seekTo(currentTimeMs / 1000);
     setDuration(adapter.getDuration() * 1000);
     setPlayerState('paused');
+    adapter.setPlaybackRate(rate.current);
     if (pendingPlay.current) {
       pendingPlay.current = false;
       adapter.play();
@@ -73,13 +76,14 @@ export function Lesson({ exit }: { exit: () => void }) {
   useEffect(() => {
     if (!practice) playButton.current?.focus();
     if (complete) {
-      player.current?.pause();
-      document.querySelector<HTMLButtonElement>('.summary button')?.focus();
+      player.current = null;
+      pendingPlay.current = false;
+      setPlayerState('paused');
     }
-  }, [complete, practice]);
+  }, [complete, practice, setPlayerState]);
 
   useEffect(() => {
-    if (playerState !== 'playing') return;
+    if (complete || playerState !== 'playing') return;
     const adapter = player.current!;
     setDuration(adapter.getDuration() * 1000);
     const timer = setInterval(() => {
@@ -97,7 +101,7 @@ export function Lesson({ exit }: { exit: () => void }) {
       }
     }, 90);
     return () => clearInterval(timer);
-  }, [playerState, practice, repeat, cue, setCurrentTimeMs]);
+  }, [complete, playerState, practice, repeat, cue, setCurrentTimeMs]);
 
   useEffect(() => {
     if (!project?.youtubeVideoId) return;
@@ -163,23 +167,23 @@ export function Lesson({ exit }: { exit: () => void }) {
     if (next !== -1) seek(next);
   }
 
+  const header = <header data-row>
+    <button onClick={exit}><ArrowLeft/> Library</button>
+    <h1>{project!.title}</h1>
+    {Object.entries(modes).map(([key, text]) => <button key={key} aria-pressed={mode === key}
+      onClick={() => changeMode(key as LearningMode)}>{text}</button>)}
+  </header>;
+
+  if (complete) return <main className="lesson">
+    {header}
+    <QuizSummary lines={cues.length} exit={exit} restart={() => { store.resetProgress(); seek(0); }}/>
+  </main>;
+
   return <main className="lesson">
-    <header data-row>
-      <button onClick={exit}><ArrowLeft/> Library</button>
-      <h1>{project!.title}</h1>
-      {Object.entries(modes).map(([key, text]) => <button key={key} aria-pressed={mode === key}
-        onClick={() => changeMode(key as LearningMode)}>{text}</button>)}
-    </header>
+    {header}
     <div className={'stage ' + mode}>
       <div className="screen"><Media videoId={project!.youtubeVideoId} ready={ready} state={setPlayerState}/></div>
-      {complete ? <section className="summary">
-        <span className="eyebrow">Lesson complete</span>
-        <h2>{score} points</h2>
-        <p>{correctAnswers} lines correct · {Math.round(100 * correctAnswers / Math.max(totalAttempts, 1))}% accuracy</p>
-        {!!mistakes.length && <p>Review · {mistakes.map(m => m.targetWord).join(', ')}</p>}
-        <div data-row><button onClick={() => { store.resetProgress(); seek(0); }}>Practice again</button>
-          <button onClick={exit}>Done</button></div>
-      </section> : practice ?
+      {practice ?
         <Quiz key={mode + cue.id + difficulty} cue={cue} cues={cues}
           pause={pause} advance={advance} />
       : <section className="lyrics">
@@ -191,7 +195,7 @@ export function Lesson({ exit }: { exit: () => void }) {
         <p dir="auto">{cues[index + 1]?.text}</p>
       </section>}
     </div>
-    {!complete && <footer>
+    <footer>
       <div className="timeline">
         <span>{clock(currentTimeMs)}</span>
         <progress value={currentTimeMs} max={duration || cues[cues.length - 1].endMs}/>
@@ -203,9 +207,9 @@ export function Lesson({ exit }: { exit: () => void }) {
         <button onClick={() => seek(index)}><RotateCcw/> Replay</button>
         <button aria-label="Next line" aria-disabled={index === cues.length - 1} onClick={() => seek(index + 1)}><SkipForward/></button>
         <button onClick={() => {
-          const rate = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
-          setSpeed(rate);
-          player.current?.setPlaybackRate(rate);
+          rate.current = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
+          setSpeed(rate.current);
+          player.current?.setPlaybackRate(rate.current);
         }}><Gauge/>{speed}×</button>
         {practice ? <>
           <button onClick={() => {
@@ -218,6 +222,6 @@ export function Lesson({ exit }: { exit: () => void }) {
           if (!repeat) seek(index);
         }}><Repeat1/> Loop</button>}
       </div>
-    </footer>}
+    </footer>
   </main>;
 }

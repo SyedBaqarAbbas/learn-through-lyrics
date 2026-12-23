@@ -58,7 +58,7 @@ header img { width: 3.6vw }
 .failure { position: static }
 .stage h2 { font-size: 2.05rem; line-height: 1.22; letter-spacing: -.02em; margin: .48em 0 }
 .stage .long { font-size: 1.42rem }
-.lyrics p, .summary p { font-size: 1.25rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
+.lyrics p { font-size: 1.25rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
 .spoken, .now, strong { color: var(--mint) }
 .now { text-decoration: underline; text-underline-offset: .2em }
 .karaoke .screen { width: 38vw }
@@ -71,7 +71,7 @@ progress::-webkit-progress-value { background: var(--mint) }
 .controls { justify-content: center; gap: 1.5vw; text-transform: capitalize }
 .controls button { text-transform: inherit }
 .controls button:first-child { min-width: 11vw }
-.exercise [data-row], .summary [data-row] { margin-top: 1.55vw; gap: 1.55vw }
+.exercise [data-row] { margin-top: 1.55vw; gap: 1.55vw }
 .choices button { flex: 1; min-width: 0; font-size: 1.18rem; overflow-wrap: anywhere; padding: .52em }
 .choices .wrong { background: #6e304a; color: #ffc4c4; text-decoration: line-through }
 input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
@@ -88,3 +88,38 @@ input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
 .lyrics h2 { max-height: 18vw; overflow: hidden }
 .exercise strong { display: inline-block; scroll-margin: 3vw }
 .choices button { max-height: 5.8vw; overflow: hidden }
+
+.summary { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1.5vw; padding-top: 1vw }
+.result, .result dl, .review-title, .review-title span, .summary h3, .review h4, .guesses, .guesses s {
+  display: flex; align-items: center; gap: .65em;
+}
+.result, .review-title { justify-content: space-between }
+.result { background: linear-gradient(110deg,#302a4c,#21253d); padding: 2vw 2.2vw; border-radius: 1.4vw }
+.result h2 { font-size: 1.8rem; line-height: 1.2; margin-top: .35em; letter-spacing: -.035em }
+.result dl { margin: 0; gap: 0 }
+.result dl div { display: flex; flex-direction: column-reverse; align-items: center; padding: 0 1.8vw; border-left: 1px solid #ffffff29 }
+.result dl div:last-child { padding-right: 0 }
+.result dt, .review-title span, .review article > div + div > span { color: var(--muted); font-size: .94rem }
+.result dd { margin: 0; font-size: 1.62rem; font-weight: 700; font-variant-numeric: tabular-nums }
+.result dl div:nth-child(2) dd { color: var(--mint) }
+.summary h3, .review h4 { margin: 0; font-size: 1.23rem }
+.review-title svg { color: var(--mint) }
+.review-row, .review-message { flex: 1; min-height: 0 }
+.review { width: 100%; height: 100%; overflow-y: auto; scroll-snap-type: y mandatory; border-radius: 1.15vw; background: #1b1e35 }
+.review:focus { outline: .22vw solid var(--mint); outline-offset: .35vw }
+.review article {
+  display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); align-items: center;
+  gap: 2vw; padding: 1.25vw 1.8vw; min-height: 50%; scroll-snap-align: start; overflow-wrap: anywhere;
+}
+.review article:only-child { min-height: 100% }
+.review article:only-child h4 { font-size: 1.55rem }
+.review article:only-child p { font-size: 1.26rem }
+.review article + article { border-top: 1px solid #ffffff24 }
+.review h4 { color: var(--mint); gap: .4em }
+.review p { font-size: 1.09rem; color: #e2e3ef; margin-top: .25em }
+.guesses { flex-wrap: wrap; margin-top: .35em; gap: .4em }
+.guesses s { color: #ffb7be; background: #48273c; border-radius: .45em; padding: .18em .55em; gap: .3em; font-weight: 600 }
+.guesses svg { width: 1em; height: 1em }
+.review-message { display: grid; place-content: center; justify-items: center; gap: .65vw; background: #1b1e35; border-radius: 1.15vw }
+.review-message svg { color: var(--mint); width: 3vw; height: 3vw }
+.result-actions { justify-content: center; gap: 1.6vw; margin-top: .6vw }

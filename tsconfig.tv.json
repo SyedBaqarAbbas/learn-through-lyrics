@@ -1,4 +1,4 @@
 {
   "extends": "./tsconfig.app.json",
-  "include": ["src/tv", "src/types"]
+  "include": ["src/tv", "src/types", "src/test/setup.ts"]
 }

@@ -9,8 +9,17 @@ export function handleRemote(event: KeyboardEvent) {
   }
   if (!key.startsWith('Arrow')) return;
   event.preventDefault();
+  // Scroll a long review before moving focus to the header or actions.
+  if (active instanceof HTMLElement && active.hasAttribute('data-scroll')) {
+    const up = key === 'ArrowUp' && active.scrollTop > 0;
+    const down = key === 'ArrowDown' && active.scrollTop + active.clientHeight < active.scrollHeight - 1;
+    if (up || down) {
+      active.scrollTop += (up ? -1 : 1) * active.clientHeight * 0.7;
+      return;
+    }
+  }
   const rows = Array.from(document.querySelectorAll('[data-row]'))
-    .map(row => Array.from(row.querySelectorAll<HTMLElement>('button:enabled, input:enabled')))
+    .map(row => Array.from(row.querySelectorAll<HTMLElement>('button:enabled, input:enabled, [data-scroll]')))
     .filter(row => row.length > 0);
   const index = rows.findIndex(row => row.some(node => node === active));
   if (index < 0 || !(active instanceof HTMLElement)) {

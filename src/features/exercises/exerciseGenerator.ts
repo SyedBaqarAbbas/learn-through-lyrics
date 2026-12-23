@@ -185,7 +185,8 @@ export function prepareQuizCues(cues: SubtitleCue[], title?: string): QuizCue[] 
       vocabulary.add(word);
     });
     // A name or two inside a repeated chant still gives little context.
-    if (first < 0 && vocabulary.size >= 2 && vocabulary.size * 2 >= words.length && preferredIndices.length) {
+    const meaningful = words.length === 1 || (vocabulary.size >= 2 && vocabulary.size * 2 >= words.length);
+    if (first < 0 && meaningful && preferredIndices.length) {
       first = index;
     }
     return { ...cue, preferredIndices };

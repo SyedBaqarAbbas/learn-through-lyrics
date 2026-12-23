@@ -65,6 +65,11 @@ describe('web quiz opening', () => {
     }
   });
 
+  it('keeps meaningful short opening lines in the saved question sequence', () => {
+    expect(lesson(['rain', 'clouds gather']).map(cue => cue.id)).toEqual(['0', '1']);
+    expect(lesson(['Oh', 'rain', 'clouds gather']).map(cue => cue.id)).toEqual(['1', '2']);
+  });
+
   it('includes scarce vocabulary even when the line needs more blanks', () => {
     const cues = lesson(['Oh oh oh oh oh oh mi corazón']);
     const question = generateMultipleChoiceQuestion(cues[0], cues, 'intermediate', 1)!;

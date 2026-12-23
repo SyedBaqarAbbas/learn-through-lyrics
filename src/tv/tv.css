@@ -75,3 +75,10 @@ progress::-webkit-progress-value { background: var(--mint) }
 .choices button { flex: 1; min-width: 0; font-size: 1.18rem; overflow-wrap: anywhere; padding: .52em }
 .choices .wrong { background: #6e304a; color: #ffc4c4; text-decoration: line-through }
 input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
+.receive { flex-direction: row; align-items: center; justify-content: space-between }
+.receive > div { flex: 1; max-width: 50vw }
+.receive h1 { font-size: 2.55rem; margin-top: .3em }
+.receive img { width: 31vw; border-radius: 1.5vw }
+.receive p, .receive strong { display: block; margin: 1.4vw 0; font-size: 1.18rem }
+.receive .small { font-size: .95rem }
+.receive [data-row] { margin-top: 2.6vw; gap: 1.5vw }

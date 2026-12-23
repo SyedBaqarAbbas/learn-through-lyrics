@@ -1,3 +1,4 @@
+import { ScoringNote } from './QuizScore';
 import { quizResult } from './quizResult';
 import React from 'react';
 import { useLearningStore } from '../../stores/useLearningStore';
@@ -14,8 +15,9 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
   onRestartGame,
   onSwitchMode,
 }) => {
-  const { score, correctAnswers, totalAttempts, mistakes } = useLearningStore();
+  const { score, correctAnswers, totalAttempts, mistakes, outcomes } = useLearningStore();
 
+  const unknown = correctAnswers - Object.values(outcomes).reduce((sum, count) => sum + count, 0);
   const { accuracy, rating, wrongAnswers, title: ratingTitle } = quizResult(correctAnswers, totalAttempts, mistakes.length);
   let ratingColor = 'from-amber-400 to-orange-500';
   let badgeText = 'Practice Makes Perfect 💪';
@@ -68,7 +70,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
         </div>
 
         <div className="p-4 bg-slate-950/70 border border-slate-800/80 rounded-2xl text-center space-y-1">
-          <span className="text-xs text-slate-400 font-medium uppercase tracking-wider">Accuracy</span>
+          <span className="text-xs text-slate-400 font-medium uppercase tracking-wider">Submission accuracy</span>
           <p className={`text-2xl sm:text-3xl font-extrabold font-mono ${accuracy >= 80 ? 'text-emerald-400' : 'text-amber-400'}`}>
             {accuracy}%
           </p>
@@ -86,6 +88,18 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
           </p>
         </div>
       </div>
+
+      <section className="space-y-3 text-center">
+        <h3 className="font-bold text-slate-100">How you solved {correctAnswers} {correctAnswers === 1 ? 'blank' : 'blanks'}</h3>
+        <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm text-slate-300">
+          <div><dt>First try</dt><dd>{outcomes.firstTry}</dd></div>
+          <div><dt>Retry without a hint</dt><dd>{outcomes.retry}</dd></div>
+          <div><dt>With a letter hint</dt><dd>{outcomes.assisted}</dd></div>
+          <div><dt>After reveal</dt><dd>{outcomes.revealed}</dd></div>
+        </dl>
+        {unknown > 0 && <p className="text-sm text-slate-400">History unavailable for {unknown} from an older save.</p>}
+        <ScoringNote />
+      </section>
 
       {/* Words to Revise Section */}
       <div className="space-y-4 text-left relative z-10 pt-2 border-t border-slate-800/80">

@@ -79,6 +79,62 @@ describe('Project Persistence & JSON Export/Import', () => {
     });
   });
 
+  function projectWithLyrics(...lyrics: string[]): VideoProject {
+    const cues = lyrics.map((text, index) => ({
+      id: `c${index + 1}`, index, startMs: index * 6000, endMs: (index + 1) * 6000,
+      text, normalizedText: text.toLowerCase(),
+    }));
+    return { ...dummyProject, tracks: [{ ...dummyProject.tracks[0], cues }] };
+  }
+
+  it('restarts a changed question without losing history and resumes new saves of that question', () => {
+    const text = 'Oh oh the night begins here with you';
+    const project = projectWithLyrics(text);
+    // The original generator blanked “Oh” and “with”. The new blanks are “the” and “you”.
+    const saved = {
+      projectId: project.id, mode: 'multiple-choice', difficulty: 'intermediate',
+      currentTimeMs: 5000, activeCueIndex: 0, score: 8, totalAttempts: 3, correctAnswers: 2,
+      completedCueIds: [], exerciseLockedCueId: 'c1', updatedAt: '',
+      mistakes: [{ targetWord: 'with', cueText: text, incorrectOptions: ['you'] }],
+      partialAnswer: { cueId: 'c1', activeBlankIndex: 1, disabledOptions: [1] },
+    };
+    openLesson(project, saved);
+    expect(captureProgress()).toMatchObject({ ...saved, partialAnswer: null, updatedAt: expect.any(String) });
+
+    useLearningStore.getState().setPartialAnswer(saved.partialAnswer);
+    const backup = importProjectFromJson(exportProjectToJson(project, captureProgress()));
+    openLesson(backup.project, backup.progress);
+    expect(useLearningStore.getState().partialAnswer).toEqual(saved.partialAnswer);
+  });
+
+  it('checks the solved blanks even when the current answer is unchanged', () => {
+    const project = projectWithLyrics('rain', 'Oh oh the night begins here with us');
+    // “here” is still active, but the solved “Oh” was replaced by “the”.
+    openLesson(project, {
+      projectId: project.id, mode: 'typing', difficulty: 'intermediate',
+      currentTimeMs: 9000, activeCueIndex: 1, score: 10, totalAttempts: 2, correctAnswers: 2,
+      completedCueIds: ['c1'], updatedAt: '',
+      partialAnswer: { cueId: 'c2', activeBlankIndex: 1, disabledOptions: [] },
+    });
+    expect(useLearningStore.getState()).toMatchObject({
+      partialAnswer: null, completedCueIds: new Set(['c1']), score: 10,
+    });
+  });
+
+  it('keeps matching legacy blanks and moves rejected choices with their words', () => {
+    const project = projectWithLyrics('Oh oh oh', 'rain clouds gather');
+    // Removing the chant drops “Oh” from the choices for “clouds” and moves “gather” from 1 to 3.
+    openLesson(project, {
+      projectId: project.id, mode: 'multiple-choice', difficulty: 'expert',
+      currentTimeMs: 9000, activeCueIndex: 1, score: 6, totalAttempts: 6, correctAnswers: 4,
+      completedCueIds: ['c1'], updatedAt: '',
+      partialAnswer: { cueId: 'c2', activeBlankIndex: 1, disabledOptions: [0, 1] },
+    });
+    expect(useLearningStore.getState().partialAnswer).toMatchObject({
+      cueId: 'c2', activeBlankIndex: 1, disabledOptions: [3],
+    });
+  });
+
   it('restores old saves without carrying obsolete cue IDs or invalid blanks forward', () => {
     openLesson(dummyProject);
     const progress = captureProgress()!;
@@ -101,8 +157,15 @@ describe('Project Persistence & JSON Export/Import', () => {
     });
   });
 
-  it('throws error on corrupted or invalid JSON import', () => {
-    expect(() => importProjectFromJson('not json')).toThrow('Invalid JSON format.');
-    expect(() => importProjectFromJson('{"invalid": true}')).toThrow();
+  const backup = JSON.parse(exportProjectToJson(dummyProject));
+  it.each([
+    ['{', 'This file contains incomplete or invalid JSON.'],
+    ['{}', 'LTL could not recognize this backup.'],
+    [JSON.stringify({ ...backup, progress: {} }), 'LTL could not recognize this backup.'],
+    [JSON.stringify({ ...backup, version: 2 }), 'LTL cannot restore this backup version.'],
+  ])('explains how to retry an invalid backup (case %#)', (input, reason) => {
+    expect(() => importProjectFromJson(input)).toThrow(new Error(
+      reason + ' Use Download Project in an LTL lesson, then select the .json file in Restore Backup.',
+    ));
   });
 });

@@ -2,6 +2,7 @@ import { openDB } from 'idb';
 import type { DBSchema, IDBPDatabase } from 'idb';
 import type { BlankOutcomes, MistakeRecord, PartialAnswer } from '../../stores/useLearningStore';
 import { subtitleTrackSchema, type VideoProject } from '../../types/transcript';
+import { PLAYBACK_SPEEDS } from '../../types/player';
 import { z } from 'zod';
 
 export interface SavedProjectProgress {
@@ -10,12 +11,14 @@ export interface SavedProjectProgress {
   difficulty: string;
   activeCueIndex: number;
   currentTimeMs: number;
+  playbackSpeed?: number;
   score: number;
   totalAttempts: number;
   correctAnswers: number;
   outcomes?: BlankOutcomes;
   completedCueIds: string[];
   mistakes?: MistakeRecord[];
+  quizVersion?: number;
   partialAnswer?: PartialAnswer | null;
   exerciseLockedCueId?: string | null;
   updatedAt: string;
@@ -123,6 +126,7 @@ export const progressSchema = z.object({
   difficulty: z.enum(['beginner', 'intermediate', 'advanced', 'expert']),
   activeCueIndex: z.int().min(-1),
   currentTimeMs: z.number().nonnegative(),
+  playbackSpeed: z.literal(PLAYBACK_SPEEDS).optional().catch(1),
   score: z.int().nonnegative(),
   totalAttempts: z.int().nonnegative(),
   correctAnswers: z.int().nonnegative(),
@@ -138,6 +142,7 @@ export const progressSchema = z.object({
     cueText: z.string(),
     incorrectOptions: z.array(z.string()),
   })).optional(),
+  quizVersion: z.int().optional(),
   partialAnswer: z.object({
     cueId: z.string(),
     activeBlankIndex: z.int().nonnegative(),
@@ -150,9 +155,11 @@ export const progressSchema = z.object({
   exerciseLockedCueId: z.string().nullish(),
 });
 
+const BACKUP_VERSION = 1;
+const BACKUP_HELP = 'Use Download Project in an LTL lesson, then select the .json file in Restore Backup.';
 
 export const projectExportSchema = z.object({
-  version: z.literal(1),
+  version: z.literal(BACKUP_VERSION),
   exportedAt: z.string(),
   project: z.object({
     id: z.string(),
@@ -171,7 +178,7 @@ export const projectExportSchema = z.object({
  */
 export function exportProjectToJson(project: VideoProject, progress?: SavedProjectProgress): string {
   const data = {
-    version: 1,
+    version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
     project,
     progress,
@@ -187,10 +194,19 @@ export function importProjectFromJson(jsonString: string): { project: VideoProje
   try {
     parsed = JSON.parse(jsonString);
   } catch {
-    throw new Error('Invalid JSON format.');
+    throw new Error(`This file contains incomplete or invalid JSON. ${BACKUP_HELP}`);
   }
 
-  const validated = projectExportSchema.parse(parsed);
+  if (parsed && typeof parsed === 'object' && 'version' in parsed
+      && typeof parsed.version === 'number' && parsed.version !== BACKUP_VERSION) {
+    throw new Error(`LTL cannot restore this backup version. ${BACKUP_HELP}`);
+  }
+
+  const result = projectExportSchema.safeParse(parsed);
+  if (!result.success) {
+    throw new Error(`LTL could not recognize this backup. ${BACKUP_HELP}`);
+  }
+  const validated = result.data;
   return {
     project: validated.project as VideoProject,
     progress: validated.progress ? {

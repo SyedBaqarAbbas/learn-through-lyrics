@@ -30,8 +30,13 @@ export function Quiz({ index, cues, mode, round, available, onAnswer }: QuizProp
     const target = input.current || panel.current?.querySelector<HTMLButtonElement>('button:enabled');
     target?.focus();
     if (rejected.length) input.current?.select();
-    gap.current?.scrollIntoView({ block: 'nearest' });
-  }, [blank, rejected, available, solved]);
+    const revealGap = () => gap.current?.scrollIntoView({ block: 'nearest' });
+    revealGap();
+    // The keyboard can reflow long prompts after the input receives focus.
+    if (mode !== 'typing') return;
+    window.addEventListener('resize', revealGap);
+    return () => window.removeEventListener('resize', revealGap);
+  }, [blank, rejected, available, solved, mode]);
   if (!question || !item) return null;
 
   function answer(choice: string) {

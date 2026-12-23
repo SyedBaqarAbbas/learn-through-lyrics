@@ -1,4 +1,5 @@
 import React from 'react';
+import { PLAYBACK_SPEEDS } from '../../types/player';
 import type { SubtitleCue } from '../../types/transcript';
 import type { RepeatModeState } from '../../stores/useLearningStore';
 import { RepeatIcon, RotateCcwIcon, ChevronLeftIcon, ChevronRightIcon } from '../../components/icons';
@@ -99,13 +100,14 @@ export const LineRepeatControls: React.FC<LineRepeatControlsProps> = ({
         </div>
       )}
 
-      {/* Prev / Next & Slow Speed Controls */}
+      {/* Navigation and playback speed */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+        <div role="group" aria-label="Playback speed" className="flex flex-wrap items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
           <span className="text-[11px] text-slate-400 px-1.5">Speed:</span>
-          {[0.5, 0.75, 1.0, 1.25].map((speed) => (
+          {PLAYBACK_SPEEDS.map((speed) => (
             <button
               key={speed}
+              aria-pressed={playbackSpeed === speed}
               onClick={() => onChangeSpeed(speed)}
               className={`px-2 py-0.5 rounded text-xs font-mono font-medium transition cursor-pointer ${
                 playbackSpeed === speed

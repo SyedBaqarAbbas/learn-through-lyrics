@@ -1,15 +1,18 @@
 import { test, expect } from '@playwright/test';
+import { mockTvPlayer } from './tvPlayer';
 
 test.describe('LTL Learning Through Lyrics End-to-End Flow', () => {
   test('complete learning workflow: url input -> srt import -> watch mode -> multiple choice -> reload persistence', async ({ page }) => {
     // 1. Open LTL
+    await mockTvPlayer(page);
     await page.goto('/');
     await expect(page.getByRole('heading', { name: /Master Any Language/i })).toBeVisible();
 
     // 2. Paste YouTube URL
+    await page.getByRole('button', { name: 'Paste link' }).click();
     const urlInput = page.getByPlaceholder(/paste a public youtube video url/i);
     await urlInput.fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
-    await page.getByRole('button', { name: /start learning/i }).click();
+    await page.getByRole('button', { name: /upload subtitles/i }).click();
 
     // 3. Import subtitles panel displayed
     await expect(page.getByText(/import subtitles for learning/i)).toBeVisible();
@@ -38,20 +41,22 @@ Second test line of lyrics`;
     await page.getByRole('button', { name: /multiple choice/i }).click();
     await expect(page.getByText(/select an option to proceed/i)).toBeVisible();
 
-    // 7. Submit an answer
+    // 7. Play the first line and submit an answer
     const option1Btn = page.getByRole('button', { name: /^1 / });
     await expect(option1Btn).toBeVisible();
+    await page.getByRole('button', { name: 'Play first line' }).click();
+    await expect.poll(() => page.evaluate(() => window.tvPlayer.getPlayerState())).toBe(1);
     await option1Btn.click();
 
     // 8. Click Replay Line
-    await page.getByRole('button', { name: /replay/i }).first().click();
+    await page.getByRole('button', { name: /^Replay Line/ }).click();
 
     // 9. Reload page and verify saved project persistence
     await page.reload();
 
     // 10. Should show recent saved project list on home view
-    await expect(page.getByText(/recent saved projects/i)).toBeVisible();
-    const projectCard = page.getByRole('heading', { name: 'YouTube Video (dQw4w9WgXcQ)' });
+    await expect(page.getByText(/recent lessons/i)).toBeVisible();
+    const projectCard = page.getByRole('heading', { name: 'test-song.srt' });
     await expect(projectCard).toBeVisible();
 
     // 11. Resume saved project

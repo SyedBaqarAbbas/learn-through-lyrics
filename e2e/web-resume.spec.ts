@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { test, expect, type Page } from '@playwright/test';
 import { mockTvPlayer } from './tvPlayer';
 
@@ -8,7 +9,7 @@ async function partialQuiz(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: /paste link/i }).click();
   await page.getByPlaceholder(/paste a public youtube video url/i).fill('https://youtu.be/abcdefghijk');
-  await page.getByRole('button', { name: /start learning/i }).click();
+  await page.getByRole('button', { name: /upload subtitles/i }).click();
   await page.locator('input[type=file][accept*=".csv"]').setInputFiles({
     name: 'rain.csv', mimeType: 'text/csv',
     buffer: Buffer.from('Start,Duration,Text\n0,6,rain\n6,2,clouds\n8,4,gather'),
@@ -76,6 +77,39 @@ test('a saved project download restores a partially solved question in a fresh b
   }
 });
 
+test('invalid backups leave a saved quiz intact and allow an immediate retry on Home', async ({ page }) => {
+  const rejection = await partialQuiz(page);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download Project' }).click(),
+  ]);
+  const backup = JSON.parse(await readFile(await download.path(), 'utf8'));
+  await page.getByRole('button', { name: 'Home' }).click();
+  const restore = (text: string) => page.getByLabel('Restore Backup (.json)').setInputFiles({
+    name: 'lesson.json', mimeType: 'application/json', buffer: Buffer.from(text),
+  });
+  const original = page.getByRole('button', { name: `Open ${backup.project.tracks[0].filename}` });
+  const changed = { ...backup.project, title: 'Another lesson' };
+  for (const text of ['{}', '{', JSON.stringify({ ...backup, project: changed, version: 2 })]) {
+    const warning = page.waitForEvent('dialog').then(async dialog => {
+      await dialog.dismiss();
+      return dialog.message();
+    });
+    await restore(text);
+    const message = await warning;
+    expect(message).toContain('Download Project');
+    expect(message).toContain('.json');
+    expect(message).not.toMatch(/invalid_value|exportedAt|undefined|Zod|invalid_type/);
+    await expect(original).toBeVisible();
+  }
+
+  await restore(JSON.stringify({ ...backup, project: { ...changed, id: 'another' } }));
+  await expect(page.getByRole('heading', { name: changed.title })).toBeVisible();
+  await page.reload();
+  await original.click();
+  await expectPartial(page, rejection);
+});
+
 test('restart is cancellable, then clears saved answers, score and review history', async ({ page }) => {
   const rejection = await partialQuiz(page);
   const restart = page.getByRole('button', { name: 'Restart quiz' });
@@ -98,4 +132,77 @@ test('restart is cancellable, then clears saved answers, score and review histor
   await option(page, 'gather').click();
   await expect(page.getByText(/Words to Revise \(0\)/)).toBeVisible();
   await expect(page.getByText('100%', { exact: true })).toBeVisible();
+});
+
+test('restoring an older quiz lets learners cancel, keep both or replace local progress', async ({ page }) => {
+  const rejection = await partialQuiz(page);
+  await page.reload();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTitle('Export Project JSON').click(),
+  ]);
+  const backup = JSON.parse(await readFile(await download.path(), 'utf8'));
+  const { project, progress } = backup;
+  const [first, second, third] = project.tracks[0].cues;
+  backup.exportedAt = '2020-01-01T00:00:00Z';
+  backup.progress = {
+    ...progress, difficulty: 'intermediate', completedCueIds: [first.id, second.id + '+' + third.id],
+    partialAnswer: null, exerciseLockedCueId: null, mistakes: [], score: 20, totalAttempts: 2, correctAnswers: 2,
+  };
+  const restore = (lesson = project) => page.locator('input[accept=".json"]').setInputFiles({
+    name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...backup, project: lesson })),
+  });
+  const cards = page.locator('main h4');
+  const dialog = page.getByRole('dialog');
+  const results = page.getByText(/Words to Revise \(0\)/);
+  await restore({ ...project, id: 'other', title: 'Other lesson' });
+  await expect(results).toBeVisible();
+  await page.reload();
+  await restore();
+  await expect(dialog).toContainText(/local.*expert.*blank 2/i);
+  await expect(dialog).toContainText(/backup.*intermediate.*complete/i);
+  await expect(dialog.getByRole('button', { name: 'Keep both' })).toBeFocused();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await page.reload();
+  await expect(cards).toHaveCount(2);
+  await cards.getByText(project.tracks[0].filename, { exact: true }).click();
+  await expectPartial(page, rejection);
+
+  await restore();
+  await dialog.getByRole('button', { name: 'Keep both' }).click();
+  await expect(results).toBeVisible();
+  await page.reload();
+  await expect(cards).toHaveCount(3);
+  await cards.getByText(/restored/i).click();
+  await expect(results).toBeVisible();
+  await page.reload();
+  await cards.getByText(project.tracks[0].filename, { exact: true }).click();
+  await expectPartial(page, rejection);
+
+  await restore();
+  await dialog.getByRole('button', { name: 'Replace local' }).click();
+  await expect(results).toBeVisible();
+  await page.reload();
+  await expect(cards).toHaveCount(3);
+  await expect(cards.getByText('Other lesson')).toBeVisible();
+  await cards.getByText(project.tracks[0].filename, { exact: true }).click();
+  await expect(page.getByRole('combobox')).toHaveValue('intermediate');
+  await expect(results).toBeVisible();
+});
+
+test('mobile Home shows and resumes the unfinished blank for the right track', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const rejection = await partialQuiz(page);
+  await page.reload();
+  const resume = page.getByRole('button', { name: /^Continue/ });
+  await expect(resume).toBeInViewport();
+  await expect(resume).toContainText('rain.csv');
+  await expect(resume).toContainText('Multiple Choice');
+  await expect(resume).toContainText('Question 2 of 2');
+  await expect(resume).toContainText('Blank 2');
+  await expect(resume).toContainText('1 to review');
+  await expect(page.getByRole('button', { name: /paste link/i })).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await resume.click();
+  await expectPartial(page, rejection);
 });

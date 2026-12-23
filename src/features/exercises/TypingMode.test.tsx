@@ -70,6 +70,21 @@ describe('TypingMode', () => {
     expect(onSubmit).toHaveBeenCalledWith(true);
   });
 
+  it.each([
+    ['qu’il', 'quil', "qu'il", 'q (5 characters)'],
+    ["lorsqu'on", 'lorsquon', 'lorsqu’on', 'l (9 characters)'],
+    ['été', 'ete', 'e\u0301te\u0301', 'é (3 characters)'],
+    ['niño', 'nino', 'niño', 'n (4 characters)'],
+    ['rain!', 'ran', 'rain', 'r (4 characters)'],
+    ['กี่', 'ก', 'กี่', 'กี่ (1 character)'],
+  ])('gives a character hint for %s and checks the retry', (word, mistake, retry, hint) => {
+    const onSubmit = renderExercise(word, 'intermediate');
+    answer(mistake);
+    expect(screen.getByText(/Starts with/)).toHaveTextContent(`Starts with ${hint}`);
+    answer(retry);
+    expect(onSubmit.mock.calls).toEqual([[false], [true]]);
+  });
+
   it('solves repeated words in order, preserves original punctuation and awards the line only once', () => {
     const onSubmit = renderExercise();
     answer('rain');

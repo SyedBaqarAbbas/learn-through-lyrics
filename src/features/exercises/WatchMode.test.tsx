@@ -18,13 +18,11 @@ describe('WatchMode Component', () => {
         currentCue={mockCue}
         isPlaying={false}
         subtitlesVisible={true}
-        playbackSpeed={1}
         onTogglePlay={vi.fn()}
         onToggleSubtitles={vi.fn()}
         onReplayLine={vi.fn()}
         onPrevLine={vi.fn()}
         onNextLine={vi.fn()}
-        onChangeSpeed={vi.fn()}
       />
     );
 
@@ -38,13 +36,11 @@ describe('WatchMode Component', () => {
         currentCue={mockCue}
         isPlaying={false}
         subtitlesVisible={false}
-        playbackSpeed={1}
         onTogglePlay={vi.fn()}
         onToggleSubtitles={vi.fn()}
         onReplayLine={vi.fn()}
         onPrevLine={vi.fn()}
         onNextLine={vi.fn()}
-        onChangeSpeed={vi.fn()}
       />
     );
 
@@ -61,13 +57,11 @@ describe('WatchMode Component', () => {
         currentCue={mockCue}
         isPlaying={false}
         subtitlesVisible={true}
-        playbackSpeed={1}
         onTogglePlay={vi.fn()}
         onToggleSubtitles={handleToggleSub}
         onReplayLine={handleReplay}
         onPrevLine={vi.fn()}
         onNextLine={vi.fn()}
-        onChangeSpeed={vi.fn()}
       />
     );
 

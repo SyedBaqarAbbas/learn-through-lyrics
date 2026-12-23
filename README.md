@@ -8,6 +8,10 @@ LTL is a lightweight, client-side language-learning application where users past
 
 ---
 
+## Android TV
+
+[Install Learning Through Lyrics on Android TV](docs/android-tv.md) to practice using the TV remote. Start with the bundled offline lesson or scan a QR code to send subtitles and a YouTube link from a phone.
+
 ## Core MVP Features
 
 1. **YouTube URL Parsing**: Supports `youtube.com/watch?v=...`, `youtu.be/...`, `youtube.com/shorts/...`, and `youtube.com/embed/...`.

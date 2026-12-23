@@ -1,7 +1,9 @@
+import { WordMeaning } from './WordMeaning';
 import React from 'react';
 import type { SubtitleCue } from '../../types/transcript';
 
 interface WordHighlighterProps {
+  lookupEnabled?: boolean;
   cue: SubtitleCue;
   currentTimeMs: number;
   className?: string;
@@ -28,6 +30,7 @@ export function calculateActiveWordIndex(cue: SubtitleCue, currentTimeMs: number
 }
 
 export const WordHighlighter: React.FC<WordHighlighterProps> = ({
+  lookupEnabled = false,
   cue,
   currentTimeMs,
   className = '',
@@ -44,19 +47,15 @@ export const WordHighlighter: React.FC<WordHighlighterProps> = ({
         const isActive = idx === activeIndex;
         const isSpoken = idx < activeIndex;
 
+        const style = isActive ? activeWordClassName : isSpoken ? spokenWordClassName : wordClassName;
+
         return (
           <React.Fragment key={idx}>
-            <span
-              className={
-                isActive
-                  ? activeWordClassName
-                  : isSpoken
-                  ? spokenWordClassName
-                  : wordClassName
-              }
-            >
-              {word}
-            </span>
+            {lookupEnabled ? (
+              <WordMeaning key={cue.id} word={word} className={style} />
+            ) : (
+              <span className={style}>{word}</span>
+            )}
             {idx < words.length - 1 && ' '}
           </React.Fragment>
         );

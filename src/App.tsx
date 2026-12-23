@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, useCallback, useMemo } from 'react';
 import { PRODUCT_NAME, PRODUCT_FULL_NAME } from './config/branding';
 import { useLearningStore } from './stores/useLearningStore';
 import type { LearningMode, DifficultyLevel } from './stores/useLearningStore';
@@ -11,7 +11,7 @@ import { KaraokeMode } from './features/exercises/KaraokeMode';
 import { MultipleChoiceMode } from './features/exercises/MultipleChoiceMode';
 import { TypingMode } from './features/exercises/TypingMode';
 import { LineRepeatControls, CUE_REPLAY_LEAD_IN_MS } from './features/exercises/LineRepeatControls';
-import { mergeShortCues, findMergedCueIndex } from './features/exercises/mergeShortCues';
+import { mergeShortCues } from './features/exercises/mergeShortCues';
 import { RecentProjectsList } from './features/persistence/RecentProjectsList';
 import type { VideoPlayerAdapter } from './types/player';
 import type { VideoProject, SubtitleTrack, SubtitleCue } from './types/transcript';
@@ -60,6 +60,7 @@ export function App() {
     playbackSpeed,
     playerState,
     activeCueIndex,
+    currentTimeMs,
     repeatMode,
     score,
     completedCueIds,
@@ -173,68 +174,64 @@ export function App() {
     reader.readAsText(file);
   };
 
-  // Playback polling loop (100ms interval when video is playing)
+  const activeTrack = getActiveTrack();
+  const { currentCue, previousCue, nextCue } = getActiveCueState();
+  const exercise = mode === 'multiple-choice' || mode === 'typing';
+  const mergedCues = useMemo(() => mergeShortCues(activeTrack?.cues ?? []), [activeTrack]);
+
+  // Only a completed answer can move the stop point. Clock jumps, replay
+  // lead-in and switching out of Watch must never replace an open question.
+  const pendingIndex = useMemo(() => mergedCues.findIndex(cue => !completedCueIds.has(cue.id)),
+    [mergedCues, completedCueIds]);
+  const pendingCue = mergedCues[pendingIndex];
+  const showPending = pendingCue && (currentTimeMs >= pendingCue.startMs || exerciseLockedCueId === pendingCue.id);
+  // Keep the solved sentence visible until the next lyric actually starts.
+  const currentMergedCue = showPending ? pendingCue
+    : mergedCues[pendingIndex < 0 ? mergedCues.length - 1 : pendingIndex - 1] ?? null;
+  const canAdvance = !!(pendingCue && currentMergedCue && completedCueIds.has(currentMergedCue.id));
+
   useEffect(() => {
-    if (view !== 'workspace' || !playerAdapterRef.current) return;
+    if (exercise && showPending && exerciseLockedCueId !== pendingCue.id) {
+      setExerciseLockedCueId(pendingCue.id);
+    }
+  }, [exercise, showPending, exerciseLockedCueId, pendingCue, setExerciseLockedCueId]);
 
+  useEffect(() => {
+    if (view !== 'workspace' || playerState !== 'playing') return;
     const interval = setInterval(() => {
-      if (playerAdapterRef.current && playerState === 'playing') {
-        const seconds = playerAdapterRef.current.getCurrentTime();
-        const timeMs = Math.round(seconds * 1000);
-        setCurrentTimeMs(timeMs);
+      const player = playerAdapterRef.current;
+      if (!player) return;
+      const timeMs = Math.round(player.getCurrentTime() * 1000);
+      if (exercise && pendingCue) {
+        const stopMs = Math.max(pendingCue.startMs, pendingCue.endMs - 50);
+        if (timeMs >= stopMs) {
+          // Clamp before publishing the clock so the transcript cannot flash
+          // the next lyric while YouTube acknowledges the pause.
+          setCurrentTimeMs(stopMs);
+          player.pause();
+          if (timeMs > pendingCue.endMs + 50) player.seekTo(stopMs / 1000);
+          return;
+        }
+      }
 
-        // Handle Line Repeat Mode looping or exercise mode auto-pause
-        const isExerciseMode = mode === 'multiple-choice' || mode === 'typing';
-
-        if (isExerciseMode) {
-          // Use the exercise-locked cue for auto-pause so we don't race ahead
-          const store = useLearningStore.getState();
-          const lockedId = store.exerciseLockedCueId;
-          const track = store.getActiveTrack();
-
-          if (lockedId && track) {
-            // Find the locked cue in the merged cues list for accurate endMs
-            const merged = mergeShortCues(track.cues);
-            const lockedCue = merged.find((c) => c.id === lockedId);
-
-            if (lockedCue && !store.completedCueIds.has(lockedCue.id)) {
-              if (timeMs >= lockedCue.endMs - 50) {
-                playerAdapterRef.current.pause();
-                // Clamp playback to the end of the locked cue
-                if (timeMs > lockedCue.endMs + 50) {
-                  playerAdapterRef.current.seekTo(Math.max(0, (lockedCue.endMs - 50) / 1000));
-                }
-              }
-            }
-          } else if (!lockedId) {
-            // No cue locked yet — find and lock the current merged cue
-            const track2 = store.getActiveTrack();
-            if (track2) {
-              const merged = mergeShortCues(track2.cues);
-              const idx = findMergedCueIndex(merged, timeMs);
-              if (idx >= 0 && !store.completedCueIds.has(merged[idx].id)) {
-                setExerciseLockedCueId(merged[idx].id);
-              }
-            }
-          }
-        } else {
-          // Non-exercise modes: handle repeat mode
-          const currentCue = getActiveCueState().currentCue;
-          if (currentCue && repeatMode.mode !== 'off') {
-            if (timeMs >= currentCue.endMs) {
-              if (repeatMode.mode === 'once') {
-                playerAdapterRef.current.seekTo((currentCue.startMs - CUE_REPLAY_LEAD_IN_MS) / 1000);
+      setCurrentTimeMs(timeMs);
+      if (!exercise) {
+        // Non-exercise modes: handle repeat mode
+        const currentCue = getActiveCueState().currentCue;
+        if (currentCue && repeatMode.mode !== 'off') {
+          if (timeMs >= currentCue.endMs) {
+            if (repeatMode.mode === 'once') {
+              player.seekTo((currentCue.startMs - CUE_REPLAY_LEAD_IN_MS) / 1000);
+              setRepeatMode({ mode: 'off', count: 0 });
+            } else if (repeatMode.mode === 'three') {
+              if (repeatMode.count > 1) {
+                player.seekTo((currentCue.startMs - CUE_REPLAY_LEAD_IN_MS) / 1000);
+                setRepeatMode({ mode: 'three', count: repeatMode.count - 1 });
+              } else {
                 setRepeatMode({ mode: 'off', count: 0 });
-              } else if (repeatMode.mode === 'three') {
-                if (repeatMode.count > 1) {
-                  playerAdapterRef.current.seekTo((currentCue.startMs - CUE_REPLAY_LEAD_IN_MS) / 1000);
-                  setRepeatMode({ mode: 'three', count: repeatMode.count - 1 });
-                } else {
-                  setRepeatMode({ mode: 'off', count: 0 });
-                }
-              } else if (repeatMode.mode === 'loop') {
-                playerAdapterRef.current.seekTo((currentCue.startMs - CUE_REPLAY_LEAD_IN_MS) / 1000);
               }
+            } else if (repeatMode.mode === 'loop') {
+              player.seekTo((currentCue.startMs - CUE_REPLAY_LEAD_IN_MS) / 1000);
             }
           }
         }
@@ -242,7 +239,7 @@ export function App() {
     }, 100);
 
     return () => clearInterval(interval);
-  }, [view, playerState, repeatMode, getActiveCueState, setCurrentTimeMs, setRepeatMode]);
+  }, [view, playerState, exercise, pendingCue, repeatMode, getActiveCueState, setCurrentTimeMs, setRepeatMode]);
 
   // Auto-save project progress to IndexedDB
   useEffect(() => {
@@ -264,79 +261,33 @@ export function App() {
 
   // Navigation handlers
   const handleSeekToCue = (cue: SubtitleCue) => {
-    if (playerAdapterRef.current) {
-      playerAdapterRef.current.seekTo(cue.startMs / 1000);
-      playerAdapterRef.current.play();
-    }
+    if (exercise || !playerAdapterRef.current) return;
+    playerAdapterRef.current.seekTo(cue.startMs / 1000);
+    playerAdapterRef.current.play();
   };
 
   const handleReplayLine = (leadInMs: number = 0) => {
-    const isExerciseMode = mode === 'multiple-choice' || mode === 'typing';
-    const store = useLearningStore.getState();
-
-    if (isExerciseMode && store.exerciseLockedCueId) {
-      // Replay the locked merged cue
-      const track = store.getActiveTrack();
-      if (track && playerAdapterRef.current) {
-        const merged = mergeShortCues(track.cues);
-        const lockedCue = merged.find((c) => c.id === store.exerciseLockedCueId);
-        if (lockedCue) {
-          const seekTime = Math.max(0, lockedCue.startMs - leadInMs) / 1000;
-          playerAdapterRef.current.seekTo(seekTime);
-          playerAdapterRef.current.play();
-          return;
-        }
-      }
-    }
-
-    const cue = getActiveCueState().currentCue;
-    if (cue && playerAdapterRef.current) {
-      const seekTime = Math.max(0, cue.startMs - leadInMs) / 1000;
-      playerAdapterRef.current.seekTo(seekTime);
-      playerAdapterRef.current.play();
-    }
+    const cue = exercise ? currentMergedCue ?? pendingCue : getActiveCueState().currentCue;
+    if (!cue || !playerAdapterRef.current) return;
+    playerAdapterRef.current.seekTo(Math.max(0, cue.startMs - leadInMs) / 1000);
+    playerAdapterRef.current.play();
   };
 
   const handlePrevLine = () => {
+    if (exercise) return;
     const prev = getActiveCueState().previousCue;
-    if (prev && playerAdapterRef.current) {
-      playerAdapterRef.current.seekTo(prev.startMs / 1000);
-      playerAdapterRef.current.play();
-    }
+    if (prev) handleSeekToCue(prev);
   };
 
   const handleNextLine = () => {
-    const isExerciseMode = mode === 'multiple-choice' || mode === 'typing';
-    const store = useLearningStore.getState();
-
-    if (isExerciseMode) {
-      // Navigate using merged cues
-      const track = store.getActiveTrack();
-      if (track && playerAdapterRef.current) {
-        const merged = mergeShortCues(track.cues);
-        const lockedId = store.exerciseLockedCueId;
-        let currentIdx = -1;
-        if (lockedId) {
-          currentIdx = merged.findIndex((c) => c.id === lockedId);
-        } else {
-          const timeMs = Math.round(playerAdapterRef.current.getCurrentTime() * 1000);
-          currentIdx = findMergedCueIndex(merged, timeMs);
-        }
-
-        const nextIdx = currentIdx + 1;
-        if (nextIdx < merged.length) {
-          setExerciseLockedCueId(null); // Clear lock so the new cue gets locked
-          playerAdapterRef.current.seekTo(merged[nextIdx].startMs / 1000);
-          playerAdapterRef.current.play();
-          return;
-        }
-      }
+    if (exercise) {
+      if (!canAdvance || !playerAdapterRef.current) return;
+      setExerciseLockedCueId(pendingCue.id);
+      playerAdapterRef.current.seekTo(pendingCue.startMs / 1000);
+      playerAdapterRef.current.play();
     } else {
       const next = getActiveCueState().nextCue;
-      if (next && playerAdapterRef.current) {
-        playerAdapterRef.current.seekTo(next.startMs / 1000);
-        playerAdapterRef.current.play();
-      }
+      if (next) handleSeekToCue(next);
     }
   };
 
@@ -379,21 +330,20 @@ export function App() {
     }
   };
 
-  // Answer Submit Callback (Auto-resume playback on correct answer)
+  const resumeTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(resumeTimer.current),
+    [mode, view, project, difficulty, playerState, isFocusMode, showDifficultyConfirmModal]);
+
   const handleAnswerSubmit = (isCorrect: boolean) => {
-    const store = useLearningStore.getState();
-    const lockedId = store.exerciseLockedCueId;
-    // Use the locked cue id if available, otherwise fall back to active cue
-    const cueId = lockedId || getActiveCueState().currentCue?.id;
-    if (cueId) {
-      recordAnswer(cueId, isCorrect);
-      if (isCorrect && playerAdapterRef.current) {
-        // Clear the exercise lock so the next cue can be locked
-        setExerciseLockedCueId(null);
-        setTimeout(() => {
-          playerAdapterRef.current?.play();
-        }, 1200);
-      }
+    if (!currentMergedCue || currentMergedCue !== pendingCue || showDifficultyConfirmModal) return;
+    recordAnswer(currentMergedCue.id, isCorrect);
+    // A correct early answer leaves uninterrupted playback alone. A late
+    // answer releases the automatic pause after the feedback has been shown.
+    if (isCorrect && playerState !== 'playing' && pendingIndex + 1 < mergedCues.length) {
+      window.clearTimeout(resumeTimer.current);
+      resumeTimer.current = window.setTimeout(() => {
+        playerAdapterRef.current?.play();
+      }, 1200);
     }
   };
 
@@ -424,69 +374,41 @@ export function App() {
   };
 
   // Keyboard Shortcuts Listener
-  useEffect(() => {
-    const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      if (view !== 'workspace') return;
-      const target = e.target as HTMLElement;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+  const handleGlobalKeyDown = useEffectEvent((e: KeyboardEvent) => {
+    if (view !== 'workspace') return;
+    const target = e.target as HTMLElement;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
 
-      if (e.key === 'Escape') {
-        if (showDifficultyConfirmModal) {
-          handleCancelDifficultyChange();
-        } else if (isFocusMode) {
-          setIsFocusMode(false);
-        }
-      } else if (e.code === 'Space') {
-        e.preventDefault();
-        handleTogglePlay();
-      } else if (e.key === 'r' || e.key === 'R') {
-        handleReplayLine(CUE_REPLAY_LEAD_IN_MS);
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        handlePrevLine();
-      } else if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        const isExerciseMode = mode === 'multiple-choice' || mode === 'typing';
-        if (isExerciseMode) {
-          const store = useLearningStore.getState();
-          const lockedId = store.exerciseLockedCueId;
-          // Block ArrowRight from skipping forward in exercise mode if current cue is not completed!
-          if (lockedId && !store.completedCueIds.has(lockedId)) {
-            return;
-          }
-        }
-        handleNextLine();
-      } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-        e.preventDefault();
-      } else if (e.key === 'c' || e.key === 'C') {
-        if (mode === 'watch' || mode === 'karaoke') {
-          setSubtitlesVisible(!subtitlesVisible);
-        }
+    if (e.key === 'Escape') {
+      if (showDifficultyConfirmModal) {
+        handleCancelDifficultyChange();
+      } else if (isFocusMode) {
+        setIsFocusMode(false);
       }
-    };
-
-    window.addEventListener('keydown', handleGlobalKeyDown);
-    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [view, playerState, subtitlesVisible, mode, getActiveCueState, isFocusMode, showDifficultyConfirmModal, pendingDifficulty, difficulty]);
-
-  const activeTrack = getActiveTrack();
-  const { currentCue, previousCue, nextCue } = getActiveCueState();
-
-  // Compute merged cues for exercise modes (cues <5s get concatenated with next)
-  const mergedCues = useMemo(() => {
-    if (!activeTrack) return [];
-    return mergeShortCues(activeTrack.cues);
-  }, [activeTrack]);
-
-  // Find the current merged cue based on exercise lock or current time
-  const currentMergedCue = useMemo(() => {
-    if (exerciseLockedCueId) {
-      return mergedCues.find((c) => c.id === exerciseLockedCueId) || null;
+    } else if (e.code === 'Space') {
+      e.preventDefault();
+      handleTogglePlay();
+    } else if (e.key === 'r' || e.key === 'R') {
+      handleReplayLine(CUE_REPLAY_LEAD_IN_MS);
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      handlePrevLine();
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      handleNextLine();
+    } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+    } else if (e.key === 'c' || e.key === 'C') {
+      if (mode === 'watch' || mode === 'karaoke') {
+        setSubtitlesVisible(!subtitlesVisible);
+      }
     }
-    const timeMs = useLearningStore.getState().currentTimeMs;
-    const idx = findMergedCueIndex(mergedCues, timeMs);
-    return idx >= 0 ? mergedCues[idx] : null;
-  }, [mergedCues, activeCueIndex, exerciseLockedCueId]);
+  });
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => handleGlobalKeyDown(event);
+    window.addEventListener('keydown', listener);
+    return () => window.removeEventListener('keydown', listener);
+  }, []);
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
@@ -771,6 +693,8 @@ export function App() {
                 {/* Line Repeat Controls */}
                 <LineRepeatControls
                   currentCue={currentCue}
+                  disablePrevious={exercise}
+                  disableNext={exercise && !canAdvance}
                   repeatState={repeatMode}
                   playbackSpeed={playbackSpeed}
                   onSetRepeatMode={setRepeatMode}

@@ -11,6 +11,8 @@ interface LineRepeatControlsProps {
   playbackSpeed: number;
   onSetRepeatMode: (state: RepeatModeState) => void;
   onReplayLine: (leadInMs?: number) => void;
+  disablePrevious?: boolean;
+  disableNext?: boolean;
   onPrevLine: () => void;
   onNextLine: () => void;
   onChangeSpeed: (speed: number) => void;
@@ -22,6 +24,8 @@ export const LineRepeatControls: React.FC<LineRepeatControlsProps> = ({
   playbackSpeed,
   onSetRepeatMode,
   onReplayLine,
+  disablePrevious,
+  disableNext,
   onPrevLine,
   onNextLine,
   onChangeSpeed,
@@ -108,16 +112,18 @@ export const LineRepeatControls: React.FC<LineRepeatControlsProps> = ({
 
         <div className="flex items-center gap-1">
           <button
+            disabled={disablePrevious}
             onClick={onPrevLine}
-            className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl transition cursor-pointer"
+            className="p-2 bg-slate-800 hover:enabled:bg-slate-700 text-slate-200 rounded-xl transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
             title="Previous Subtitle"
           >
             <ChevronLeftIcon className="w-4 h-4" />
           </button>
 
           <button
+            disabled={disableNext}
             onClick={onNextLine}
-            className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl transition cursor-pointer"
+            className="p-2 bg-slate-800 hover:enabled:bg-slate-700 text-slate-200 rounded-xl transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
             title="Next Subtitle"
           >
             <ChevronRightIcon className="w-4 h-4" />

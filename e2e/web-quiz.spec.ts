@@ -1,0 +1,124 @@
+import { expect, test, type Page } from '@playwright/test';
+import { mockTvPlayer } from './tvPlayer';
+
+async function lesson(page: Page, csv = '0,6,rain falls\n6,6,clouds gather\n12,6,winds blow') {
+  await mockTvPlayer(page);
+  await page.goto('/');
+  await page.getByPlaceholder(/paste a public youtube video url/i).fill('https://www.youtube.com/watch?v=abcdefghijk');
+  await page.getByRole('button', { name: /start learning/i }).click();
+  await page.locator('input[type=file][accept*=".csv"]').setInputFiles({
+    name: 'weather.csv', mimeType: 'text/csv', buffer: Buffer.from('Start,Duration,Text\n' + csv),
+  });
+  await expect(page.getByRole('button', { name: /multiple choice/i })).toBeVisible();
+  await page.waitForFunction(() => !!window.tvPlayer);
+}
+
+const state = (page: Page) => page.evaluate(() => window.tvPlayer.getPlayerState());
+const at = (page: Page, seconds: number) => page.evaluate(t => { window.tvPlayer.time = t; }, seconds);
+const play = (page: Page) => page.evaluate(() => window.tvPlayer.playVideo());
+const quiz = (page: Page) => page.getByRole('button', { name: /multiple choice/i }).click();
+const option = (page: Page, word: string) => page.getByRole('button', { name: new RegExp('^[1-4] ' + word + '$') });
+
+test('entering Multiple Choice while Watch is playing holds the first unanswered question', async ({ page }) => {
+  await lesson(page);
+  await play(page);
+  await at(page, 1);
+  await expect(page.getByRole('button', { name: /pause/i }).first()).toBeVisible();
+  await quiz(page);
+  await expect(option(page, 'rain')).toBeVisible();
+  await at(page, 6.1);
+  await expect.poll(() => state(page)).toBe(2);
+  await expect(page.getByText('____ falls', { exact: true })).toBeVisible();
+  await expect(page.getByTitle('Next Subtitle', { exact: true })).toBeDisabled();
+});
+
+test('a merged question survives a wrong answer, replay, and a jump past several lines', async ({ page }) => {
+  await lesson(page, '0,2,alpha beta\n2,4,gamma delta\n6,6,clouds\n12,6,sun');
+  await quiz(page);
+  await page.getByRole('combobox').selectOption('expert');
+  await page.getByRole('button', { name: 'Confirm & Restart' }).click();
+  await expect(page.getByText('Blank 1 of 4', { exact: true })).toBeVisible();
+  await at(page, 2.5);
+  await option(page, 'alpha').click();
+  const wrong = page.getByRole('button', { name: /^[1-4] (?!beta$)/ }).first();
+  await wrong.click();
+  await expect(page.getByText('Blank 2 of 4', { exact: true })).toBeVisible();
+  await at(page, 16);
+  await expect.poll(() => state(page)).toBe(2);
+  await expect(page.getByText('Blank 2 of 4', { exact: true })).toBeVisible();
+  await expect(wrong).toBeDisabled();
+  await expect(page.getByTitle('Previous Subtitle')).toBeDisabled();
+  await expect(page.getByTitle('Next Subtitle', { exact: true })).toBeDisabled();
+  await expect(page.getByTitle('Jump to this subtitle').last()).toBeDisabled();
+  const calls = await page.evaluate(() => window.tvPlayer.calls);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowLeft');
+  await page.getByText('00:12').click();
+  expect(await page.evaluate(() => window.tvPlayer.calls)).toEqual(calls);
+  await page.keyboard.press('r');
+  await expect.poll(() => state(page)).toBe(1);
+  expect(await page.evaluate(() => window.tvPlayer.time)).toBe(0);
+  await at(page, 6);
+  await expect.poll(() => state(page)).toBe(2);
+  await expect(wrong).toBeDisabled();
+  await option(page, 'beta').click();
+  await option(page, 'gamma').click();
+  await expect(page.getByText('Blank 4 of 4', { exact: true })).toBeVisible();
+  expect(await state(page)).toBe(2);
+  await option(page, 'delta').click();
+  await expect.poll(() => state(page)).toBe(1);
+  await at(page, 6.05);
+  await expect(option(page, 'clouds')).toBeEnabled();
+  await at(page, 12.5);
+  await expect.poll(() => state(page)).toBe(2);
+  await expect(option(page, 'clouds')).toBeEnabled();
+});
+
+test('early answers flow through the gap, then the next question waits for its own answer', async ({ page }) => {
+  await lesson(page, '0,6,rain\n10,6,clouds\n16,6,sun');
+  await quiz(page);
+  await play(page);
+  await at(page, 1);
+  await option(page, 'rain').click();
+  await at(page, 9);
+  await expect(page.getByRole('button', { name: 'Next Line', exact: true })).toBeVisible();
+  await at(page, 10);
+  await expect(option(page, 'clouds')).toBeEnabled();
+  expect(await page.evaluate(() => window.tvPlayer.calls)).toEqual(['play']);
+  await at(page, 16);
+  await expect.poll(() => state(page)).toBe(2);
+  await expect(option(page, 'clouds')).toBeEnabled();
+  await page.keyboard.press('r');
+  await expect.poll(() => state(page)).toBe(1);
+  expect(await page.evaluate(() => window.tvPlayer.time)).toBe(9.75);
+  await expect(option(page, 'clouds')).toBeEnabled();
+  await at(page, 16);
+  await expect.poll(() => state(page)).toBe(2);
+  await option(page, 'clouds').click();
+  await page.getByRole('button', { name: 'Next Line', exact: true }).click();
+  await expect(option(page, 'sun')).toBeEnabled();
+  await at(page, 22);
+  await expect.poll(() => state(page)).toBe(2);
+  // Let the previous answer's feedback timer expire.
+  await page.waitForTimeout(1300);
+  expect(await state(page)).toBe(2);
+  await option(page, 'sun').click();
+  await expect(page.getByText(/You completed all/)).toBeVisible();
+});
+
+test('Watch and Karaoke retain normal playback and navigation after leaving a question', async ({ page }) => {
+  await lesson(page);
+  await quiz(page);
+  await play(page);
+  await page.getByRole('button', { name: 'karaoke', exact: true }).click();
+  await at(page, 8);
+  await expect(page.getByTitle('Next Subtitle', { exact: true })).toBeEnabled();
+  await expect(page.getByText('2 / 3')).toBeVisible();
+  expect(await state(page)).toBe(1);
+  await page.getByRole('button', { name: 'watch', exact: true }).click();
+  await page.getByTitle('Next Subtitle', { exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.tvPlayer.time)).toBe(12);
+  await quiz(page);
+  await expect.poll(() => state(page)).toBe(2);
+  await expect(page.getByText('____ falls', { exact: true })).toBeVisible();
+});

@@ -208,6 +208,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
       totalAttempts: 0,
       correctAnswers: 0,
       activeCueIndex: 0,
+      exerciseLockedCueId: null,
       currentTimeMs: 0,
       mistakes: [],
     });

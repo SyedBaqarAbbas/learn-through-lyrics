@@ -75,8 +75,8 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
           <div
             key={cue.id}
             ref={isActive ? activeCueRef : null}
-            onClick={() => onSeekToCue(cue)}
-            className={`group relative flex items-start gap-3 p-3.5 rounded-xl border transition-all cursor-pointer select-none ${
+            onClick={isExerciseMode ? undefined : () => onSeekToCue(cue)}
+            className={`group relative flex items-start gap-3 p-3.5 rounded-xl border transition-all ${isExerciseMode ? '' : 'cursor-pointer'} select-none ${
               isActive
                 ? 'bg-indigo-950/70 border-indigo-500/80 text-white shadow-lg shadow-indigo-950/50 ring-1 ring-indigo-500/30'
                 : 'bg-slate-900/60 hover:bg-slate-800/80 border-slate-800/80 text-slate-300 hover:text-white'
@@ -94,6 +94,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
                 className={`p-1 rounded-full transition opacity-0 group-hover:opacity-100 ${
                   isActive ? 'opacity-100 text-indigo-300' : 'text-slate-400 hover:text-white'
                 }`}
+                disabled={isExerciseMode}
                 title="Jump to this subtitle"
               >
                 <PlayIcon className="w-3 h-3" />

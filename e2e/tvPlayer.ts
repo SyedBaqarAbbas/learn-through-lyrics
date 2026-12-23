@@ -60,7 +60,8 @@ export async function finishClip(page: Page) {
 
 export async function openTvLesson(page: Page, text = 'Start,Duration,Text\n0,6,rain\n6,6,clouds') {
   await page.goto('/tv.html');
-  await expect(page.getByRole('button', { name: 'Open lesson' })).toBeFocused();
+  // A previous import in the same test can leave an unfinished quiz on Home.
+  await expect(page.getByRole('button', { name: /^(Open lesson|Continue)$/ })).toBeFocused();
   await page.evaluate(text => {
     const { port1, port2 } = new MessageChannel();
     port1.onmessage = ({ data }) => {

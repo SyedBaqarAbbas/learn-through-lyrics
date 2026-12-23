@@ -8,28 +8,22 @@ interface WatchModeProps {
   currentCue: SubtitleCue | null;
   isPlaying: boolean;
   subtitlesVisible: boolean;
-  playbackSpeed: number;
   onTogglePlay: () => void;
   onToggleSubtitles: () => void;
   onReplayLine: () => void;
   onPrevLine: () => void;
   onNextLine: () => void;
-  onChangeSpeed: (speed: number) => void;
 }
-
-const SPEED_OPTIONS = [0.5, 0.75, 1.0, 1.25, 1.5];
 
 export const WatchMode: React.FC<WatchModeProps> = ({
   currentCue,
   isPlaying,
   subtitlesVisible,
-  playbackSpeed,
   onTogglePlay,
   onToggleSubtitles,
   onReplayLine,
   onPrevLine,
   onNextLine,
-  onChangeSpeed,
 }) => {
   const currentTimeMs = useLearningStore((state) => state.currentTimeMs);
 
@@ -41,6 +35,7 @@ export const WatchMode: React.FC<WatchModeProps> = ({
           currentCue ? (
             <p className="text-xl sm:text-2xl font-bold leading-relaxed tracking-wide animate-in fade-in duration-150">
               <WordHighlighter
+                lookupEnabled={!isPlaying}
                 cue={currentCue}
                 currentTimeMs={currentTimeMs}
                 wordClassName="text-slate-300 transition-colors duration-150"
@@ -96,40 +91,18 @@ export const WatchMode: React.FC<WatchModeProps> = ({
           </button>
         </div>
 
-        {/* Speed Selector & Subtitle Toggle */}
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Subtitle Toggle */}
-          <button
-            onClick={onToggleSubtitles}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
-              subtitlesVisible
-                ? 'bg-indigo-950/60 border-indigo-500/50 text-indigo-300'
-                : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-slate-200'
-            }`}
-            title="Toggle Subtitles (C)"
-          >
-            <SubtitlesIcon className="w-4 h-4" />
-            <span>{subtitlesVisible ? 'Subtitles On' : 'Subtitles Off'}</span>
-          </button>
-
-          {/* Speed Selector */}
-          <div className="flex flex-wrap items-center gap-1 bg-slate-950/80 p-1 rounded-xl border border-slate-800">
-            <span className="text-[11px] text-slate-400 px-2 font-medium">Speed:</span>
-            {SPEED_OPTIONS.map((speed) => (
-              <button
-                key={speed}
-                onClick={() => onChangeSpeed(speed)}
-                className={`px-2 py-1 rounded-lg text-xs font-mono font-medium transition cursor-pointer ${
-                  playbackSpeed === speed
-                    ? 'bg-indigo-600 text-white'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
-                }`}
-              >
-                {speed}x
-              </button>
-            ))}
-          </div>
-        </div>
+        <button
+          onClick={onToggleSubtitles}
+          className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+            subtitlesVisible
+              ? 'bg-indigo-950/60 border-indigo-500/50 text-indigo-300'
+              : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-slate-200'
+          }`}
+          title="Toggle Subtitles (C)"
+        >
+          <SubtitlesIcon className="w-4 h-4" />
+          <span>{subtitlesVisible ? 'Subtitles On' : 'Subtitles Off'}</span>
+        </button>
       </div>
     </div>
   );

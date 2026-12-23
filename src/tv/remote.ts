@@ -65,6 +65,11 @@ export function handleRemote(event: KeyboardEvent) {
   }
   const next = rows[index + (key === 'ArrowDown' ? 1 : -1)];
   if (!next) return;
+  const resume = next.find(node => node.hasAttribute('data-resume'));
+  if (key === 'ArrowDown' && resume) {
+    resume.focus();
+    return;
+  }
   const center = (node: HTMLElement) => {
     const box = node.getBoundingClientRect();
     return box.left + box.width / 2;

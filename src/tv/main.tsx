@@ -8,14 +8,29 @@ import type { VideoProject } from '../types/transcript';
 import { SongSearch } from './SongSearch';
 import { Receive } from './Receive';
 import { Lesson } from './Lesson';
-import type { TvProgress } from './round';
+import { questionIndex, restoreRounds, type TvProgress } from './round';
+import { practiceCues } from './practiceCues';
+import { exerciseStatus, homeLibrary, lessonIdentity, type HomeLibrary } from '../features/persistence/home';
 import { starter } from './starter';
 import { handleRemote } from './remote';
 import mark from './mark.svg';
 import './tv.css';
 
+function tvExercise(project: VideoProject, saved: TvProgress) {
+  if (saved.mode !== 'multiple-choice' && saved.mode !== 'typing') return;
+  const cues = practiceCues(project.tracks[0].cues, !!project.youtubeVideoId);
+  if (!cues.length) return;
+  const round = restoreRounds(saved, cues)[saved.mode];
+  return exerciseStatus(saved.mode === 'typing' ? 'Type' : 'Quiz', questionIndex(round, cues),
+    cues.length, round.blank, round.mistakes.length);
+}
+
 export function TvApp() {
   const [projects, setProjects] = useState<VideoProject[]>([]);
+  const [library, setLibrary] = useState<HomeLibrary>();
+  const resume = library?.resume;
+  const featured = resume ?? starter;
+  const identity = lessonIdentity(featured);
   const [lesson, setLesson] = useState<VideoProject | null>(null);
   const [progress, setProgress] = useState<TvProgress>();
   const [remove, setRemove] = useState<VideoProject | null>(null);
@@ -38,14 +53,30 @@ export function TvApp() {
   });
   useEffect(() => {
     if (lesson || screen !== 'home') return;
-    if (!remove) getAllProjects().then(setProjects).catch(() => setError('Could not open the library.'));
+    let cancelled = false;
+    if (!remove) getAllProjects().then(async list => {
+      const home = await homeLibrary([...list, starter], tvExercise);
+      if (!cancelled) {
+        setProjects(list);
+        setLibrary(home);
+      }
+    }).catch(() => setError('Could not open the library.'));
     const focus = remove ? '.dialog button' : returnToSearch.current ? '.home header button' : '.feature button';
     document.querySelector<HTMLButtonElement>(focus)?.focus();
     returnToSearch.current = false;
+    return () => { cancelled = true; };
   }, [lesson, remove, screen]);
 
   async function open(project: VideoProject) {
-    const saved = await getProgress(project.id);
+    let saved: TvProgress | undefined;
+    try {
+      saved = await getProgress(project.id);
+    } catch {
+      setError('Could not load saved progress. Select the lesson to try again.');
+      setScreen('home');
+      return;
+    }
+    setError('');
     const store = useLearningStore.getState();
     store.setProject(project);
     store.setMode((saved?.mode || 'watch') as LearningMode);
@@ -60,7 +91,7 @@ export function TvApp() {
   if (screen === 'receive') return <Receive exit={back} open={open}/>;
   if (lesson) return <Lesson exit={back} saved={progress}/>;
   if (remove) return <main className="dialog">
-    <h1>Remove {remove.title}?</h1>
+    <h1>Remove {lessonIdentity(remove).title}?</h1>
     <p>This deletes the lesson and your progress from this TV.</p>
     <div data-row>
       <button onClick={back}>Cancel</button>
@@ -72,25 +103,31 @@ export function TvApp() {
       <img src={mark} alt=""/>{PRODUCT_FULL_NAME}
       <button onClick={() => setScreen('search')}><Search/> Search music</button>
     </header>
-    <section className="feature">
-      <span className="eyebrow"><Headphones/> Starter lesson</span>
-      <h1>{starter.title}</h1>
-      <p>English · 6 lines · 22 seconds</p>
+    <section className={resume ? "feature resume" : "feature"}>
+      <span className="eyebrow"><Headphones/> {resume ? 'Continue learning' : 'Starter lesson'}</span>
+      <h1>{identity.title}</h1>
+      <p>{resume ? [identity.language, identity.detail].filter(Boolean).join(' · ') : 'English · 6 lines · 22 seconds'}</p>
+      {library?.statuses.get(featured.id) && <p>{library.statuses.get(featured.id)?.text}</p>}
       <div data-row>
-        <button onClick={() => open(starter)}><Play/> Open lesson</button>
+        <button data-resume={resume ? true : undefined} onClick={() => open(featured)}><Play/> {resume ? 'Continue' : 'Open lesson'}</button>
         <button onClick={() => setScreen('receive')}><Plus/> Add lesson</button>
+        {resume && resume !== starter && <button onClick={() => open(starter)}>Starter lesson</button>}
       </div>
     </section>
     <section className="library">
       <h2>My lessons</h2>
       {!projects.length && !error && <p><strong>Search music</strong> to save a song, or select <strong>Add lesson</strong> to send a video and subtitles from your phone.</p>}
       {error && <p role="alert">{error}</p>}
-      {projects.map(project => <div data-row key={project.id}>
-        <button className="project" onClick={() => open(project)}><Film/>
-          <b>{project.title}</b><span>{project.tracks[0].cues.length} lines</span>
-        </button>
-        <button aria-label={'Remove ' + project.title} onClick={() => setRemove(project)}><Trash2/></button>
-      </div>)}
+      {projects.map(project => {
+        const { title, detail, language } = lessonIdentity(project);
+        return <div data-row key={project.id}>
+          <button className="project" onClick={() => open(project)}><Film/>
+            <b>{title}<small>{language} · {detail}</small></b>
+            <span>{library?.statuses.get(project.id)?.text ?? `${project.tracks[0].cues.length} lines`}</span>
+          </button>
+          <button aria-label={'Remove ' + title} onClick={() => setRemove(project)}><Trash2/></button>
+        </div>;
+      })}
     </section>
   </main>;
 }

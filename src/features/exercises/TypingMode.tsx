@@ -1,14 +1,20 @@
 import React, { useState, useEffect, useRef } from 'react';
 import type { SubtitleCue } from '../../types/transcript';
 import { useLearningStore, type DifficultyLevel } from '../../stores/useLearningStore';
+import { QuizStart } from './QuizStart';
 import { GameCompletionSummary } from './GameCompletionSummary';
 import { generateMultipleChoiceQuestion } from './exerciseGenerator';
 import { normalizeText } from '../transcripts/subtitleParser';
 import { RotateCcwIcon, CheckIcon, AlertCircleIcon, ArrowRightIcon } from '../../components/icons';
 
+const graphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter() : null;
+
 interface TypingModeProps {
+  firstPlay?: boolean;
+  inputRef?: React.RefObject<HTMLInputElement | null>;
   currentCue: SubtitleCue | null;
   allCues: SubtitleCue[];
+  languageCode?: string;
   difficulty: DifficultyLevel;
   seed: number;
   score: number;
@@ -16,13 +22,17 @@ interface TypingModeProps {
   correctAnswers: number;
   onAnswerSubmit: (isCorrect: boolean) => void;
   onReplayLine: () => void;
+  onReplayPhrase?: (cue: SubtitleCue) => void;
   onRestartGame?: () => void;
   onSwitchMode?: (mode: 'watch' | 'karaoke') => void;
 }
 
 export const TypingMode: React.FC<TypingModeProps> = ({
+  firstPlay,
+  inputRef: externalInputRef,
   currentCue,
   allCues,
+  languageCode,
   difficulty,
   seed,
   score,
@@ -30,19 +40,21 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   correctAnswers,
   onAnswerSubmit,
   onReplayLine,
+  onReplayPhrase,
   onRestartGame,
   onSwitchMode,
 }) => {
   const [typedInput, setTypedInput] = useState('');
   const [attempts, setAttempts] = useState(0);
   const [revealed, setRevealed] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const localInputRef = useRef<HTMLInputElement>(null);
+  const inputRef = externalInputRef ?? localInputRef;
   const completedCueIds = useLearningStore(state => state.completedCueIds);
   const partialAnswer = useLearningStore(state => state.partialAnswer);
   const question = React.useMemo(() => {
     if (!currentCue) return null;
-    return generateMultipleChoiceQuestion(currentCue, allCues, difficulty, seed);
-  }, [currentCue, allCues, difficulty, seed]);
+    return generateMultipleChoiceQuestion(currentCue, allCues, difficulty, seed, languageCode);
+  }, [currentCue, allCues, difficulty, seed, languageCode]);
 
   // Both quiz modes use the same ordered blanks and completion record.
   const isAnswered = !!currentCue && completedCueIds.has(currentCue.id);
@@ -56,12 +68,14 @@ export const TypingMode: React.FC<TypingModeProps> = ({
     setAttempts(0);
     setRevealed(false);
     if (!isAnswered) inputRef.current?.focus();
-  }, [currentCue?.id, difficulty, activeBlankIndex, isAnswered]);
+  }, [currentCue?.id, difficulty, activeBlankIndex, isAnswered, inputRef]);
 
   if (allCues.length > 0 && completedCueIds.size >= allCues.length) {
     return (
       <GameCompletionSummary
         totalCues={allCues.length}
+        allCues={allCues}
+        onReplayPhrase={onReplayPhrase}
         onRestartGame={onRestartGame ?? useLearningStore.getState().resetProgress}
         onSwitchMode={onSwitchMode}
       />
@@ -70,24 +84,20 @@ export const TypingMode: React.FC<TypingModeProps> = ({
 
   if (!currentCue || !question || !activeItem) {
     return (
-      <div className="p-8 text-center bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl space-y-4">
-        <p className="text-slate-400">Waiting for a subtitle line to practice typing...</p>
-        <button
-          onClick={onReplayLine}
-          className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl inline-flex items-center gap-2 cursor-pointer"
-        >
-          <RotateCcwIcon className="w-4 h-4" />
-          <span>Replay Line</span>
-        </button>
+      <div className="p-8 text-center bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl">
+        <QuizStart available={!currentCue && allCues.length > 0} onPlay={onReplayLine} />
       </div>
     );
   }
 
   const { targetWord } = activeItem;
   const showHint = !isAnswered && difficulty !== 'expert' && (difficulty === 'beginner' || attempts > 0);
+  const characters = graphemes
+    ? Array.from(graphemes.segment(targetWord), part => part.segment)
+    : Array.from(targetWord);
   const progress = question.items.length > 1
     ? `Blank ${activeBlankIndex + 1} of ${question.items.length}`
-    : 'Type the missing word';
+    : question.isPhrase ? 'Type the whole phrase' : 'Type the missing word';
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -142,12 +152,12 @@ export const TypingMode: React.FC<TypingModeProps> = ({
         </div>
 
         <p className="w-full wrap-anywhere text-xl sm:text-2xl font-extrabold text-slate-100 leading-relaxed tracking-wide">
-          {currentCue.text.trim().split(/\s+/).map((word, index) => {
+          {question.words.map((word, index) => {
             const solved = isAnswered || index < activeItem.wordIndex;
             const active = index === activeItem.wordIndex;
             return (
               <React.Fragment key={index}>
-                {index > 0 && ' '}
+                {question.separators[index]}
                 {question.targetIndices.has(index) ? (
                   <span className={`inline-block max-w-full px-2 py-0.5 rounded-lg border font-mono underline underline-offset-4 decoration-2 ${
                     solved
@@ -162,6 +172,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
               </React.Fragment>
             );
           })}
+          {question.separators[question.words.length]}
         </p>
       </div>
 
@@ -179,7 +190,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
             disabled={isAnswered}
             placeholder="Type your answer here"
             className="min-w-0 flex-1 bg-transparent px-2 py-2 text-base sm:text-lg font-medium text-slate-100 placeholder-slate-500 focus:outline-none"
-            aria-label="Type missing word"
+            aria-label={question.isPhrase ? 'Type whole phrase' : 'Type missing word'}
             aria-describedby="typing-feedback"
           />
           <button
@@ -212,7 +223,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
                   <span className="text-amber-300 wrap-anywhere">
                     {revealed
                       ? <>Type <strong>{targetWord}</strong> to continue.</>
-                      : <>Starts with <strong>{targetWord[0]}</strong> ({targetWord.length} letters)</>}
+                      : <>Starts with <strong>{characters[0]}</strong> ({characters.length} {characters.length === 1 ? 'character' : 'characters'})</>}
                   </span>
                 )}
               </>
@@ -234,14 +245,16 @@ export const TypingMode: React.FC<TypingModeProps> = ({
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={onReplayLine}
-              className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl inline-flex items-center gap-1.5 cursor-pointer font-medium"
-            >
-              <RotateCcwIcon className="w-3.5 h-3.5" />
-              <span>Replay Audio (R)</span>
-            </button>
+            {firstPlay ? <QuizStart available onPlay={onReplayLine} /> : (
+              <button
+                type="button"
+                onClick={onReplayLine}
+                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl inline-flex items-center gap-1.5 cursor-pointer font-medium"
+              >
+                <RotateCcwIcon className="w-3.5 h-3.5" />
+                <span>Replay Audio (F2)</span>
+              </button>
+            )}
           </div>
         </div>
       </form>

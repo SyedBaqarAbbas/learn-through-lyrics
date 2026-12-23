@@ -15,6 +15,9 @@ export interface MultipleChoiceBlank {
   cueId: string;
   originalText: string;
   maskedText: string;
+  words: string[];
+  separators: string[];
+  isPhrase: boolean;
   targetWord: string;
   targetWordIndex: number;
   options: string[];
@@ -78,14 +81,43 @@ export function getBlankCount(wordCount: number, difficulty: DifficultyLevel): n
   return Math.max(1, Math.floor(wordCount * pct));
 }
 
-/**
- * Generates all candidate vocabulary words from all transcript cues, preserving inner apostrophes.
- */
-export function extractTranscriptVocabulary(cues: SubtitleCue[]): string[] {
+function wordSegmenter(languageCode?: string) {
+  const language = languageCode?.split(/[-_]/)[0].toLowerCase();
+  if (!language || !['zh', 'ja', 'th', 'lo', 'km', 'my', 'yue'].includes(language)) return;
+  if (typeof Intl.Segmenter === 'function') {
+    return new Intl.Segmenter(language, { granularity: 'word' });
+  }
+  // Without word boundaries, present the entire cue as a phrase.
+  return null;
+}
+
+// Keep punctuation and whitespace between words outside the selectable indices.
+function splitCue(text: string, segmenter: Intl.Segmenter | null | undefined) {
+  const words: string[] = [];
+  const separators: string[] = [];
+  let end = 0;
+  function add(word: string, index: number) {
+    separators.push(text.slice(end, index));
+    words.push(word);
+    end = index + word.length;
+  }
+  if (segmenter) {
+    for (const part of segmenter.segment(text)) {
+      if (part.isWordLike) add(part.segment, part.index);
+    }
+  } else if (segmenter === undefined) {
+    for (const match of text.matchAll(/\S+/g)) add(match[0], match.index);
+  }
+  if (!words.length && text.trim()) add(text.trim(), text.search(/\S/));
+  separators.push(text.slice(end));
+  return { words, separators };
+}
+
+export function extractTranscriptVocabulary(cues: SubtitleCue[], segmenter?: Intl.Segmenter | null): string[] {
   const vocabSet = new Set<string>();
   for (const cue of cues) {
-    const rawWords = cue.text.trim().split(/\s+/).filter(Boolean);
-    for (const rawWord of rawWords) {
+    const { words } = splitCue(cue.text, segmenter);
+    for (const rawWord of words) {
       const cleaned = cleanTargetWord(rawWord);
       if (/[\p{L}\p{N}]/u.test(cleaned)) {
         vocabSet.add(cleaned);
@@ -168,13 +200,14 @@ type QuizCue = SubtitleCue & { preferredIndices?: number[] };
 const adLib = /^(?:a+h*|a+y+|o+h*|u+h+|wo+a+h*|ye+a+h*|hey+|yo+|go|la+|na+|ha+|mm+|eh+|let's)$/i;
 
 // Web Typing and Multiple Choice share progress, so both need the same cue IDs.
-export function prepareQuizCues(cues: SubtitleCue[], title?: string): QuizCue[] {
+export function prepareQuizCues(cues: SubtitleCue[], title?: string, languageCode?: string): QuizCue[] {
+  const segmenter = wordSegmenter(languageCode);
   // Music search saves the project title as “song — artist”.
   const credit = title?.split(' — ')[1] ?? '';
   const artist = new Set(normalizeText(credit).split(' '));
   let first = -1;
   const questions = mergeShortCues(cues).map((cue, index) => {
-    const words = cue.text.trim().split(/\s+/).map(word => cleanTargetWord(word).toLowerCase());
+    const words = splitCue(cue.text, segmenter).words.map(word => cleanTargetWord(word).toLowerCase());
     const vocabulary = new Set<string>();
     const preferredIndices: number[] = [];
     words.forEach((word, i) => {
@@ -201,12 +234,13 @@ export function generateMultipleChoiceQuestion(
   cue: QuizCue,
   allCues: SubtitleCue[],
   difficulty: DifficultyLevel,
-  seed: number = 12345
+  seed: number = 12345,
+  languageCode?: string
 ): MultipleChoiceBlank | null {
   if (!cue || !cue.text.trim()) return null;
 
-  // Split simply on whitespace
-  const rawWords = cue.text.trim().split(/\s+/).filter(Boolean);
+  const segmenter = wordSegmenter(languageCode);
+  const { words: rawWords, separators } = splitCue(cue.text, segmenter);
   if (rawWords.length === 0) return null;
 
   // Combine cue index and seed for deterministic per-cue randomization
@@ -234,7 +268,7 @@ export function generateMultipleChoiceQuestion(
     selectedIndices.sort((a, b) => a - b);
   }
 
-  const allVocab = extractTranscriptVocabulary(allCues);
+  const allVocab = extractTranscriptVocabulary(allCues, segmenter);
   const items: MultipleChoiceBlankItem[] = [];
   const targetIndicesSet = new Set<number>(selectedIndices);
 
@@ -264,7 +298,7 @@ export function generateMultipleChoiceQuestion(
   for (const idx of selectedIndices) {
     maskedWords[idx] = '____';
   }
-  const maskedText = maskedWords.join(' ');
+  const maskedText = maskedWords.map((word, i) => separators[i] + word).join('') + separators[rawWords.length];
 
   const firstItem = items[0];
 
@@ -272,6 +306,9 @@ export function generateMultipleChoiceQuestion(
     cueId: cue.id,
     originalText: cue.text,
     maskedText,
+    words: rawWords,
+    separators,
+    isPhrase: segmenter !== undefined && rawWords.length === 1,
     targetWord: firstItem.targetWord,
     targetWordIndex: firstItem.wordIndex,
     options: firstItem.options,

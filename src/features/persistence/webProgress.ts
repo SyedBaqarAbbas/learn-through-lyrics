@@ -1,30 +1,55 @@
-import { useLearningStore } from '../../stores/useLearningStore';
+import { useLearningStore, type DifficultyLevel } from '../../stores/useLearningStore';
 import type { SubtitleCue, VideoProject } from '../../types/transcript';
 import { generateMultipleChoiceQuestion, prepareQuizCues } from '../exercises/exerciseGenerator';
 import { mergeShortCues } from '../exercises/mergeShortCues';
+import { exerciseStatus } from './home';
 import { progressSchema, type SavedProjectProgress } from './db';
+
+function exercisePosition(project: VideoProject, progress: ReturnType<typeof progressSchema.parse>) {
+  const { completedCueIds, difficulty } = progress;
+  const cues = prepareQuizCues(project.tracks[0]?.cues ?? [], project.title, project.tracks[0]?.languageCode);
+  const ids = new Set(cues.map(cue => cue.id));
+  const completed = new Set(completedCueIds.filter(id => ids.has(id)));
+  const index = cues.findIndex(cue => !completed.has(cue.id));
+  const pending = cues[index];
+  // Match the merged question and blank, independent of the playback clock.
+  // A stale backup should never leave the learner on a nonexistent blank.
+  const partial = restorePartialAnswer(progress, project, cues, pending, difficulty);
+
+  return { completed, pending, partial, index, total: cues.length };
+}
+
+export function webExercise(project: VideoProject, saved: SavedProjectProgress) {
+  if (saved.mode !== 'multiple-choice' && saved.mode !== 'typing') return;
+  const progress = progressSchema.safeParse(saved);
+  if (!progress.success) return;
+  const { index, total, partial } = exercisePosition(project, progress.data);
+  return exerciseStatus(saved.mode === 'multiple-choice' ? 'Multiple Choice' : 'Typing',
+    index, total, partial?.activeBlankIndex ?? 0, saved.mistakes?.length ?? 0);
+}
 
 // Unversioned saves used every merged cue and sampled all words equally.
 const QUIZ_VERSION = 2;
 
 function restorePartialAnswer(
   progress: ReturnType<typeof progressSchema.parse>,
-  source: SubtitleCue[],
+  project: VideoProject,
   cues: SubtitleCue[],
   pending: SubtitleCue | undefined,
+  difficulty: DifficultyLevel,
 ) {
-  const { partialAnswer, difficulty, quizVersion } = progress;
+  const { partialAnswer, quizVersion } = progress;
   if (!pending || partialAnswer?.cueId !== pending.id) return null;
 
   const { activeBlankIndex, disabledOptions } = partialAnswer;
   const seed = useLearningStore.getState().exerciseSeed;
-  const items = generateMultipleChoiceQuestion(pending, cues, difficulty, seed)?.items;
+  const items = generateMultipleChoiceQuestion(pending, cues, difficulty, seed, project.tracks[0]?.languageCode)?.items;
   if (!items?.[activeBlankIndex]) return null;
   if (quizVersion === QUIZ_VERSION) return partialAnswer;
   if (quizVersion !== undefined) return null;
 
   // A matching cue ID doesn't imply that the learner solved the same words.
-  const legacyCues = mergeShortCues(source);
+  const legacyCues = mergeShortCues(project.tracks[0]?.cues ?? []);
   const legacyCue = legacyCues.find(cue => cue.id === pending.id);
   const previous = legacyCue && generateMultipleChoiceQuestion(legacyCue, legacyCues, difficulty, seed)?.items;
   if (!previous?.[activeBlankIndex]) return null;
@@ -45,6 +70,7 @@ export function captureProgress(): SavedProjectProgress | undefined {
   return {
     projectId: state.project.id,
     mode: state.mode,
+    playbackSpeed: state.playbackSpeed,
     difficulty: state.difficulty,
     activeCueIndex: state.activeCueIndex,
     currentTimeMs: state.currentTimeMs,
@@ -67,22 +93,19 @@ export function openLesson(project: VideoProject, saved?: SavedProjectProgress) 
   store.setProject(project);
   const progress = saved?.projectId === project.id && progressSchema.safeParse(saved);
   if (!progress || !progress.success) {
+    store.setPlaybackSpeed(1);
     store.setMode('watch');
     store.setDifficulty('intermediate');
     return;
   }
 
   const { mode, difficulty, currentTimeMs, score, totalAttempts, correctAnswers, mistakes,
-    completedCueIds, exerciseLockedCueId } = progress.data;
-  const source = store.getActiveTrack()?.cues ?? [];
-  const cues = prepareQuizCues(source, project.title);
-  const ids = new Set(cues.map(cue => cue.id));
-  const completed = new Set(completedCueIds.filter(id => ids.has(id)));
-  const pending = cues.find(cue => !completed.has(cue.id));
-  const partial = restorePartialAnswer(progress.data, source, cues, pending);
+    exerciseLockedCueId } = progress.data;
+  const { completed, pending, partial } = exercisePosition(project, progress.data);
 
   useLearningStore.setState({
     mode, difficulty, score, totalAttempts, correctAnswers,
+    playbackSpeed: progress.data.playbackSpeed ?? 1,
     completedCueIds: completed,
     mistakes: mistakes ?? [],
     partialAnswer: partial,

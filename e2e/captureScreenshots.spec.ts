@@ -39,7 +39,7 @@ test.describe('Documentation Screenshots', () => {
     });
 
     // ─── 3. IMPORT VIEW ───
-    await page.getByRole('button', { name: /start learning/i }).click();
+    await page.getByRole('button', { name: /upload subtitles/i }).click();
     await expect(page.getByText(/import subtitles for learning/i)).toBeVisible();
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, '03_import_view.png'),
@@ -146,7 +146,7 @@ Never gonna let you down`;
     // Navigate back to home – there should be a saved project now
     // Click the logo/brand to go home
     await page.locator('header').getByText('LTL').first().click();
-    await expect(page.getByText(/recent saved projects/i)).toBeVisible();
+    await expect(page.getByText(/recent lessons/i)).toBeVisible();
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, '10_home_recent_projects.png'),
       fullPage: true,

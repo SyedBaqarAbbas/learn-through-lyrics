@@ -146,6 +146,17 @@ export function App() {
     }
   };
 
+  const openSearchResult = async (video: ProjectVideo, track: SubtitleTrack) => {
+    // Projects are newest first, including deliberate repeat attempts.
+    const saved = (await getAllProjects()).find(candidate => {
+      const existing = candidate.tracks[0];
+      return candidate.youtubeVideoId === video.youtubeVideoId &&
+        existing?.id === track.id && existing.languageCode === track.languageCode;
+    });
+    if (saved) await handleSelectRecentProject(saved);
+    else await createProject(video, track);
+  };
+
   // Handle deleting project
   const handleDeleteProject = async (projectId: string) => {
     await deleteProject(projectId);
@@ -555,7 +566,7 @@ export function App() {
               <h1 className="text-3xl sm:text-5xl font-black text-slate-100 tracking-tight leading-tight">
                 Master Any Language Through <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">Song Lyrics & Videos</span>
               </h1>
-              <ProjectStarter onImport={startImport} onCreate={createProject} />
+              <ProjectStarter onImport={startImport} onCreate={openSearchResult} />
 
               <div className="max-w-2xl mx-auto pt-2">
                 <LegalDisclaimerBanner onOpenNoticeModal={() => setIsCopyrightModalOpen(true)} />
@@ -566,6 +577,13 @@ export function App() {
             <RecentProjectsList
               projects={view === 'home' ? recentProjects : []}
               onSelectProject={handleSelectRecentProject}
+              onNewAttempt={async selected => {
+                try {
+                  await createProject(selected, selected.tracks[0]);
+                } catch {
+                  alert('Could not save a new attempt. Please try again.');
+                }
+              }}
               onDeleteProject={handleDeleteProject}
               onExportProject={handleExportProject}
             />

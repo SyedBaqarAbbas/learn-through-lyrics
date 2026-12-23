@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronRight, LoaderCircle, Search } from 'lucide-react';
 import { subtitleTrackSchema, type SubtitleTrack } from '../../types/transcript';
 import { extractYouTubeVideoId } from '../video/youtubeUrl';
-import { resultSchema, searchQuery, type MusicResult, type SearchKind } from './api';
+import { searchQuery, type MusicResult, type SearchKind } from './api';
+import { searchResults, type SearchResult } from './searchResults';
+
+const initialCount = 8;
+type ResultRow = SearchResult & { synced?: boolean };
 
 interface MusicSearchProps {
   apiUrl: string;
@@ -13,7 +17,10 @@ interface MusicSearchProps {
 export function MusicSearch({ apiUrl, onImportLink, onSelect }: MusicSearchProps) {
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<SearchKind>('songs');
-  const [results, setResults] = useState<MusicResult[]>([]);
+  const [results, setResults] = useState<ResultRow[]>([]);
+  const [expanded, setExpanded] = useState(false);
+  const remaining = results.length - initialCount;
+  const searchBox = useRef<HTMLInputElement>(null);
   const [searching, setSearching] = useState(false);
   const [message, setMessage] = useState('');
   const [selection, setSelection] = useState<{ id: string; error?: string } | null>(null);
@@ -50,6 +57,7 @@ export function MusicSearch({ apiUrl, onImportLink, onSelect }: MusicSearchProps
     const signal = startRequest();
     setSelection(null);
     setResults([]);
+    setExpanded(false);
     if (isLink) {
       const video = extractYouTubeVideoId(query);
       if (video) onImportLink(video.videoId, video.normalizedUrl);
@@ -65,10 +73,13 @@ export function MusicSearch({ apiUrl, onImportLink, onSelect }: MusicSearchProps
     setMessage('');
     try {
       const params = new URLSearchParams({ q: input.data, kind: filter });
-      const items = resultSchema.array().parse(await load('search', params, signal));
+      if (filter === 'songs') params.set('more', '1');
+      const items = searchResults(await load('search', params, signal), input.data, filter);
       if (signal.aborted) return;
       setResults(items);
-      if (!items.length) setMessage(`No ${filter} found. Try another title or artist.`);
+      if (!items.length) setMessage(filter === 'songs'
+        ? 'No songs found. Add the artist’s name or switch to Videos to keep your search.'
+        : 'No videos found. Try another title or artist.');
     } catch {
       if (!signal.aborted) setMessage('YouTube Music search is unavailable. Try again or paste a YouTube link.');
     } finally {
@@ -89,12 +100,14 @@ export function MusicSearch({ apiUrl, onImportLink, onSelect }: MusicSearchProps
       return;
     }
     if (signal.aborted) return;
-    if (!track || track.cues.length < 2) {
+    const matched = track && track.cues.length >= 2 ? track : null;
+    setResults(rows => rows.map(row => row.videoId === id ? { ...row, synced: !!matched } : row));
+    if (!matched) {
       setSelection({ id, error: 'No synced lyrics matched this recording. Try another version or add your own subtitles.' });
       return;
     }
     try {
-      await onSelect(item, track);
+      await onSelect(item, matched);
     } catch {
       if (!signal.aborted) setSelection({ id, error: 'Couldn’t save this project. Check browser storage and try again.' });
     }
@@ -106,6 +119,7 @@ export function MusicSearch({ apiUrl, onImportLink, onSelect }: MusicSearchProps
         className="flex items-center gap-2 p-2 bg-slate-900/90 rounded-2xl border border-slate-800 shadow-xl focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20">
         <Search className="w-5 h-5 text-slate-400 shrink-0 ml-2" />
         <input
+          ref={searchBox}
           type="search"
           aria-label="Song title or artist"
           placeholder="Song title, artist or paste a public YouTube video URL"
@@ -150,22 +164,40 @@ export function MusicSearch({ apiUrl, onImportLink, onSelect }: MusicSearchProps
           : 'Videos may have longer intros. Try Songs for a closer match on LRCLIB.')}
       </p>
 
+      {kind === 'songs' && results.length > 0 && (
+        <p className="text-sm text-slate-400">
+          Missing your recording?{' '}
+          <button type="button" className="font-semibold text-indigo-300 hover:underline cursor-pointer"
+            onClick={() => {
+              searchBox.current?.focus();
+              searchBox.current?.setSelectionRange(query.length, query.length);
+            }}>
+            Edit title or artist
+          </button> or try Videos.
+        </p>
+      )}
+
       {results.length > 0 && (
         <ul className="rounded-2xl border border-slate-800 bg-slate-900/80 divide-y divide-slate-800 overflow-hidden">
-          {results.map(item => {
+          {(expanded ? results : results.slice(0, initialCount)).map((item, index) => {
             const selected = selection?.id === item.videoId;
             const loading = selected && !selection.error;
             const time = `${Math.floor(item.duration / 60)}:${String(item.duration % 60).padStart(2, '0')}`;
             return (
               <li key={item.videoId}>
-                <button type="button" disabled={loading} onClick={() => select(item)}
+                <button type="button" autoFocus={index === initialCount} disabled={loading} onClick={() => select(item)}
                   className="flex items-center gap-3 w-full p-3 text-left cursor-pointer hover:bg-slate-800 focus-visible:outline-offset-[-3px] disabled:bg-indigo-500/10">
                   <img src={`https://i.ytimg.com/vi/${item.videoId}/mqdefault.jpg`} alt=""
                     className={`h-12 rounded-lg bg-slate-800 object-cover shrink-0 ${kind === 'songs' ? 'w-12' : 'w-20'}`} />
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm font-semibold text-slate-100 line-clamp-2 break-words">{item.title}</span>
-                    <span className="block text-xs text-slate-400 mt-1 truncate">
-                      {loading ? <span role="status" className="text-indigo-300">Finding synced lyrics…</span> : item.byline}
+                    <span className="block text-sm text-slate-300 mt-1 break-words">{item.byline}</span>
+                    <span className="flex flex-wrap gap-x-2 text-xs font-medium">
+                      {item.artistMatch && <span className="text-indigo-300">Artist match</span>}
+                      {item.version && <span className="capitalize text-amber-200">{item.version}</span>}
+                      {loading ? <span role="status" className="text-indigo-300">Finding synced lyrics…</span>
+                        : item.synced === true ? <span className="text-emerald-300">Synced lyrics found</span>
+                        : item.synced === false && <span className="text-slate-400">No synced match</span>}
                     </span>
                   </span>
                   <span className="text-xs text-slate-400 tabular-nums">{time}</span>
@@ -184,6 +216,12 @@ export function MusicSearch({ apiUrl, onImportLink, onSelect }: MusicSearchProps
             );
           })}
         </ul>
+      )}
+      {!expanded && remaining > 0 && (
+        <button type="button" className="w-full py-2 text-sm font-semibold text-indigo-300 hover:underline cursor-pointer"
+          onClick={() => setExpanded(true)}>
+          Show {remaining} more {remaining === 1 ? 'recording' : 'recordings'}
+        </button>
       )}
     </div>
   );

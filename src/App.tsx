@@ -278,7 +278,7 @@ export function App() {
 
   useEffect(() => {
     if (view === 'workspace' && project) saveCurrentProgress();
-  }, [project, view, mode, difficulty, playbackSecond, activeCueIndex, playerState, score, totalAttempts,
+  }, [project, view, mode, difficulty, playbackSpeed, playbackSecond, activeCueIndex, playerState, score, totalAttempts,
       correctAnswers, completedCueIds, partialAnswer, mistakes, exerciseLockedCueId, saveCurrentProgress]);
 
   useEffect(() => {
@@ -699,7 +699,7 @@ export function App() {
                   </div>
                 )}
                 <div className={exercise
-                  ? `grid items-start lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4 lg:gap-6 ${isFocusMode ? 'w-full max-w-7xl mx-auto my-auto' : ''}`
+                  ? `grid items-start lg:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4 lg:gap-6 ${isFocusMode ? 'w-full max-w-7xl mx-auto my-auto' : ''}`
                   : isFocusMode
                   ? 'flex-1 max-w-4xl mx-auto w-full py-2 space-y-6 flex flex-col justify-center'
                   : 'space-y-6'}>
@@ -707,8 +707,10 @@ export function App() {
                     key={project.updatedAt}
                     videoId={project.youtubeVideoId}
                     onStateChange={(st) => setPlayerState(st)}
+                    onPlaybackRateChange={setPlaybackSpeed}
                     onReady={(adapter) => {
                       playerAdapterRef.current = adapter;
+                      if (playbackSpeed !== 1) adapter.setPlaybackRate(playbackSpeed);
                       if (currentTimeMs > 0) {
                         adapter.seekTo(currentTimeMs / 1000);
                         adapter.pause();
@@ -723,13 +725,11 @@ export function App() {
                       currentCue={currentCue}
                       isPlaying={playerState === 'playing'}
                       subtitlesVisible={subtitlesVisible}
-                      playbackSpeed={playbackSpeed}
                       onTogglePlay={handleTogglePlay}
                       onToggleSubtitles={() => setSubtitlesVisible(!subtitlesVisible)}
                       onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
                       onPrevLine={handlePrevLine}
                       onNextLine={handleNextLine}
-                      onChangeSpeed={handleChangeSpeed}
                     />
                   )}
 
@@ -747,7 +747,7 @@ export function App() {
                   )}
 
                   {exercise && (
-                    <div ref={exercisePanel} className={`min-w-0 space-y-2 ${isFocusMode ? 'scroll-mt-2' : 'scroll-mt-28'}`}>
+                    <div ref={exercisePanel} className={`lg:col-start-2 lg:row-start-1 lg:row-span-2 min-w-0 space-y-2 ${isFocusMode ? 'scroll-mt-2' : 'scroll-mt-28'}`}>
                       {!quizComplete && (
                         <p className="text-xs font-semibold text-indigo-300">
                           Question {Math.max(1, pendingIndex + (showPending ? 1 : 0))} of {mergedCues.length}
@@ -790,8 +790,7 @@ export function App() {
                       )}
                     </div>
                   )}
-                </div>
-                {!isFocusMode && (
+
                   <LineRepeatControls
                     currentCue={currentCue}
                     disablePrevious={exercise}
@@ -805,7 +804,7 @@ export function App() {
                     onNextLine={handleNextLine}
                     onChangeSpeed={handleChangeSpeed}
                   />
-                )}
+                </div>
               </div>
 
               {/* Right Column: Synchronized Transcript */}

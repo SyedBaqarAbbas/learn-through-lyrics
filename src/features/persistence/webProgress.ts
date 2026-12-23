@@ -10,6 +10,7 @@ export function captureProgress(): SavedProjectProgress | undefined {
   return {
     projectId: state.project.id,
     mode: state.mode,
+    playbackSpeed: state.playbackSpeed,
     difficulty: state.difficulty,
     activeCueIndex: state.activeCueIndex,
     currentTimeMs: state.currentTimeMs,
@@ -31,6 +32,7 @@ export function openLesson(project: VideoProject, saved?: SavedProjectProgress) 
   store.setProject(project);
   const progress = saved?.projectId === project.id && progressSchema.safeParse(saved);
   if (!progress || !progress.success) {
+    store.setPlaybackSpeed(1);
     store.setMode('watch');
     store.setDifficulty('intermediate');
     return;
@@ -50,6 +52,7 @@ export function openLesson(project: VideoProject, saved?: SavedProjectProgress) 
 
   useLearningStore.setState({
     mode, difficulty, score, totalAttempts, correctAnswers,
+    playbackSpeed: progress.data.playbackSpeed ?? 1,
     completedCueIds: completed,
     mistakes: mistakes ?? [],
     partialAnswer: partial,

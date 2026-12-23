@@ -53,6 +53,14 @@ describe('TV quiz rounds', () => {
     expect(questionIndex(finishQuestion(submit(last, repeated, 1, answer), repeated), repeated)).toBe(-1);
   });
 
+  it('resumes after a solved question when leaving before the clip ends', () => {
+    const rounds = restoreRounds(undefined, cues);
+    rounds.typing = submit(rounds.typing, cues, 0, answer);
+    const restored = restoreRounds({ ...saved, mode: 'typing', rounds }, cues);
+    expect(questionIndex(restored.typing, cues)).toBe(1);
+    expect(questionIndex(restored['multiple-choice'], cues)).toBe(0);
+  });
+
   it('restores old totals and resolves simultaneous timestamps by index', () => {
     const lines = cues.map(c => ({ ...c, startMs: 0 }));
     const r = restoreRounds({ ...saved, activeCueIndex: 3, currentTimeMs: 0 }, lines)['multiple-choice'];

@@ -88,7 +88,7 @@ test('invalid backups leave a saved quiz intact and allow an immediate retry on 
   const restore = (text: string) => page.getByLabel('Restore Backup (.json)').setInputFiles({
     name: 'lesson.json', mimeType: 'application/json', buffer: Buffer.from(text),
   });
-  const original = page.getByRole('button', { name: `Open ${backup.project.title}` });
+  const original = page.getByRole('button', { name: `Open ${backup.project.tracks[0].filename}` });
   const changed = { ...backup.project, title: 'Another lesson' };
   for (const text of ['{}', '{', JSON.stringify({ ...backup, project: changed, version: 2 })]) {
     const warning = page.waitForEvent('dialog').then(async dialog => {
@@ -165,7 +165,7 @@ test('restoring an older quiz lets learners cancel, keep both or replace local p
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await page.reload();
   await expect(cards).toHaveCount(2);
-  await cards.getByText(project.title, { exact: true }).click();
+  await cards.getByText(project.tracks[0].filename, { exact: true }).click();
   await expectPartial(page, rejection);
 
   await restore();
@@ -176,7 +176,7 @@ test('restoring an older quiz lets learners cancel, keep both or replace local p
   await cards.getByText(/restored/i).click();
   await expect(results).toBeVisible();
   await page.reload();
-  await cards.getByText(project.title, { exact: true }).click();
+  await cards.getByText(project.tracks[0].filename, { exact: true }).click();
   await expectPartial(page, rejection);
 
   await restore();
@@ -185,7 +185,24 @@ test('restoring an older quiz lets learners cancel, keep both or replace local p
   await page.reload();
   await expect(cards).toHaveCount(3);
   await expect(cards.getByText('Other lesson')).toBeVisible();
-  await cards.getByText(project.title, { exact: true }).click();
+  await cards.getByText(project.tracks[0].filename, { exact: true }).click();
   await expect(page.getByRole('combobox')).toHaveValue('intermediate');
   await expect(results).toBeVisible();
+});
+
+test('mobile Home shows and resumes the unfinished blank for the right track', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const rejection = await partialQuiz(page);
+  await page.reload();
+  const resume = page.getByRole('button', { name: /^Continue/ });
+  await expect(resume).toBeInViewport();
+  await expect(resume).toContainText('rain.csv');
+  await expect(resume).toContainText('Multiple Choice');
+  await expect(resume).toContainText('Question 2 of 2');
+  await expect(resume).toContainText('Blank 2');
+  await expect(resume).toContainText('1 to review');
+  await expect(page.getByRole('button', { name: /paste link/i })).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await resume.click();
+  await expectPartial(page, rejection);
 });

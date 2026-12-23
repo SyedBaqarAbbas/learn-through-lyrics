@@ -28,7 +28,8 @@ import {
   exportProjectToJson,
   clearAllLocalData,
 } from './features/persistence/db';
-import { captureProgress, openLesson } from './features/persistence/webProgress';
+import { homeLibrary, lessonIdentity, type HomeLibrary } from './features/persistence/home';
+import { captureProgress, openLesson, webExercise } from './features/persistence/webProgress';
 import { CopyrightNoticeModal } from './components/CopyrightNoticeModal';
 import { LegalDisclaimerBanner } from './components/LegalDisclaimerBanner';
 import {
@@ -47,7 +48,9 @@ import { useLessonNavigation } from './useLessonNavigation';
 export function App() {
   const [playerError, setPlayerError] = useState<string | null>(null);
   const [pendingVideo, setPendingVideo] = useState<ProjectVideo | null>(null);
-  const [recentProjects, setRecentProjects] = useState<VideoProject[]>([]);
+  const [library, setLibrary] = useState<HomeLibrary>();
+  const resume = library?.resume;
+  const identity = resume && lessonIdentity(resume);
   const [conflict, setConflict] = useState<{ local: Snapshot; backup: Snapshot } | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
   const [isFocusMode, setIsFocusMode] = useState<boolean>(false);
@@ -94,19 +97,19 @@ export function App() {
   } = useLearningStore();
   const [view, setView] = useLessonNavigation(Boolean(project));
 
-  // Load saved projects on initial render
+  // Refresh saved attempts whenever the learner returns Home
   const refreshProjects = useCallback(async () => {
     try {
       const list = await getAllProjects();
-      setRecentProjects(list);
+      setLibrary(await homeLibrary(list, webExercise));
     } catch {
       // IndexedDB fallback
     }
   }, []);
 
   useEffect(() => {
-    refreshProjects();
-  }, [refreshProjects]);
+    if (view === 'home') refreshProjects();
+  }, [refreshProjects, view]);
 
   // Browser navigation can leave a lesson with an overlay open.
   useEffect(() => {
@@ -140,7 +143,6 @@ export function App() {
     setPlayerError(null);
     openLesson(newProject);
     setView('workspace');
-    refreshProjects();
   };
 
   const resumeProject = async (selected: VideoProject) => {
@@ -602,8 +604,17 @@ export function App() {
         {/* Keep the search form and results ready for Cancel and browser Back. */}
         <Activity mode={view === 'home' ? 'visible' : 'hidden'}>
           <div className="space-y-6 sm:space-y-8 py-1 sm:py-6">
+            {resume && identity && (
+              <button type="button" onClick={() => handleSelectRecentProject(resume)}
+                className="block w-full max-w-3xl mx-auto rounded-2xl border border-indigo-500/60 bg-indigo-950/70 p-4 text-left hover:bg-indigo-900 focus-visible:ring-2 focus-visible:ring-indigo-300">
+                <span className="block text-sm font-bold text-indigo-300">Continue</span>
+                <span className="block text-xl font-bold wrap-anywhere">{identity.title}</span>
+                <span className="block text-sm text-slate-300 wrap-anywhere">{identity.language} · {identity.detail}</span>
+                <span className="block mt-2 font-semibold">{library.statuses.get(resume.id)?.text}</span>
+              </button>
+            )}
             <div className="text-center space-y-3 sm:space-y-4 max-w-3xl mx-auto">
-              <h1 className="text-[22px] sm:text-4xl text-balance font-black text-slate-100 tracking-tight leading-tight">
+              <h1 className={resume ? "sr-only" : "text-[22px] sm:text-4xl text-balance font-black text-slate-100 tracking-tight leading-tight"}>
                 Master Any Language Through <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">Song Lyrics & Videos</span>
               </h1>
               <ProjectStarter onImport={startImport} onCreate={openSearchResult} />
@@ -612,7 +623,8 @@ export function App() {
 
             {/* Recent Projects Section */}
             <RecentProjectsList
-              projects={view === 'home' ? recentProjects : []}
+              projects={view === 'home' ? library?.projects ?? [] : []}
+              statuses={library?.statuses}
               onSelectProject={handleSelectRecentProject}
               onNewAttempt={async selected => {
                 try {
@@ -995,7 +1007,7 @@ export function App() {
               <span>Restore Backup</span>
               <input type="file" aria-label="Restore Backup (.json)" accept=".json" onChange={handleJsonImport} className="sr-only" />
             </label>
-            {recentProjects.length > 0 && (
+            {!!library?.projects.length && (
               <button
                 onClick={async () => {
                   if (confirm('Clear all lessons, progress and settings saved in this browser?')) {

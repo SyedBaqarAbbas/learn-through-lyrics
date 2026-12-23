@@ -1,9 +1,11 @@
+import { lessonIdentity, type HomeStatus } from './home';
 import React from 'react';
 import type { VideoProject } from '../../types/transcript';
 import { PlayIcon, TrashIcon, DownloadIcon, YoutubeIcon } from '../../components/icons';
 
 interface RecentProjectsListProps {
   projects: VideoProject[];
+  statuses?: Map<string, HomeStatus>;
   onSelectProject: (project: VideoProject) => void;
   onNewAttempt?: (project: VideoProject) => void;
   onDeleteProject: (projectId: string) => void;
@@ -13,6 +15,7 @@ interface RecentProjectsListProps {
 
 export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
   projects,
+  statuses,
   onSelectProject,
   onNewAttempt,
   onDeleteProject,
@@ -43,11 +46,9 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
           const group = attempts.get(proj.youtubeVideoId)!;
           const attempt = group.length > 1 ? `Attempt ${group.length - group.indexOf(proj)}` : '';
           const track = proj.tracks[0];
-          const lineCount = track?.cues.length ?? 0;
-          const langName = track?.format === 'lrc' && track.languageCode === 'und'
-            ? 'Synced lyrics' : track?.languageName || 'Subtitles';
-          const title = proj.title || `YouTube Video (${proj.youtubeVideoId})`;
-          const filename = track?.format === 'lrc' ? '' : track?.filename;
+          const lineCount = track?.cues.length || 0;
+          const { language, title, detail } = lessonIdentity(proj);
+          const status = statuses?.get(proj.id);
           const thumbUrl = `https://img.youtube.com/vi/${proj.youtubeVideoId}/hqdefault.jpg`;
 
           return (
@@ -80,19 +81,20 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectProject(proj)}
-                      aria-label={`Open ${title}${filename ? `, ${filename}` : ''}${attempt ? `, ${langName}, ${attempt}` : ''}`}
-                      className="block w-full text-left truncate cursor-pointer after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-indigo-400"
+                      aria-label={`Open ${title}${detail ? `, ${detail}` : ''}${attempt ? `, ${language}, ${attempt}` : ''}`}
+                      className="block w-full text-left wrap-anywhere cursor-pointer after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-indigo-400"
                     >
                       {title}
                     </button>
                   </h4>
-                  {filename && <p className="text-xs text-slate-400 truncate" title={filename}>{filename}</p>}
+                  {detail && <p className="text-xs text-slate-400 wrap-anywhere" title={detail}>{detail}</p>}
                   <p className="text-xs text-slate-400 mt-1 flex flex-wrap items-center gap-2">
                     <span className="px-2 py-0.5 bg-indigo-950 text-indigo-300 rounded-md font-medium text-[11px] border border-indigo-500/30">
-                      {langName}
+                      {language}
                     </span>
                     {attempt && <span>{attempt}</span>}
                     <span>{lineCount} {lineCount === 1 ? 'line' : 'lines'}</span>
+                    {status && <span>{status.text}</span>}
                   </p>
                 </div>
 

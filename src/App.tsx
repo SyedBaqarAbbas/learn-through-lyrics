@@ -135,12 +135,15 @@ export function App() {
     refreshProjects();
   };
 
-  // Handle selecting recent project
+  const resumeProject = async (selected: VideoProject) => {
+    const saved = await getProgress(selected.id);
+    openLesson(selected, saved);
+    setView('workspace');
+  };
+
   const handleSelectRecentProject = async (selected: VideoProject) => {
     try {
-      const saved = await getProgress(selected.id);
-      openLesson(selected, saved);
-      setView('workspace');
+      await resumeProject(selected);
     } catch {
       alert('Could not load saved progress. Please try opening the lesson again.');
     }
@@ -153,7 +156,7 @@ export function App() {
       return candidate.youtubeVideoId === video.youtubeVideoId &&
         existing?.id === track.id && existing.languageCode === track.languageCode;
     });
-    if (saved) await handleSelectRecentProject(saved);
+    if (saved) await resumeProject(saved);
     else await createProject(video, track);
   };
 

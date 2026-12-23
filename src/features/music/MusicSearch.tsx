@@ -96,7 +96,7 @@ export function MusicSearch({ apiUrl, onImportLink, onSelect }: MusicSearchProps
     try {
       await onSelect(item, track);
     } catch {
-      if (!signal.aborted) setSelection({ id, error: 'Couldn’t save this project. Check browser storage and try again.' });
+      if (!signal.aborted) setSelection({ id, error: 'Couldn’t open this lesson. Check browser storage and select the track to retry.' });
     }
   }
 

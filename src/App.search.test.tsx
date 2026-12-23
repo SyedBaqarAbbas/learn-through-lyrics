@@ -71,3 +71,37 @@ it('resumes a partial typing quiz from search and keeps attempts and languages s
   expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(3);
   expect(screen.getByText('French')).toBeVisible();
 }, 15000);
+
+it('lets the same search result retry when saved progress fails to load', async () => {
+  const saved: VideoProject = {
+    id: 'saved', title: 'Saved lesson', youtubeVideoId: song.videoId,
+    youtubeUrl: `https://youtu.be/${song.videoId}`, tracks: [{ ...track, format: 'lrc' }],
+    createdAt: '2026-01-01', updatedAt: '2026-01-01',
+  };
+  vi.spyOn(db, 'getAllProjects').mockResolvedValue([saved]);
+  const getProgress = vi.spyOn(db, 'getProgress').mockResolvedValue(undefined);
+  vi.spyOn(db, 'saveProgress').mockResolvedValue(undefined);
+  vi.stubGlobal('alert', vi.fn());
+  vi.stubGlobal('scrollTo', vi.fn());
+  vi.stubGlobal('fetch', async (url: string) => Response.json(url.includes('/search?') ? [song] : track));
+
+  render(<App />);
+  const recent = await screen.findByRole('button', { name: /^Open Saved lesson/ });
+  getProgress.mockRejectedValueOnce(new Error('Read failed'));
+  await act(async () => { fireEvent.click(recent); });
+  expect(alert).toHaveBeenCalledWith(expect.stringContaining('Could not load saved progress'));
+  vi.mocked(alert).mockClear();
+
+  const input = screen.getByRole('searchbox');
+  fireEvent.change(input, { target: { value: song.title } });
+  fireEvent.submit(input.closest('form')!);
+  const result = await screen.findByRole('button', { name: /^Test Song/ });
+  getProgress.mockRejectedValueOnce(new Error('Read failed'));
+  fireEvent.click(result);
+  expect(await screen.findByRole('alert')).toHaveTextContent(/retry/);
+  expect(alert).not.toHaveBeenCalled();
+  expect(result).toBeEnabled();
+  fireEvent.click(result);
+  expect(await screen.findByRole('heading', { name: saved.title, level: 2 })).toBeVisible();
+  expect(useLearningStore.getState().project?.id).toBe(saved.id);
+});

@@ -12,12 +12,14 @@ import { MultipleChoiceMode } from './features/exercises/MultipleChoiceMode';
 import { TypingMode } from './features/exercises/TypingMode';
 import { LineRepeatControls, CUE_REPLAY_LEAD_IN_MS } from './features/exercises/LineRepeatControls';
 import { mergeShortCues } from './features/exercises/mergeShortCues';
+import { RestoreDialog, type Snapshot } from './features/persistence/RestoreDialog';
 import { RecentProjectsList } from './features/persistence/RecentProjectsList';
 import type { VideoPlayerAdapter } from './types/player';
 import type { VideoProject, SubtitleTrack, SubtitleCue } from './types/transcript';
 import {
   saveProject,
   getAllProjects,
+  getProjectById,
   deleteProject,
   saveProgress,
   getProgress,
@@ -44,6 +46,7 @@ import { useLessonNavigation } from './useLessonNavigation';
 export function App() {
   const [pendingVideo, setPendingVideo] = useState<ProjectVideo | null>(null);
   const [recentProjects, setRecentProjects] = useState<VideoProject[]>([]);
+  const [conflict, setConflict] = useState<{ local: Snapshot; backup: Snapshot } | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
   const [isFocusMode, setIsFocusMode] = useState<boolean>(false);
   const [pendingDifficulty, setPendingDifficulty] = useState<DifficultyLevel | null>(null);
@@ -156,25 +159,43 @@ export function App() {
     refreshProjects();
   };
 
-  // Handle JSON file import
-  const handleJsonImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const restoreBackup = async ({ project, progress }: Snapshot, choice: 'both' | 'replace') => {
+    setConflict(null);
+    if (choice === 'both') {
+      const id = `proj-${project.youtubeVideoId}-restored-${Date.now()}`;
+      project = { ...project, id, title: `${project.title || project.youtubeVideoId} (restored)` };
+      if (progress) progress = { ...progress, projectId: id };
+    }
+    try {
+      await saveProject(project);
+      openLesson(project, progress);
+      setView('workspace');
+      refreshProjects();
+    } catch {
+      alert('Could not restore this backup. Please try again.');
+    }
+  };
+
+  const handleJsonImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      try {
-        const text = event.target?.result as string;
-        const { project: importedProj, progress } = importProjectFromJson(text);
-        await saveProject(importedProj);
-        openLesson(importedProj, progress);
-        setView('workspace');
-        refreshProjects();
-      } catch (err) {
-        alert(err instanceof Error ? err.message : 'Failed to import JSON project.');
+    e.target.value = '';
+    try {
+      const backup = importProjectFromJson(await file.text());
+      const existing = await getProjectById(backup.project.id);
+      if (existing) {
+        const saved = await getProgress(existing.id);
+        resumeOnCancel.current = useLearningStore.getState().playerState === 'playing';
+        if (resumeOnCancel.current) playerAdapterRef.current?.pause();
+        const current = captureProgress();
+        const progress = current?.projectId === existing.id && view === 'workspace' ? current : saved;
+        setConflict({ local: { project: existing, progress }, backup });
+        return;
       }
-    };
-    reader.readAsText(file);
+      await restoreBackup(backup, 'replace');
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Failed to import JSON project.');
+    }
   };
 
   const activeTrack = getActiveTrack();
@@ -835,6 +856,17 @@ export function App() {
           </div>
         )}
       </main>
+
+      {conflict && (
+        <RestoreDialog
+          {...conflict}
+          onCancel={() => {
+            setConflict(null);
+            if (resumeOnCancel.current) playerAdapterRef.current?.play();
+          }}
+          onRestore={choice => restoreBackup(conflict.backup, choice)}
+        />
+      )}
 
       {/* Restart confirmation, including changes to the difficulty */}
       {showDifficultyConfirmModal && (

@@ -74,6 +74,14 @@ for (const Mode of [TypingMode, MultipleChoiceMode]) {
       }
     });
 
+    it('keeps a standalone word in a spaced language a word exercise', () => {
+      const submit = practice(['sun'], 'en');
+      expect(screen.queryByText(/whole phrase/i)).toBeNull();
+      if (Mode === TypingMode) expect(screen.getByRole('textbox', { name: 'Type missing word' })).toBeVisible();
+      solve('sun');
+      expect(submit).toHaveBeenCalledWith(true);
+    });
+
     it('keeps spaced words and punctuation intact', () => {
       const submit = practice(['We sing together!'], 'en');
       expect(screen.getByText('____').closest('p')?.textContent).toBe('____ sing together!');

@@ -270,7 +270,7 @@ export function generateMultipleChoiceQuestion(
     maskedText,
     words: rawWords,
     separators,
-    isPhrase: rawWords.length === 1,
+    isPhrase: segmenter !== undefined && rawWords.length === 1,
     targetWord: firstItem.targetWord,
     targetWordIndex: firstItem.wordIndex,
     options: firstItem.options,

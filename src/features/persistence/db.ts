@@ -2,6 +2,7 @@ import { openDB } from 'idb';
 import type { DBSchema, IDBPDatabase } from 'idb';
 import type { MistakeRecord, PartialAnswer } from '../../stores/useLearningStore';
 import { subtitleTrackSchema, type VideoProject } from '../../types/transcript';
+import { PLAYBACK_SPEEDS } from '../../types/player';
 import { z } from 'zod';
 
 export interface SavedProjectProgress {
@@ -10,6 +11,7 @@ export interface SavedProjectProgress {
   difficulty: string;
   activeCueIndex: number;
   currentTimeMs: number;
+  playbackSpeed?: number;
   score: number;
   totalAttempts: number;
   correctAnswers: number;
@@ -122,6 +124,7 @@ export const progressSchema = z.object({
   difficulty: z.enum(['beginner', 'intermediate', 'advanced', 'expert']),
   activeCueIndex: z.int().min(-1),
   currentTimeMs: z.number().nonnegative(),
+  playbackSpeed: z.literal(PLAYBACK_SPEEDS).optional().catch(1),
   score: z.int().nonnegative(),
   totalAttempts: z.int().nonnegative(),
   correctAnswers: z.int().nonnegative(),

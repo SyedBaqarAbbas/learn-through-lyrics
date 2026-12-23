@@ -6,6 +6,8 @@ import { generateMultipleChoiceQuestion } from './exerciseGenerator';
 import { normalizeText } from '../transcripts/subtitleParser';
 import { RotateCcwIcon, CheckIcon, AlertCircleIcon, ArrowRightIcon } from '../../components/icons';
 
+const graphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter() : null;
+
 interface TypingModeProps {
   currentCue: SubtitleCue | null;
   allCues: SubtitleCue[];
@@ -85,6 +87,9 @@ export const TypingMode: React.FC<TypingModeProps> = ({
 
   const { targetWord } = activeItem;
   const showHint = !isAnswered && difficulty !== 'expert' && (difficulty === 'beginner' || attempts > 0);
+  const characters = graphemes
+    ? Array.from(graphemes.segment(targetWord), part => part.segment)
+    : Array.from(targetWord);
   const progress = question.items.length > 1
     ? `Blank ${activeBlankIndex + 1} of ${question.items.length}`
     : 'Type the missing word';
@@ -212,7 +217,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
                   <span className="text-amber-300 wrap-anywhere">
                     {revealed
                       ? <>Type <strong>{targetWord}</strong> to continue.</>
-                      : <>Starts with <strong>{targetWord[0]}</strong> ({targetWord.length} letters)</>}
+                      : <>Starts with <strong>{characters[0]}</strong> ({characters.length} {characters.length === 1 ? 'character' : 'characters'})</>}
                   </span>
                 )}
               </>

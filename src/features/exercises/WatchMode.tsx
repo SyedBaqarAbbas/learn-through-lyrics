@@ -97,7 +97,7 @@ export const WatchMode: React.FC<WatchModeProps> = ({
         </div>
 
         {/* Speed Selector & Subtitle Toggle */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {/* Subtitle Toggle */}
           <button
             onClick={onToggleSubtitles}
@@ -113,7 +113,7 @@ export const WatchMode: React.FC<WatchModeProps> = ({
           </button>
 
           {/* Speed Selector */}
-          <div className="flex items-center gap-1 bg-slate-950/80 p-1 rounded-xl border border-slate-800">
+          <div className="flex flex-wrap items-center gap-1 bg-slate-950/80 p-1 rounded-xl border border-slate-800">
             <span className="text-[11px] text-slate-400 px-2 font-medium">Speed:</span>
             {SPEED_OPTIONS.map((speed) => (
               <button

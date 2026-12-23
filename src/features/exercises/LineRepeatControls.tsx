@@ -30,7 +30,7 @@ export const LineRepeatControls: React.FC<LineRepeatControlsProps> = ({
   return (
     <div className={`p-4 bg-slate-900/80 border border-slate-800 rounded-2xl shadow-lg flex flex-wrap items-center justify-between gap-3 text-sm ${className}`}>
       {/* Replay Modes */}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-semibold text-slate-400 flex items-center gap-1.5 mr-1">
           <RepeatIcon className="w-4 h-4 text-indigo-400" />
           <span>Line Repeat:</span>
@@ -88,7 +88,7 @@ export const LineRepeatControls: React.FC<LineRepeatControlsProps> = ({
       </div>
 
       {/* Prev / Next & Slow Speed Controls */}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
           <span className="text-[11px] text-slate-400 px-1.5">Speed:</span>
           {[0.5, 0.75, 1.0, 1.25].map((speed) => (

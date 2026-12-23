@@ -91,3 +91,12 @@ test('an unavailable lyrics service leaves search results available for retry', 
   await result.click();
   await expect(page.getByRole('heading', { name: projectTitle })).toBeVisible();
 });
+
+test('selecting a result on a phone opens at the top of a workspace that fits the screen', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 600 });
+  await page.route('**/api/music/lyrics?*', route => route.fulfill({ json: track }));
+  await page.getByRole('button', { name: /Test Song/ }).click();
+  await expect(page.getByRole('heading', { name: projectTitle })).toBeInViewport();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(375);
+});

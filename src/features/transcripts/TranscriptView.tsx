@@ -40,14 +40,15 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
 
   // Auto-scroll active cue into view when activeCueIndex changes
   useEffect(() => {
-    if (activeCueRef.current && listContainerRef.current) {
-      if (typeof activeCueRef.current.scrollIntoView === 'function') {
-        activeCueRef.current.scrollIntoView({
-          behavior: 'smooth',
-          block: 'nearest',
-          inline: 'nearest',
-        });
-      }
+    const list = listContainerRef.current;
+    const cue = activeCueRef.current;
+    if (!list || !cue) return;
+    // Only move the transcript. Scrolling the document can hide the player on mobile.
+    const bounds = list.getBoundingClientRect();
+    const line = cue.getBoundingClientRect();
+    if (line.top < bounds.top || line.bottom > bounds.bottom) {
+      const top = line.top < bounds.top ? line.top - bounds.top : line.bottom - bounds.bottom;
+      list.scrollBy({ top, behavior: 'smooth' });
     }
   }, [activeCueIndex]);
 

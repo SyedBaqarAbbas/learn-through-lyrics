@@ -96,6 +96,11 @@ export function App() {
     refreshProjects();
   }, [refreshProjects]);
 
+  // Opening a result further down the list should still reveal the player.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [view]);
+
   const startImport = (video: ProjectVideo) => {
     setPendingVideo(video);
     setView('import');
@@ -489,7 +494,7 @@ export function App() {
       <header className="sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-slate-800/80 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-xl">
         <div
           onClick={() => setView('home')}
-          className="flex items-center gap-3 cursor-pointer group"
+          className="flex items-center gap-3 cursor-pointer group shrink-0"
         >
           <div className="p-2 bg-gradient-to-tr from-indigo-600 to-purple-600 rounded-xl text-white shadow-lg shadow-indigo-600/30 group-hover:scale-105 transition">
             <YoutubeIcon className="w-5 h-5" />
@@ -506,7 +511,7 @@ export function App() {
         </div>
 
         {/* Action Controls & Navigation */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap justify-end items-center gap-1.5 lg:gap-3">
           <a
             href="https://syedbaqarabbas.github.io/learn-through-lyrics/docs/"
             target="_blank"
@@ -527,6 +532,7 @@ export function App() {
             <>
               <button
                 onClick={() => startImport(project)}
+                aria-label="Import Subtitles"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold transition cursor-pointer"
               >
                 <SubtitlesIcon className="w-4 h-4 text-indigo-400" />
@@ -614,10 +620,10 @@ export function App() {
         {view === 'workspace' && project && (
           <div className="space-y-6">
             {/* Top Workspace Header Bar */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 bg-slate-900/80 border border-slate-800 rounded-2xl shadow-lg">
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 p-4 bg-slate-900/80 border border-slate-800 rounded-2xl shadow-lg">
               <div className="flex items-center justify-between gap-4 flex-1 min-w-0">
                 <div className="min-w-0">
-                  <h2 className="text-base font-bold text-slate-100 truncate max-w-xl">
+                  <h2 className="text-base font-bold text-slate-100 line-clamp-2 wrap-anywhere">
                     {project.title || `YouTube Video (${project.youtubeVideoId})`}
                   </h2>
                   <p className="text-xs text-slate-400 mt-0.5">
@@ -627,7 +633,7 @@ export function App() {
 
                 <button
                   onClick={() => handleExportProject(project)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-indigo-300 rounded-xl text-xs font-semibold border border-slate-700/80 transition cursor-pointer shrink-0"
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-indigo-300 rounded-xl text-xs font-semibold border border-slate-700/80 transition cursor-pointer shrink-0"
                   title="Download project as a .json backup file"
                 >
                   <DownloadIcon className="w-3.5 h-3.5 text-indigo-400" />
@@ -653,7 +659,7 @@ export function App() {
               </div>
 
               {/* Difficulty selector & Focus Mode button for workspace */}
-              <div className="flex items-center gap-3 text-xs">
+              <div className="flex flex-wrap items-center gap-3 text-xs">
                 {(mode === 'multiple-choice' || mode === 'typing') && (
                   <div className="flex items-center gap-1.5">
                     <span className="text-slate-400 font-medium">Difficulty:</span>

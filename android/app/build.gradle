@@ -1,0 +1,34 @@
+plugins {
+    id 'com.android.application' version '8.7.3'
+}
+
+android {
+    namespace 'dev.learningthroughlyrics.tv'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'dev.learningthroughlyrics.tv'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets.main.assets.srcDir '../../dist-tv'
+}
+
+def buildTv = tasks.register('buildTv', Exec) {
+    workingDir '../..'
+    commandLine 'npm', 'run', 'build:tv'
+    inputs.files(fileTree('../../src'), '../../tv.html', '../../vite.config.ts',
+                 '../../package-lock.json', '../../package.json', '../../tsconfig.tv.json')
+    outputs.dir '../../dist-tv'
+}
+preBuild.dependsOn buildTv
+
+dependencies {
+    implementation 'com.google.zxing:core:3.5.3'
+    testImplementation 'junit:junit:4.13.2'
+}

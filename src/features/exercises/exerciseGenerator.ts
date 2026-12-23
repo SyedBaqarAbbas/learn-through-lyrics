@@ -40,8 +40,8 @@ export function createPRNG(seed: number) {
  */
 export function cleanTargetWord(rawWord: string): string {
   if (!rawWord) return '';
-  const normalized = rawWord.replace(/[’'`]/g, "'");
-  const cleaned = normalized.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+  const normalized = rawWord.normalize('NFC').replace(/[’'`]/g, "'");
+  const cleaned = normalized.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}\p{M}]+$/gu, '');
   return cleaned || normalized;
 }
 
@@ -86,7 +86,7 @@ export function extractTranscriptVocabulary(cues: SubtitleCue[]): string[] {
     const rawWords = cue.text.trim().split(/\s+/).filter(Boolean);
     for (const rawWord of rawWords) {
       const cleaned = cleanTargetWord(rawWord);
-      if (cleaned.length > 0) {
+      if (/[\p{L}\p{N}]/u.test(cleaned)) {
         vocabSet.add(cleaned);
       }
     }
@@ -99,6 +99,67 @@ export function extractTranscriptVocabulary(cues: SubtitleCue[]): string[] {
  */
 export function getDistractorCount(): number {
   return 3;
+}
+
+// Small lessons may have fewer than four distinct words in the target script.
+// Use these only after exhausting the transcript, never as a competing word list.
+const alternatives: [RegExp, string[]][] = [
+  [/\p{Script=Latin}/u, ['love', 'time', 'know', 'sound', 'think', 'come', 'light']],
+  [/\p{Script=Hangul}/u, ['사랑해요', '기다려요', '괜찮아요', '고마워요', '기억해요']],
+  [/\p{Script=Arabic}/u, ['سلام', 'دنیا', 'نور', 'سفر', 'صبح']],
+  [/\p{Script=Devanagari}/u, ['मैं', 'तुम', 'सपना', 'दिल', 'रात']],
+  [/\p{Script=Hiragana}/u, ['こころ', 'うた', 'そら', 'ゆめ']],
+  [/\p{Script=Katakana}/u, ['ココロ', 'ウタ', 'ソラ', 'ユメ']],
+  [/\p{Script=Han}/u, ['天空', '明天', '世界', '時間']],
+  [/\p{Script=Cyrillic}/u, ['свет', 'сердце', 'время', 'слово']],
+  [/\p{Script=Hebrew}/u, ['אור', 'לב', 'זמן', 'חלום']],
+  [/\p{Script=Greek}/u, ['φως', 'χρόνος', 'καρδιά', 'όνειρο']],
+  [/\p{Script=Bengali}/u, ['আলো', 'প্রেম', 'আকাশ', 'স্বপ্ন']],
+  [/\p{Script=Tamil}/u, ['ஒளி', 'காதல்', 'வானம்', 'கனவு']],
+  [/\p{Script=Thai}/u, ['แสง', 'เวลา', 'รัก', 'ฝัน']],
+  [/^\p{N}+$/u, ['1', '2', '3', '4']],
+];
+
+function distractorsFor(target: string, vocabulary: string[], random: () => number): string[] {
+  const family = alternatives.find(([script]) => script.test(target));
+  const seen = new Set([normalizeText(target)]);
+  const similar: string[] = [];
+  const other: string[] = [];
+  const fallback: string[] = [];
+  function add(word: string, pool: string[]) {
+    const key = normalizeText(word);
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    pool.push(word);
+  }
+  for (const word of vocabulary) {
+    if (family ? !family[0].test(word) : alternatives.some(([script]) => script.test(word))) continue;
+    add(word, Math.abs(word.length - target.length) <= 4 ? similar : other);
+  }
+  if (similar.length + other.length < getDistractorCount()) {
+    if (family) {
+      for (const word of family[1]) add(word, fallback);
+    } else {
+      // For a rare script without a word bank, use spelling variants in that script.
+      const [first, second] = target.match(/\P{M}\p{M}*/gu) ?? [];
+      if (first && second) {
+        add(target.slice(first.length), fallback);
+        add(second + first + target.slice(first.length + second.length), fallback);
+        add(first + target, fallback);
+      }
+      for (let n = 2; n <= 4 && fallback.length < getDistractorCount(); n++) {
+        add(target.repeat(n), fallback);
+      }
+    }
+  }
+  const chosen: string[] = [];
+  for (const pool of [similar, other, fallback]) {
+    while (pool.length && chosen.length < getDistractorCount()) {
+      const index = Math.floor(random() * pool.length);
+      chosen.push(pool.splice(index, 1)[0]);
+    }
+  }
+  return chosen;
 }
 
 /**
@@ -137,37 +198,13 @@ export function generateMultipleChoiceQuestion(
   }
 
   const allVocab = extractTranscriptVocabulary(allCues);
-  const fallbackDistractors = [
-    "don't", "it's", "I'm", "we're", "can't", "you're", "that's", "they're", "there's", "won't",
-    "were", "with", "from", "have", "more", "this", "that", "know", "love", "time",
-    "make", "good", "just", "look", "think", "come", "where", "people", "sound", "light"
-  ];
-
   const items: MultipleChoiceBlankItem[] = [];
   const targetIndicesSet = new Set<number>(selectedIndices);
 
   for (const wordIdx of selectedIndices) {
     const rawWord = rawWords[wordIdx];
     const targetWord = cleanTargetWord(rawWord);
-    const normTarget = normalizeText(targetWord);
-
-    const eligibleDistractors = allVocab.filter(
-      (w) => normalizeText(w) !== normTarget && Math.abs(w.length - normTarget.length) <= 4
-    );
-
-    const pool = [...eligibleDistractors, ...fallbackDistractors].filter(
-      (w, idx, self) => self.indexOf(w) === idx && normalizeText(w) !== normTarget
-    );
-
-    // Pick 3 distractors -> total 4 options
-    const distractors: string[] = [];
-    while (distractors.length < 3 && pool.length > 0) {
-      const randIdx = Math.floor(prng() * pool.length);
-      const chosen = pool.splice(randIdx, 1)[0];
-      distractors.push(chosen);
-    }
-
-    const options = [targetWord, ...distractors];
+    const options = [targetWord, ...distractorsFor(targetWord, allVocab, prng)];
     // Fisher-Yates shuffle
     for (let i = options.length - 1; i > 0; i--) {
       const j = Math.floor(prng() * (i + 1));

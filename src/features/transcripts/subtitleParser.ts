@@ -4,13 +4,13 @@ export const MAX_SUBTITLE_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 
 /**
  * Normalizes subtitle text for exercise checking:
- * Lowercases, strips punctuation (keeping alphanumeric, Unicode spaces, and letters),
+ * Lowercases, strips punctuation (keeping letters, marks, digits and spaces),
  * normalizes typographic quotes to standard apostrophes, collapses spaces.
  */
 export function normalizeText(text: string): string {
   if (!text) return '';
 
-  return text
+  return text.normalize('NFC')
     // Replace typographic apostrophes/quotes with standard apostrophe
     .replace(/[’'`]/g, "'")
     // Convert to lowercase
@@ -18,7 +18,7 @@ export function normalizeText(text: string): string {
     // Remove HTML tags if any remained
     .replace(/<[^>]*>/g, '')
     // Remove punctuation except apostrophe inside words
-    .replace(/[^\p{L}\p{N}\s']/gu, ' ')
+    .replace(/[^\p{L}\p{M}\p{N}\s']/gu, ' ')
     // Collapse multiple whitespaces
     .replace(/\s+/g, ' ')
     .trim();

@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test';
+import { mockTvPlayer } from './tvPlayer';
 import { projectTitle, song, track } from './musicFixture';
 
 test.beforeEach(async ({ page }) => {
-  await page.route('https://www.youtube.com/iframe_api', route => route.abort());
+  await mockTvPlayer(page);
   await page.route('https://*.ytimg.com/**', route => route.abort());
   await page.route('https://img.youtube.com/**', route => route.abort());
   await page.route('**/api/music/search?*', route => {

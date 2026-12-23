@@ -46,6 +46,8 @@ test('keyboard users can return Home and open saved lessons independently of exp
   await expect(open).toBeVisible();
   await expect(page.getByText('weather.csv', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Export Project JSON' }).press('Shift+Tab');
+  await expect(page.getByRole('button', { name: 'New attempt', exact: true })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
   await expect(open).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByText('Synchronized Subtitles')).toBeVisible();
@@ -121,4 +123,44 @@ test('returning to results after opening a lesson leaves the original song usabl
   await expect(result).toBeEnabled();
   await expect(page.getByText('Finding synced lyrics…')).toHaveCount(0);
   await expect(input).toHaveValue('Test Song');
+});
+
+test('Legal Notice keeps keyboard focus in the dialog and returns it to the opener', async ({ page }) => {
+  await page.getByRole('searchbox').fill('https://youtu.be/' + song.videoId);
+  await page.getByRole('button', { name: 'Start Learning' }).click();
+  await page.locator('input[accept*=".csv"]').setInputFiles({
+    name: 'weather.csv', mimeType: 'text/csv', buffer: Buffer.from('Start,Duration,Text\n0,6,rain falls'),
+  });
+  const lesson = page.getByText('Synchronized Subtitles');
+  await expect(lesson).toBeVisible();
+  const opener = page.getByRole('button', { name: 'Legal Notice', exact: true });
+  const dismiss = page.getByRole('button', { name: 'I Understand' });
+  const actions: string[] = [];
+  page.on('filechooser', () => actions.push('restore'));
+  page.on('download', () => actions.push('download'));
+
+  await opener.press('Enter');
+  await expect(dismiss).toBeVisible();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Import Subtitles for Learning' })).toHaveCount(0);
+  await expect(dismiss).toBeHidden();
+  await expect(opener).toBeFocused();
+  await expect(lesson).toBeVisible();
+
+  await opener.press('Enter');
+  await expect(dismiss).toBeFocused();
+  for (const key of ['Shift+Tab', 'Tab', 'Tab', 'Tab']) {
+    await page.keyboard.press(key);
+    await expect(dismiss).toBeFocused();
+  }
+  await page.keyboard.press('Escape');
+  await expect(dismiss).toBeHidden();
+  await expect(opener).toBeFocused();
+
+  const footer = page.getByRole('button', { name: 'Copyright Takedown Policy & Legal Statement' });
+  await footer.press('Enter');
+  await dismiss.click();
+  await expect(footer).toBeFocused();
+  expect(actions).toEqual([]);
 });

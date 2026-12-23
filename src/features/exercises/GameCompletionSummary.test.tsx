@@ -1,3 +1,4 @@
+import { captureProgress, openLesson } from '../persistence/webProgress';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { GameCompletionSummary } from './GameCompletionSummary';
@@ -25,6 +26,7 @@ describe('GameCompletionSummary Component', () => {
     expect(screen.getByText('Flawless Victory!')).toBeInTheDocument();
     expect(screen.getByText('100%')).toBeInTheDocument();
     expect(screen.getByText('Flawless Listening!')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Retry missed|Replay phrase/ })).toBeNull();
   });
 
   it('renders words to revise when mistakes exist', () => {
@@ -85,5 +87,69 @@ describe('GameCompletionSummary Component', () => {
     fireEvent.click(restartBtn);
 
     expect(handleRestart).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['北京', '我喜欢北京。', '我喜欢____。'],
+    ['喜欢', '我喜欢北京。', '我____北京。'],
+    ['北京', '「北京」，再见北京！', '「____」，再见____！'],
+    ['唱歌 跳舞', '「唱歌 跳舞！」', '「____！」'],
+    ['blue sky', 'A “Blue sky” today.', 'A “____” today.'],
+    ['rain', 'Train, raincoat,  rain, RAIN!', 'Train, raincoat,  ____, ____!'],
+    ['can', 'Can we? We can’t, but “can” is here.', '____ we? We can’t, but “____” is here.'],
+    ['a.b', 'A.B, axb.', '____, axb.'],
+    ['รัก', 'ฉันรักแมว', 'ฉัน____แมว'],
+    ["don't", 'Don’t rush.', '____ rush.'],
+  ])('masks the saved answer %s in %s without losing its surroundings', (targetWord, cueText, expected) => {
+    useLearningStore.getState().recordMistake(targetWord, cueText, 'wrong');
+    render(<GameCompletionSummary totalCues={1} onRestartGame={vi.fn()} />);
+    fireEvent.click(screen.getByText('Retry missed words'));
+    expect(screen.getByText(expected, { normalizer: text => text })).toBeVisible();
+  });
+
+  it('replays and retries distinct misses without changing saved results', () => {
+    const cues = ['rain falls', 'sun shines', 'clouds gather'].map((text, index) => ({
+      id: String(index), index, text, normalizedText: text, startMs: index * 6000, endMs: index * 6000 + 6000,
+    }));
+    const project = {
+      id: 'lesson', youtubeVideoId: 'abcdefghijk', youtubeUrl: '', createdAt: '', updatedAt: '',
+      tracks: [{ id: 'track', languageCode: 'en', languageName: 'English', filename: 'test.csv', format: 'csv' as const, cues }],
+    };
+    openLesson(project);
+    useLearningStore.setState({
+      mode: 'multiple-choice', score: 22, totalAttempts: 7, correctAnswers: 3,
+      completedCueIds: new Set(cues.map(cue => cue.id)),
+    });
+    const { recordMistake } = useLearningStore.getState();
+    for (const word of ['snow', 'mist', 'hail']) recordMistake('rain', cues[0].text, word);
+    recordMistake('gather', cues[2].text, 'scatter');
+    const original = structuredClone(captureProgress());
+    openLesson(project, original);
+    const replay = vi.fn();
+    const summary = <GameCompletionSummary totalCues={3} allCues={cues} onReplayPhrase={replay} onRestartGame={vi.fn()} />;
+    const view = render(summary);
+    for (const [word, index] of [['rain', 0], ['gather', 2]] as const) {
+      fireEvent.click(screen.getByRole('button', { name: 'Replay phrase for ' + word }));
+      expect(replay).toHaveBeenLastCalledWith(cues[index]);
+    }
+    fireEvent.click(screen.getByText('Retry missed words'));
+    function answer(value: string) {
+      fireEvent.change(screen.getByLabelText('Type missing word'), { target: { value } });
+      fireEvent.click(screen.getByText('Check answer'));
+    }
+    answer('wrong');
+    expect(screen.getByText('Try again.')).toBeVisible();
+    expect(screen.getByText('____ falls')).toBeVisible();
+    answer('Rain');
+    expect(screen.getByText('clouds ____')).toBeVisible();
+    answer('gather');
+    expect(screen.getByText('Words to Revise (2)')).toBeVisible();
+    view.unmount();
+    openLesson(project, structuredClone(captureProgress()));
+    render(summary);
+    expect(screen.getByText('22')).toBeVisible();
+    expect(screen.getByText('3 incorrect attempts')).toBeVisible();
+    expect(screen.getByText(/3 of 7 answers correct/)).toBeVisible();
+    expect(useLearningStore.getState().mistakes).toEqual(original?.mistakes);
   });
 });

@@ -19,6 +19,7 @@ interface TypingModeProps {
   correctAnswers: number;
   onAnswerSubmit: (isCorrect: boolean) => void;
   onReplayLine: () => void;
+  onReplayPhrase?: (cue: SubtitleCue) => void;
   onRestartGame?: () => void;
   onSwitchMode?: (mode: 'watch' | 'karaoke') => void;
 }
@@ -34,6 +35,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   correctAnswers,
   onAnswerSubmit,
   onReplayLine,
+  onReplayPhrase,
   onRestartGame,
   onSwitchMode,
 }) => {
@@ -67,6 +69,8 @@ export const TypingMode: React.FC<TypingModeProps> = ({
     return (
       <GameCompletionSummary
         totalCues={allCues.length}
+        allCues={allCues}
+        onReplayPhrase={onReplayPhrase}
         onRestartGame={onRestartGame ?? useLearningStore.getState().resetProgress}
         onSwitchMode={onSwitchMode}
       />

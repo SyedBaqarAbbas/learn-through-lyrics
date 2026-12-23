@@ -29,7 +29,8 @@ test('selecting a song creates a saved project with exercises without a subtitle
   await expect(page.getByRole('button', { name: /^1 / })).toBeVisible();
   await page.reload();
   await page.getByRole('heading', { name: projectTitle }).click();
-  await expect(page.getByText(track.languageName)).toBeVisible();
+  // The home card remains mounted for Back and shares the same track label.
+  await expect(page.getByText(track.languageName).filter({ visible: true })).toBeVisible();
   await page.getByRole('button', { name: 'Import Subtitles' }).click();
   await expect(page.getByText(`https://www.youtube.com/watch?v=${song.videoId}`)).toBeVisible();
 });

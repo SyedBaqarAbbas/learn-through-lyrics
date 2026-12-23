@@ -1,0 +1,84 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useLearningStore } from '../../stores/useLearningStore';
+import { parseCsv } from '../transcripts/subtitleParser';
+import { mergeShortCues } from './mergeShortCues';
+import { MultipleChoiceMode } from './MultipleChoiceMode';
+import { TypingMode } from './TypingMode';
+
+const lines = ['我们喜欢音乐', '天空非常美丽', '明天一起唱歌', '大家一起跳舞', '今天阳光很好'];
+
+for (const Mode of [TypingMode, MultipleChoiceMode]) {
+  describe(Mode.name, () => {
+    beforeEach(() => useLearningStore.getState().resetProgress());
+
+    function practice(texts: string[], languageCode: string) {
+      const rows = texts.map((text, index) => `${index * 6},6,"${text}"`);
+      const cues = mergeShortCues(parseCsv(['Start,Duration,Text', ...rows].join('\n')));
+      const submit = vi.fn();
+      render(<Mode currentCue={cues.at(-1)!} allCues={cues} languageCode={languageCode}
+        difficulty="intermediate" seed={12345} score={0} totalAttempts={0} correctAnswers={0}
+        onAnswerSubmit={submit} onReplayLine={vi.fn()} />);
+      return submit;
+    }
+
+    function solve(answer: string) {
+      if (Mode === TypingMode) {
+        fireEvent.change(screen.getByRole('textbox'), { target: { value: answer } });
+        fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+      } else {
+        fireEvent.click(screen.getByRole('button', { name: new RegExp(answer + '$') }));
+      }
+    }
+
+    it('keeps context on the last Chinese line and offers word-sized answers', () => {
+      const submit = practice(lines, 'zh');
+      expect(screen.getByText('____').closest('p')?.textContent).toBe('____阳光很好');
+      if (Mode === TypingMode) {
+        solve('错');
+        expect(screen.getByText(/Starts with/)).toHaveTextContent('Starts with 今 (2 characters)');
+      } else {
+        const options = screen.getAllByRole('button', { name: /^\d/ });
+        expect(options).toHaveLength(4);
+        for (const option of options) expect(option.textContent).not.toMatch(/\p{Script=Han}{6}/u);
+      }
+      solve('今天');
+      expect(submit).toHaveBeenCalledWith(true);
+    });
+
+    it('identifies a one-character exercise as a whole phrase', () => {
+      const submit = practice(['好'], 'zh');
+      expect(screen.getByText(/whole phrase/i)).toBeVisible();
+      if (Mode === TypingMode) {
+        solve('错');
+        expect(screen.getByText(/Starts with/)).toHaveTextContent('Starts with 好 (1 character)');
+      }
+      solve('好');
+      expect(submit).toHaveBeenCalledWith(true);
+    });
+
+    it('leaves punctuation outside the gap and preserves merged spacing', () => {
+      practice(['「今天，阳光很好！」 明天一起唱歌'], 'zh-Hans');
+      expect(screen.getByText('____').closest('p')?.textContent).toBe('「____，阳光很好！」 明天一起唱歌');
+    });
+
+    it('labels a phrase when word segmentation is unavailable', () => {
+      vi.stubGlobal('Intl', Object.create(Intl, { Segmenter: { value: undefined } }));
+      try {
+        const submit = practice(lines, 'zh');
+        expect(screen.getByText(/whole phrase/i)).toBeVisible();
+        solve('今天阳光很好');
+        expect(submit).toHaveBeenCalledWith(true);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('keeps spaced words and punctuation intact', () => {
+      const submit = practice(['We sing together!'], 'en');
+      expect(screen.getByText('____').closest('p')?.textContent).toBe('____ sing together!');
+      solve('We');
+      expect(submit).toHaveBeenCalledWith(true);
+    });
+  });
+}

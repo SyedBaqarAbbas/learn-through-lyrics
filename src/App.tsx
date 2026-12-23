@@ -758,6 +758,7 @@ export function App() {
                           key={roundNumber}
                           shortcutsDisabled={showDifficultyConfirmModal || isCopyrightModalOpen}
                           currentCue={currentMergedCue}
+                          languageCode={activeTrack?.languageCode}
                           allCues={mergedCues}
                           difficulty={difficulty}
                           seed={exerciseSeed}
@@ -776,6 +777,7 @@ export function App() {
                         <TypingMode
                           key={roundNumber}
                           currentCue={currentMergedCue}
+                          languageCode={activeTrack?.languageCode}
                           allCues={mergedCues}
                           difficulty={difficulty}
                           seed={exerciseSeed}

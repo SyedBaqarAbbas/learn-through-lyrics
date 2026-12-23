@@ -16,8 +16,9 @@ test.describe('LTL Learning Through Lyrics End-to-End Flow', () => {
     await expect(page.getByRole('button', { name: /open downloader/i })).toBeVisible();
 
     // 4. Upload test SRT file
+    // Start at the paused playhead and keep the first cue long enough for a single blank.
     const srtContent = `1
-00:00:01,000 --> 00:00:04,000
+00:00:00,000 --> 00:00:05,000
 First test line of song
 
 2

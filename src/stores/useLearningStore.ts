@@ -82,6 +82,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
   totalAttempts: 0,
   correctAnswers: 0,
   exerciseSeed: 12345,
+  mistakes: [],
 
   setProject: (project) => {
     const defaultTrackId = project?.tracks[0]?.id || null;

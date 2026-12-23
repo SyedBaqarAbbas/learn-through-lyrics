@@ -5,6 +5,7 @@ import { LoaderIcon, AlertTriangleIcon, PlayIcon, PauseIcon } from '../../compon
 
 interface YouTubePlayerProps {
   videoId: string;
+  embedded?: boolean;
   onStateChange?: (state: PlayerState) => void;
   onReady?: (adapter: VideoPlayerAdapter) => void;
   onError?: (errorMessage: string) => void;
@@ -23,10 +24,15 @@ function loadYouTubeIframeApi(): Promise<void> {
     return apiLoadingPromise;
   }
 
-  apiLoadingPromise = new Promise((resolve) => {
+  apiLoadingPromise = new Promise((resolve, reject) => {
     const existingScript = document.querySelector('script[src="https://www.youtube.com/iframe_api"]');
     if (!existingScript) {
       const tag = document.createElement('script');
+      tag.onerror = () => {
+        tag.remove();
+        apiLoadingPromise = null;
+        reject(new Error('Could not connect to YouTube.'));
+      };
       tag.src = 'https://www.youtube.com/iframe_api';
       const firstScriptTag = document.getElementsByTagName('script')[0];
       firstScriptTag?.parentNode?.insertBefore(tag, firstScriptTag);
@@ -44,6 +50,7 @@ function loadYouTubeIframeApi(): Promise<void> {
 
 export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(({
   videoId,
+  embedded,
   onStateChange,
   onReady,
   onError,
@@ -186,6 +193,11 @@ export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(
         setErrorMessage(msg);
         onError?.(msg);
       }
+    }).catch((error: Error) => {
+      if (!isMounted) return;
+      setPlayerState('error');
+      setErrorMessage(error.message);
+      onError?.(error.message);
     });
 
     return () => {
@@ -200,6 +212,16 @@ export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(
       }
     };
   }, [videoId]);
+
+  if (embedded) {
+    return (
+      <div className="embed">
+        <div ref={containerRef} />
+        {playerState === 'loading' && <p>Connecting to YouTube…</p>}
+        {errorMessage && <p>{errorMessage}</p>}
+      </div>
+    );
+  }
 
   const handleContainerClick = () => {
     if (playerState === 'loading' || playerState === 'error') return;

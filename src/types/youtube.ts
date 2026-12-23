@@ -25,6 +25,7 @@ export interface YTPlayerOptions {
   playerVars?: {
     autoplay?: 0 | 1;
     cc_load_policy?: 0 | 1;
+    cc_lang_pref?: string;
     controls?: 0 | 1;
     disablekb?: 0 | 1;
     enablejsapi?: 0 | 1;

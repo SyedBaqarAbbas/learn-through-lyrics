@@ -75,3 +75,27 @@ test('a saved project download restores a partially solved question in a fresh b
     await fresh.close();
   }
 });
+
+test('restart is cancellable, then clears saved answers, score and review history', async ({ page }) => {
+  const rejection = await partialQuiz(page);
+  const restart = page.getByRole('button', { name: 'Restart quiz' });
+  await restart.click();
+  await expect(page.getByRole('dialog', { name: 'Restart this quiz?' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expectPartial(page, rejection);
+
+  await restart.click();
+  await page.getByRole('button', { name: 'Confirm & Restart' }).click();
+  await expect(option(page, 'rain')).toBeEnabled();
+  await expect(page.getByText(/Score:\s*0/)).toBeVisible();
+  expect(await page.evaluate(() => window.tvPlayer.time)).toBe(0);
+  await page.reload();
+  await page.locator('main h4').first().click();
+  await expect(page.getByRole('combobox')).toHaveValue('expert');
+  await option(page, 'rain').click();
+  await page.getByRole('button', { name: 'Next Line', exact: true }).click();
+  await option(page, 'clouds').click();
+  await option(page, 'gather').click();
+  await expect(page.getByText(/Words to Revise \(0\)/)).toBeVisible();
+  await expect(page.getByText('100%', { exact: true })).toBeVisible();
+});

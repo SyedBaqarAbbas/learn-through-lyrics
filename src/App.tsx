@@ -51,6 +51,8 @@ export function App() {
   const [isCopyrightModalOpen, setIsCopyrightModalOpen] = useState<boolean>(false);
 
   const playerAdapterRef = useRef<VideoPlayerAdapter | null>(null);
+  const resumeOnCancel = useRef(false);
+  const [roundNumber, setRoundNumber] = useState(0);
 
   const {
     project,
@@ -209,7 +211,7 @@ export function App() {
     if (rect.top < top || rect.bottom > window.innerHeight) {
       panel.scrollIntoView({ block: rect.height > window.innerHeight - top ? 'start' : 'nearest' });
     }
-  }, [currentMergedCue?.id, quizComplete, isFocusMode, mode, view]);
+  }, [currentMergedCue?.id, quizComplete, isFocusMode, mode, view, roundNumber]);
 
   // Capture the selected line before a clock tick can move the transcript on.
   const repeatTarget = useRef<SubtitleCue | null>(null);
@@ -363,6 +365,8 @@ export function App() {
   };
 
   const handleRestartGame = () => {
+    // Clear input drafts even when restarting on the same question.
+    setRoundNumber(previous => previous + 1);
     resetProgress();
     if (playerAdapterRef.current) {
       playerAdapterRef.current.seekTo(0);
@@ -387,28 +391,25 @@ export function App() {
     }
   };
 
-  // Mid-game difficulty change confirmation handlers
-  const handleRequestDifficultyChange = (newDifficulty: DifficultyLevel) => {
+  const requestRestart = (newDifficulty: DifficultyLevel | null = null) => {
     if (newDifficulty === difficulty) return;
-    if (playerState === 'playing') {
+    resumeOnCancel.current = playerState === 'playing';
+    if (resumeOnCancel.current) {
       playerAdapterRef.current?.pause();
     }
     setPendingDifficulty(newDifficulty);
     setShowDifficultyConfirmModal(true);
   };
 
-  const handleConfirmDifficultyChange = () => {
-    if (pendingDifficulty) {
-      setDifficulty(pendingDifficulty);
-      resetProgress();
-      playerAdapterRef.current?.seekTo(0);
-      playerAdapterRef.current?.play();
-    }
+  const confirmRestart = () => {
+    if (pendingDifficulty) setDifficulty(pendingDifficulty);
+    handleRestartGame();
     setShowDifficultyConfirmModal(false);
     setPendingDifficulty(null);
   };
 
-  const handleCancelDifficultyChange = () => {
+  const cancelRestart = () => {
+    if (resumeOnCancel.current) playerAdapterRef.current?.play();
     setShowDifficultyConfirmModal(false);
     setPendingDifficulty(null);
   };
@@ -422,7 +423,7 @@ export function App() {
 
     if (e.key === 'Escape') {
       if (showDifficultyConfirmModal) {
-        handleCancelDifficultyChange();
+        cancelRestart();
       } else if (isFocusMode) {
         setIsFocusMode(false);
       }
@@ -455,7 +456,7 @@ export function App() {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
       {/* App Header */}
-      <header inert={isFocusMode} className="sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-slate-800/80 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-xl">
+      <header inert={isFocusMode || showDifficultyConfirmModal} className="sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-slate-800/80 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-xl">
         <button
           type="button"
           aria-label="Home"
@@ -546,7 +547,7 @@ export function App() {
       </header>
 
       {/* Main Content Area */}
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+      <main inert={showDifficultyConfirmModal} className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
         {/* Keep the search form and results ready for Cancel and browser Back. */}
         <Activity mode={view === 'home' ? 'visible' : 'hidden'}>
           <div className="space-y-12 py-8">
@@ -638,7 +639,7 @@ export function App() {
                     <span className="text-slate-400 font-medium">Difficulty:</span>
                     <select
                       value={difficulty}
-                      onChange={(e) => handleRequestDifficultyChange(e.target.value as DifficultyLevel)}
+                      onChange={(e) => requestRestart(e.target.value as DifficultyLevel)}
                       className="bg-slate-950 border border-slate-800 text-indigo-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold focus:outline-none cursor-pointer"
                     >
                       <option value="beginner">Beginner (10%)</option>
@@ -647,6 +648,15 @@ export function App() {
                       <option value="expert">Expert (100%)</option>
                     </select>
                   </div>
+                )}
+                {exercise && pendingCue && (
+                  <button
+                    type="button"
+                    onClick={() => requestRestart()}
+                    className="px-3 py-2 bg-slate-800 text-slate-200 hover:bg-slate-700 rounded-xl font-semibold cursor-pointer"
+                  >
+                    Restart quiz
+                  </button>
                 )}
 
                 <button
@@ -754,6 +764,7 @@ export function App() {
                       )}
                       {mode === 'multiple-choice' && (
                         <MultipleChoiceMode
+                          key={roundNumber}
                           shortcutsDisabled={showDifficultyConfirmModal || isCopyrightModalOpen}
                           currentCue={currentMergedCue}
                           allCues={mergedCues}
@@ -772,6 +783,7 @@ export function App() {
 
                       {mode === 'typing' && (
                         <TypingMode
+                          key={roundNumber}
                           currentCue={currentMergedCue}
                           allCues={mergedCues}
                           difficulty={difficulty}
@@ -833,31 +845,34 @@ export function App() {
         )}
       </main>
 
-      {/* Difficulty Change Mid-Game Confirmation Modal */}
+      {/* Restart confirmation, including changes to the difficulty */}
       {showDifficultyConfirmModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
+        <div role="dialog" aria-modal="true" aria-labelledby="restart-title" className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
           <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl space-y-6 text-center">
             <div className="flex flex-col items-center gap-3">
               <div className="p-3 bg-amber-500/10 text-amber-400 rounded-full border border-amber-500/20">
                 <AlertTriangleIcon className="w-8 h-8" />
               </div>
-              <h3 className="text-lg font-bold text-slate-100">
-                Change Difficulty Mid-Game?
+              <h3 id="restart-title" className="text-lg font-bold text-slate-100">
+                {pendingDifficulty ? 'Change Difficulty Mid-Game?' : 'Restart this quiz?'}
               </h3>
               <p className="text-xs text-slate-400 leading-relaxed">
-                Changing difficulty to <strong className="text-amber-300 capitalize">{pendingDifficulty}</strong> will reset your score and replay this song from the beginning.
+                {pendingDifficulty
+                  ? <>Changing difficulty to <strong className="text-amber-300 capitalize">{pendingDifficulty}</strong></>
+                  : 'Restarting'} will clear your answers, mistakes and score and play the song from the beginning.
               </p>
             </div>
 
             <div className="flex items-center gap-3">
               <button
-                onClick={handleCancelDifficultyChange}
+                autoFocus
+                onClick={cancelRestart}
                 className="flex-1 px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold transition cursor-pointer"
               >
                 Cancel
               </button>
               <button
-                onClick={handleConfirmDifficultyChange}
+                onClick={confirmRestart}
                 className="flex-1 px-4 py-2.5 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-semibold transition shadow-lg cursor-pointer"
               >
                 Confirm & Restart
@@ -868,7 +883,7 @@ export function App() {
       )}
 
       {/* Global Footer */}
-      <footer inert={isFocusMode} className="border-t border-slate-900 bg-slate-950/80 py-8 px-4 text-center text-xs text-slate-400 space-y-3 mt-auto">
+      <footer inert={isFocusMode || showDifficultyConfirmModal} className="border-t border-slate-900 bg-slate-950/80 py-8 px-4 text-center text-xs text-slate-400 space-y-3 mt-auto">
         <div className="max-w-4xl mx-auto space-y-2">
           <p className="font-bold text-slate-300">
             Educational Purpose & Copyright Disclaimer

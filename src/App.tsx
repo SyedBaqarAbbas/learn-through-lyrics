@@ -616,7 +616,7 @@ export function App() {
               {/* Difficulty selector & Focus Mode button for workspace */}
               <div className="flex flex-wrap items-center gap-3 text-xs">
                 {(mode === 'multiple-choice' || mode === 'typing') && (
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5 xl:max-w-80">
                     <label htmlFor="quiz-difficulty" className="text-slate-400 font-medium">
                       {quizComplete || (showPending && pendingIndex === mergedCues.length - 1)
                         ? 'Replay difficulty' : 'Next question difficulty'}

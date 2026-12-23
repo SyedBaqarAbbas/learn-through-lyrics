@@ -207,6 +207,10 @@ test('answers fit next to the player at laptop height in normal and Focus Mode',
   await page.setViewportSize({ width: 1366, height: 768 });
   await lesson(page, '0,6,the morning train is late again today\n6,6,dawn');
   await quiz(page);
+  await expect(page.getByRole('heading', { name: /abcdefghijk/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /abcdefghijk/ })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: /Replay Line/ })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: '0.75x', exact: true })).toBeInViewport({ ratio: 1 });
   for (const focus of [false, true]) {
     if (focus) await page.getByRole('button', { name: 'Focus Mode', exact: true }).click();
     await expect(page.getByText('Question 1 of 2')).toBeVisible();

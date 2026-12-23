@@ -66,10 +66,18 @@ test('a saved project download restores a partially solved question in a fresh b
   ]);
   const fresh = await browser.newPage();
   try {
+    await fresh.setViewportSize({ width: 1280, height: 720 });
     await mockTvPlayer(fresh);
     await fresh.goto(page.url());
     await fresh.locator('input[type=file][accept=".json"]').setInputFiles(await download.path());
     await expectPartial(fresh, rejection);
+    await expect(fresh.getByRole('heading', { name: /abcdefghijk/ })).toBeVisible();
+    await expect(fresh.getByRole('heading', { name: /abcdefghijk/ })).toBeInViewport({ ratio: 1 });
+    await expect(fresh.getByRole('combobox')).toBeInViewport({ ratio: 1 });
+    await expect(fresh.getByRole('button', { name: 'Restart quiz' })).toBeInViewport({ ratio: 1 });
+    await expect(fresh.getByRole('button', { name: /Replay Line/ })).toBeInViewport({ ratio: 1 });
+    await expect(fresh.getByRole('button', { name: '0.75x', exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(option(fresh, 'gather')).toBeInViewport({ ratio: 1 });
     await option(fresh, 'gather').click();
     await expect(fresh.getByText(/Words to Revise \(1\)/)).toBeVisible();
   } finally {

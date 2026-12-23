@@ -1,3 +1,4 @@
+import { quizResult } from './quizResult';
 import React from 'react';
 import { useLearningStore } from '../../stores/useLearningStore';
 import { TrophyIcon, StarIcon, BookOpenIcon, RefreshCwIcon, ArrowRightIcon, CheckIcon } from '../../components/icons';
@@ -15,26 +16,20 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
 }) => {
   const { score, correctAnswers, totalAttempts, mistakes } = useLearningStore();
 
-  const accuracy = totalAttempts > 0 ? Math.round((correctAnswers / totalAttempts) * 100) : 100;
-
-  // Rating calculation
-  let ratingTitle = 'Keep Practicing!';
+  const { accuracy, rating, title: ratingTitle } = quizResult(correctAnswers, totalAttempts, mistakes.length);
   let ratingColor = 'from-amber-400 to-orange-500';
   let badgeText = 'Practice Makes Perfect 💪';
   let IconComponent = BookOpenIcon;
 
-  if (accuracy === 100 && mistakes.length === 0) {
-    ratingTitle = 'Flawless Victory!';
+  if (rating === 'perfect') {
     ratingColor = 'from-amber-300 via-yellow-400 to-amber-500';
     badgeText = 'Perfect Score! 🏆';
     IconComponent = TrophyIcon;
-  } else if (accuracy >= 85) {
-    ratingTitle = 'Outstanding Listening!';
+  } else if (rating === 'outstanding') {
     ratingColor = 'from-emerald-400 to-teal-500';
     badgeText = 'Master Listener 🌟';
     IconComponent = StarIcon;
-  } else if (accuracy >= 70) {
-    ratingTitle = 'Great Effort!';
+  } else if (rating === 'great') {
     ratingColor = 'from-indigo-400 to-purple-500';
     badgeText = 'Solid Progress 👍';
     IconComponent = StarIcon;

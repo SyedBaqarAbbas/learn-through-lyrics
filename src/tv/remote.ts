@@ -7,7 +7,9 @@ const duplicatePressMs = 400;
 export function handleRemote(event: KeyboardEvent) {
   const { key } = event;
   const active = document.activeElement;
-  if (key === 'Enter' && active?.matches('.choices button, .exercise input, .exercise [type="submit"], .summary button')) {
+  if (key === 'Enter' && active?.matches(
+    '.choices button, .exercise input, .exercise [type="submit"], .summary button, .restart-dialog button'
+  )) {
     // A typed answer can be submitted immediately after the previous one.
     if (event.repeat || (event.timeStamp < guardUntil && !active.matches('.exercise form *'))) {
       event.preventDefault();

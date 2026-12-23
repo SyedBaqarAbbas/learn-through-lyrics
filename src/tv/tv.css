@@ -68,9 +68,12 @@ header img { width: 3.6vw }
 progress { flex: 1; border: 0; border-radius: 2em; height: .49vw; overflow: hidden }
 progress::-webkit-progress-bar { background: #343651 }
 progress::-webkit-progress-value { background: var(--mint) }
-.controls { justify-content: center; gap: 1.5vw; text-transform: capitalize }
-.controls button { text-transform: inherit }
+.controls { justify-content: center; gap: 1.5vw }
+.controls .level { text-transform: capitalize }
 .controls button:first-child { min-width: 11vw }
+.quiz-controls { gap: 1.15vw }
+.quiz-controls button { padding-inline: .78em }
+.quiz-controls > span { white-space: nowrap }
 .exercise { max-height: 100%; overflow-y: auto; margin: -.7vw; padding: .7vw; scroll-padding: .7vw }
 .exercise .eyebrow:first-child { color: var(--muted) }
 .exercise [data-row] { margin-top: 1.2vw; gap: 1.55vw }
@@ -126,9 +129,9 @@ input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
 .review-message svg { color: var(--mint); width: 3vw; height: 3vw }
 .result-actions { justify-content: center; gap: 1.6vw; margin-top: .6vw }
 
-.difficulty { background: #1b1e35; color: white; padding: 3vw; border: 0; border-radius: 1.6vw; width: 50vw }
-.difficulty::backdrop { background: #090916cc }
-.difficulty p { margin: 1em 0 1.6em }
+.restart-dialog { background: #1b1e35; color: white; padding: 3vw; border: 0; border-radius: 1.6vw; width: 50vw }
+.restart-dialog::backdrop { background: #090916cc }
+.restart-dialog p { margin: 1em 0 1.6em }
 
 .home header button { margin-left: auto; font-size: 1rem; background: #363551; color: var(--mint) }
 .home header button:focus { background: var(--mint); color: #112233 }

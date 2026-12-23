@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Add a lesson · Learning Through Lyrics</title>
+  <style>
+    * { box-sizing: border-box }
+    body { background:#101124; color:white; max-width:32rem; margin:auto; padding:8vh 6vw; box-sizing:content-box; font:17px/1.5 system-ui,sans-serif }
+    strong,a { color:#adf3d7 }
+    h1 { margin:.5em 0 }
+    p { color:#c9cbe0 }
+    label { display:block; margin:1.4em 0 }
+    button,input { display:block; padding:1em; border:0; width:100%; border-radius:.8em; font:inherit; margin:.4em 0; background:#282a43; color:inherit }
+    button { background:#adf3d7; font-weight:bold; color:#101124 }
+    [role=alert] { color:#ffc3c4 }
+  </style>
+</head>
+<body>
+  <strong>Learning Through Lyrics</strong>
+  <h1>Add a lesson</h1>
+  <form>
+    <p>Choose subtitles and enter the matching YouTube link, or upload a JSON project exported from LTL.</p>
+    <label>Subtitles or project
+      <input id="file" type="file" accept=".srt,.vtt,.csv,.json" required>
+    </label>
+    <div id="details">
+      <label>YouTube link or video ID
+        <input id="video" type="text" inputmode="url" autocomplete="off" placeholder="https://youtu.be/…" required>
+      </label>
+      <label>Lesson name (optional)
+        <input id="name" type="text" maxlength="100" placeholder="Use file name">
+      </label>
+    </div>
+    <button>Send to TV</button>
+    <p>Use a trusted network. This one-time link sends text directly to the TV over local HTTP.</p>
+  </form>
+  <p role="alert"></p>
+  <script>
+    const find = selector => document.querySelector(selector);
+    const file = find('#file'), video = find('#video'), form = find('form');
+    file.onchange = () => {
+      const project = /\.json$/i.test(file.value);
+      find('#details').hidden = project;
+      video.required = !project;
+    };
+    form.onsubmit = async event => {
+      event.preventDefault();
+      const selected = file.files[0];
+      const status = find('[role=alert]');
+      const button = find('button');
+      status.textContent = '';
+      button.disabled = true;
+      try {
+        if (!selected.size || selected.size > 1024 * 1024) throw new Error('Choose a nonempty file up to 1 MB.');
+        const response = await fetch(location.pathname, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ filename: selected.name, text: await selected.text(),
+            title: find('#name').value.trim(), url: video.value.trim() })
+        });
+        if (!response.ok) throw new Error('Could not send. Scan a fresh code on your TV.');
+        form.hidden = true;
+        find('h1').textContent = 'Sent to TV';
+        status.textContent = 'Check your TV to open the lesson.';
+      } catch (err) {
+        status.textContent = err.message;
+        button.disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>

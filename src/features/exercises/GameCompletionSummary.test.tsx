@@ -51,7 +51,11 @@ describe('GameCompletionSummary Component', () => {
     );
 
     expect(screen.getByText('Great Effort!')).toBeInTheDocument();
-    expect(screen.getByText('love')).toBeInTheDocument();
+    const before = useLearningStore.getState();
+    fireEvent.click(screen.getByRole('button', { name: /meaning of love/i }));
+    expect(screen.getByText(/deep affection/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /close meaning/i }));
+    expect(useLearningStore.getState()).toBe(before);
     expect(screen.getByText('"All you need is love"')).toBeInTheDocument();
     expect(screen.getByText('like')).toBeInTheDocument();
     expect(screen.getByText('need')).toBeInTheDocument();

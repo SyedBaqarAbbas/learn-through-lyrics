@@ -35,6 +35,7 @@ export const WatchMode: React.FC<WatchModeProps> = ({
           currentCue ? (
             <p className="text-xl sm:text-2xl font-bold leading-relaxed tracking-wide animate-in fade-in duration-150">
               <WordHighlighter
+                lookupEnabled={!isPlaying}
                 cue={currentCue}
                 currentTimeMs={currentTimeMs}
                 wordClassName="text-slate-300 transition-colors duration-150"

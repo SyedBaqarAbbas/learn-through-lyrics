@@ -1,6 +1,7 @@
 import type { SubtitleCue } from '../../types/transcript';
 import { cleanTargetWord } from './exerciseGenerator';
 import { normalizeText } from '../transcripts/subtitleParser';
+import { WordMeaning } from '../transcripts/WordMeaning';
 import { quizResult } from './quizResult';
 import React from 'react';
 import { useLearningStore } from '../../stores/useLearningStore';
@@ -178,7 +179,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
             <span>Words to Revise ({mistakes.length})</span>
           </h3>
           <span className="text-xs text-slate-400 font-medium">
-            {mistakes.length > 0 ? 'Review your missed words below' : wrongAnswers ? '' : 'No review needed!'}
+            {mistakes.length > 0 ? 'Select a missed word for its meaning' : wrongAnswers ? '' : 'No review needed!'}
           </span>
         </div>
 
@@ -203,7 +204,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-bold text-rose-300 font-mono bg-rose-950/60 border border-rose-500/30 px-2.5 py-0.5 rounded-lg">
-                    Correct word · <strong className="text-white underline underline-offset-2">{record.targetWord}</strong>
+                    Correct word · <WordMeaning word={record.targetWord} className="text-white font-bold" />
                   </span>
                   <span className="text-xs text-rose-400/80 font-medium">
                     {record.incorrectOptions.length} incorrect {record.incorrectOptions.length === 1 ? 'attempt' : 'attempts'}

@@ -25,6 +25,7 @@ import {
   exportProjectToJson,
   clearAllLocalData,
 } from './features/persistence/db';
+import { captureProgress, openLesson } from './features/persistence/webProgress';
 import { CopyrightNoticeModal } from './components/CopyrightNoticeModal';
 import { LegalDisclaimerBanner } from './components/LegalDisclaimerBanner';
 import {
@@ -45,6 +46,7 @@ export function App() {
   const [view, setView] = useState<ViewMode>('home');
   const [pendingVideo, setPendingVideo] = useState<ProjectVideo | null>(null);
   const [recentProjects, setRecentProjects] = useState<VideoProject[]>([]);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [isFocusMode, setIsFocusMode] = useState<boolean>(false);
   const [pendingDifficulty, setPendingDifficulty] = useState<DifficultyLevel | null>(null);
   const [showDifficultyConfirmModal, setShowDifficultyConfirmModal] = useState<boolean>(false);
@@ -64,6 +66,8 @@ export function App() {
     repeatMode,
     score,
     completedCueIds,
+    mistakes,
+    partialAnswer,
     totalAttempts,
     correctAnswers,
     exerciseSeed,
@@ -120,27 +124,20 @@ export function App() {
     };
 
     await saveProject(newProject);
-    setProject(newProject);
+    openLesson(newProject);
     setView('workspace');
     refreshProjects();
   };
 
   // Handle selecting recent project
   const handleSelectRecentProject = async (selected: VideoProject) => {
-    setProject(selected);
-
-    // Restore saved progress if available
     try {
       const saved = await getProgress(selected.id);
-      if (saved) {
-        if (saved.mode) setMode(saved.mode as LearningMode);
-        if (saved.difficulty) setDifficulty(saved.difficulty as DifficultyLevel);
-      }
+      openLesson(selected, saved);
+      setView('workspace');
     } catch {
-      // ignore
+      alert('Could not load saved progress. Please try opening the lesson again.');
     }
-
-    setView('workspace');
   };
 
   // Handle deleting project
@@ -162,9 +159,9 @@ export function App() {
     reader.onload = async (event) => {
       try {
         const text = event.target?.result as string;
-        const { project: importedProj } = importProjectFromJson(text);
+        const { project: importedProj, progress } = importProjectFromJson(text);
         await saveProject(importedProj);
-        setProject(importedProj);
+        openLesson(importedProj, progress);
         setView('workspace');
         refreshProjects();
       } catch (err) {
@@ -241,23 +238,32 @@ export function App() {
     return () => clearInterval(interval);
   }, [view, playerState, exercise, pendingCue, repeatMode, getActiveCueState, setCurrentTimeMs, setRepeatMode]);
 
-  // Auto-save project progress to IndexedDB
+  // Save every answer or pause, plus a periodic checkpoint during playback.
+  // Reading the clock directly as an effect dependency would write at 10 Hz.
+  const playbackSecond = Math.floor(currentTimeMs / 1000);
+  const saveCurrentProgress = useCallback(() => {
+    const progress = captureProgress();
+    if (!progress) return;
+    void saveProgress(progress).then(() => setSaveFailed(false), () => setSaveFailed(true));
+  }, []);
+
   useEffect(() => {
-    if (project && view === 'workspace') {
-      saveProgress({
-        projectId: project.id,
-        mode,
-        difficulty,
-        activeCueIndex,
-        currentTimeMs: useLearningStore.getState().currentTimeMs,
-        score,
-        totalAttempts,
-        correctAnswers,
-        completedCueIds: Array.from(completedCueIds),
-        updatedAt: new Date().toISOString(),
-      });
+    if (view === 'workspace' && project) saveCurrentProgress();
+  }, [project, view, mode, difficulty, playbackSecond, activeCueIndex, playerState, score, totalAttempts,
+      correctAnswers, completedCueIds, partialAnswer, mistakes, exerciseLockedCueId, saveCurrentProgress]);
+
+  useEffect(() => {
+    if (view !== 'workspace' || !project) {
+      playerAdapterRef.current = null;
+      setPlayerState('unstarted');
+      return;
     }
-  }, [project, view, mode, difficulty, activeCueIndex, score, totalAttempts, correctAnswers, completedCueIds]);
+    window.addEventListener('pagehide', saveCurrentProgress);
+    return () => {
+      window.removeEventListener('pagehide', saveCurrentProgress);
+      if (useLearningStore.getState().project === project) saveCurrentProgress();
+    };
+  }, [view, project, setPlayerState, saveCurrentProgress]);
 
   // Navigation handlers
   const handleSeekToCue = (cue: SubtitleCue) => {
@@ -308,8 +314,15 @@ export function App() {
   };
 
   // Handle JSON file export
-  const handleExportProject = (proj: VideoProject) => {
-    const jsonStr = exportProjectToJson(proj);
+  const handleExportProject = async (proj: VideoProject) => {
+    let progress;
+    try {
+      progress = proj.id === project?.id ? captureProgress() : await getProgress(proj.id);
+    } catch {
+      alert('Could not read saved progress for this backup. Please try again.');
+      return;
+    }
+    const jsonStr = exportProjectToJson(proj, progress);
     const blob = new Blob([jsonStr], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -521,6 +534,7 @@ export function App() {
               projects={recentProjects}
               onSelectProject={handleSelectRecentProject}
               onDeleteProject={handleDeleteProject}
+              onExportProject={handleExportProject}
             />
           </div>
         )}
@@ -541,6 +555,11 @@ export function App() {
         {/* VIEW 3: LEARNING WORKSPACE */}
         {view === 'workspace' && project && (
           <div className="space-y-6">
+            {saveFailed && (
+              <p role="alert" className="text-sm text-amber-300">
+                Progress could not be saved in this browser. Download the project to keep a backup.
+              </p>
+            )}
             {/* Top Workspace Header Bar */}
             <div inert={isFocusMode} className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 p-4 bg-slate-900/80 border border-slate-800 rounded-2xl shadow-lg">
               <div className="flex items-center justify-between gap-4 flex-1 min-w-0">
@@ -650,10 +669,15 @@ export function App() {
                   ? 'flex-1 max-w-4xl mx-auto w-full py-2 space-y-6 flex flex-col justify-center'
                   : 'space-y-6'}>
                   <YouTubePlayer
+                    key={project.updatedAt}
                     videoId={project.youtubeVideoId}
                     onStateChange={(st) => setPlayerState(st)}
                     onReady={(adapter) => {
                       playerAdapterRef.current = adapter;
+                      if (currentTimeMs > 0) {
+                        adapter.seekTo(currentTimeMs / 1000);
+                        adapter.pause();
+                      }
                     }}
                     onError={(err) => console.error('YouTube player error:', err)}
                   />

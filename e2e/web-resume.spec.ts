@@ -1,0 +1,77 @@
+import { test, expect, type Page } from '@playwright/test';
+import { mockTvPlayer } from './tvPlayer';
+
+const option = (page: Page, word: string) => page.getByRole('button', { name: new RegExp('^[1-4] ' + word + '$') });
+
+async function partialQuiz(page: Page) {
+  await mockTvPlayer(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /paste link/i }).click();
+  await page.getByPlaceholder(/paste a public youtube video url/i).fill('https://youtu.be/abcdefghijk');
+  await page.getByRole('button', { name: /start learning/i }).click();
+  await page.locator('input[type=file][accept*=".csv"]').setInputFiles({
+    name: 'rain.csv', mimeType: 'text/csv',
+    buffer: Buffer.from('Start,Duration,Text\n0,6,rain\n6,2,clouds\n8,4,gather'),
+  });
+  await page.waitForFunction(() => !!window.tvPlayer);
+  await page.getByRole('button', { name: /multiple choice/i }).click();
+  await page.getByRole('combobox').selectOption('expert');
+  await page.getByRole('button', { name: 'Confirm & Restart' }).click();
+  await option(page, 'rain').click();
+  await page.evaluate(() => { window.tvPlayer.time = 12.5; });
+  await expect.poll(() => page.evaluate(() => window.tvPlayer.getPlayerState())).toBe(2);
+  await option(page, 'clouds').click();
+  const wrong = page.getByRole('button', { name: /^[1-4] (?!gather$)/ }).first();
+  const name = (await wrong.innerText()).replace(/\s+/g, ' ').trim();
+  await wrong.click();
+  return name;
+}
+
+async function expectPartial(page: Page, rejection: string) {
+  await expect(page.getByRole('combobox')).toHaveValue('expert');
+  await expect(page.getByText('Blank 2 of 2', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: rejection, exact: true })).toBeDisabled();
+  await expect(option(page, 'gather')).toBeEnabled();
+  await expect(page.getByText(/Score:\s*8/)).toBeVisible();
+  await expect(page.getByText(/Accuracy:\s*67%/)).toBeVisible();
+}
+
+test('MCQ keeps the unfinished blank through Karaoke, reload, completion and review', async ({ page }) => {
+  const rejection = await partialQuiz(page);
+  await page.getByRole('button', { name: /^karaoke$/i }).click();
+  await page.getByRole('button', { name: /multiple choice/i }).click();
+  await expectPartial(page, rejection);
+
+  await page.reload();
+  await page.locator('main h4').first().click();
+  await expectPartial(page, rejection);
+  await expect.poll(() => page.evaluate(() => window.tvPlayer?.time)).toBe(11.95);
+  expect(await page.evaluate(() => window.tvPlayer.getPlayerState())).toBe(2);
+  await option(page, 'gather').click();
+  await expect(page.getByText(/Words to Revise \(1\)/)).toBeVisible();
+  await expect(page.getByText('75%', { exact: true })).toBeVisible();
+  await page.reload();
+  await page.locator('main h4').first().click();
+  await expect(page.getByText(/Words to Revise \(1\)/)).toBeVisible();
+  await expect(page.getByText('gather', { exact: true })).toBeVisible();
+});
+
+test('a saved project download restores a partially solved question in a fresh browser', async ({ page, browser }) => {
+  const rejection = await partialQuiz(page);
+  await page.reload();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTitle('Export Project JSON').click(),
+  ]);
+  const fresh = await browser.newPage();
+  try {
+    await mockTvPlayer(fresh);
+    await fresh.goto(page.url());
+    await fresh.locator('input[type=file][accept=".json"]').setInputFiles(await download.path());
+    await expectPartial(fresh, rejection);
+    await option(fresh, 'gather').click();
+    await expect(fresh.getByText(/Words to Revise \(1\)/)).toBeVisible();
+  } finally {
+    await fresh.close();
+  }
+});

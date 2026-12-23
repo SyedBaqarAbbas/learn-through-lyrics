@@ -52,6 +52,28 @@ describe('mergeShortCues', () => {
     expect(merged[0].text).toBe('One Two Three Four Five');
   });
 
+  it('keeps a short line separate from lyrics after a long silence', () => {
+    const merged = mergeShortCues([
+      makeCue('1', 0, 0, 1000, 'First'),
+      makeCue('2', 1, 31000, 33000, 'Second'),
+    ]);
+    expect(merged.map(c => [c.startMs, c.endMs, c.sourceCount])).toEqual([[0, 1000, 1], [31000, 33000, 1]]);
+  });
+
+  it('preserves the furthest end of overlapping cues', () => {
+    const merged = mergeShortCues([
+      makeCue('1', 0, 0, 4000, 'Long'),
+      makeCue('2', 1, 1000, 1500, 'Short'),
+      makeCue('3', 2, 4500, 6000, 'Next'),
+    ]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0]).toMatchObject({ id: '1+2+3', endMs: 6000, sourceCount: 3 });
+    expect(mergeShortCues([
+      makeCue('1', 0, 0, 4000, 'Long'),
+      makeCue('2', 1, 1000, 1500, 'Short'),
+    ])[0].endMs).toBe(4000);
+  });
+
   it('handles mix of short and long cues', () => {
     const cues = [
       makeCue('1', 0, 0, 7000, 'Long one'),          // 7s - OK

@@ -71,8 +71,11 @@ progress::-webkit-progress-value { background: var(--mint) }
 .controls { justify-content: center; gap: 1.5vw; text-transform: capitalize }
 .controls button { text-transform: inherit }
 .controls button:first-child { min-width: 11vw }
-.exercise [data-row] { margin-top: 1.55vw; gap: 1.55vw }
-.choices button { flex: 1; min-width: 0; font-size: 1.18rem; overflow-wrap: anywhere; padding: .52em }
+.exercise { max-height: 100%; overflow-y: auto; margin: -.7vw; padding: .7vw; scroll-padding: .7vw }
+.exercise .eyebrow:first-child { color: var(--muted) }
+.exercise [data-row] { margin-top: 1.2vw; gap: 1.55vw }
+.choices button { flex: 1; min-width: 0; font-size: 1.18rem; line-height: 1.17; overflow-wrap: anywhere; padding: .52em }
+.choices .correct { opacity: 1; background: var(--mint); color: #112233 }
 .choices .wrong { opacity: 1; background: #6e304a; color: #ffc4c4; text-decoration: line-through }
 input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
 .receive { flex-direction: row; align-items: center; justify-content: space-between }
@@ -86,8 +89,7 @@ input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
 .exercise h2 { max-height: 15vw; overflow: hidden }
 .exercise h2.long { font-size: 1.22rem }
 .lyrics h2 { max-height: 18vw; overflow: hidden }
-.exercise strong { display: inline-block; scroll-margin: 3vw }
-.choices button { max-height: 5.8vw; overflow: hidden }
+.exercise strong { display: inline-block; max-width: 100%; scroll-margin: 3vw }
 
 .summary { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1.5vw; padding-top: 1vw }
 .result, .result dl, .review-title, .review-title span, .summary h3, .review h4, .guesses, .guesses s {

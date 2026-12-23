@@ -48,6 +48,19 @@ export function handleRemote(event: KeyboardEvent) {
     row[row.indexOf(active) + (key === 'ArrowRight' ? 1 : -1)]?.focus();
     return;
   }
+  // An unbroken lyric can be taller than the exercise panel. Reveal the rest
+  // of the focused choice before moving to the next row.
+  const panel = active.closest<HTMLElement>('.exercise');
+  if (panel && panel.scrollHeight > panel.clientHeight && active.matches('.choices button')) {
+    const choice = active.getBoundingClientRect();
+    const frame = panel.getBoundingClientRect();
+    const down = key === 'ArrowDown';
+    const remaining = down ? choice.bottom - frame.bottom : frame.top - choice.top;
+    if (remaining > 1) {
+      panel.scrollTop += (down ? 1 : -1) * Math.min(remaining, frame.height * .7);
+      return;
+    }
+  }
   const next = rows[index + (key === 'ArrowDown' ? 1 : -1)];
   if (!next) return;
   const center = (node: HTMLElement) => {

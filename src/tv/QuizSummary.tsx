@@ -1,17 +1,19 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDownUp, BookOpen, Check, CircleCheck, RotateCcw, Trophy, X } from 'lucide-react';
 import { quizResult } from '../features/exercises/quizResult';
-import { useLearningStore } from '../stores/useLearningStore';
+import { points, type Round } from './round';
 
 interface Props {
-  lines: number;
+  questions: number;
+  round: Round;
   restart: () => void;
   exit: () => void;
 }
 
-export function QuizSummary({ lines, restart, exit }: Props) {
-  const { score, totalAttempts, correctAnswers, mistakes } = useLearningStore();
+export function QuizSummary({ questions, round, restart, exit }: Props) {
+  const { totalAttempts, correctAnswers, mistakes, textOnly } = round;
   const { accuracy, title, rating, wrongAnswers } = quizResult(correctAnswers, totalAttempts, mistakes.length);
+  const heading = textOnly ? (rating === 'perfect' ? 'Perfect score!' : 'Practice complete') : title;
   const review = useRef<HTMLDivElement>(null);
   const again = useRef<HTMLButtonElement>(null);
   const [scrollable, setScrollable] = useState(false);
@@ -27,13 +29,13 @@ export function QuizSummary({ lines, restart, exit }: Props) {
   return <section className="summary">
     <div className="result">
       <div>
-        <span className="eyebrow"><Trophy/> Lesson complete</span>
-        <h2>{title}</h2>
+        <span className="eyebrow"><Trophy/> Lesson complete{textOnly && ' · Text only'}</span>
+        <h2>{heading}</h2>
       </div>
       <dl>
-        <div><dt>Score</dt><dd>{score}</dd></div>
+        <div><dt>Score</dt><dd>{points(round)}</dd></div>
         <div><dt>Accuracy</dt><dd>{accuracy}%</dd></div>
-        <div><dt>Lines mastered</dt><dd>{lines} / {lines}</dd></div>
+        <div><dt>Questions</dt><dd>{questions} / {questions}</dd></div>
         <div><dt>Wrong answers</dt><dd>{wrongAnswers}</dd></div>
       </dl>
     </div>
@@ -44,11 +46,12 @@ export function QuizSummary({ lines, restart, exit }: Props) {
     {mistakes.length ? <div className="review-row" data-row>
       <div ref={review} tabIndex={-1} data-scroll={scrollable || undefined}
         role="region" aria-label="Missed words" className="review">
-        {mistakes.map(({ targetWord, cueText, incorrectOptions }, i) =>
+        {mistakes.map(({ targetWord, cueText, incorrectOptions, question }, i) =>
           <article key={i}>
             <div>
               <h4><Check aria-label="Correct word"/><bdi>{targetWord}</bdi></h4>
               <p dir="auto">{cueText}</p>
+              {question && <small>Question {question}</small>}
             </div>
             <div>
               <span>{incorrectOptions.length} incorrect {incorrectOptions.length === 1 ? 'answer' : 'answers'}</span>
@@ -61,7 +64,7 @@ export function QuizSummary({ lines, restart, exit }: Props) {
       </div>
     </div> : rating === 'perfect' ? <div className="review-message">
       <CircleCheck/>
-      <h3>Flawless listening!</h3>
+      <h3>{textOnly ? 'Flawless practice!' : 'Flawless listening!'}</h3>
       <p>You got every word right on your first try.</p>
     </div> : <div className="review-message">
       <h3>Only the score and totals were saved</h3>

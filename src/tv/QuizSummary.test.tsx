@@ -1,13 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import { useLearningStore } from '../stores/useLearningStore';
+import { newRound } from './round';
 import { QuizSummary } from './QuizSummary';
 
 it('keeps the grade for an older quiz without claiming its lost answers were correct', () => {
-  useLearningStore.setState({
-    score: 206, correctAnswers: 22, totalAttempts: 29, mistakes: [],
-  });
-  render(<QuizSummary lines={22} restart={vi.fn()} exit={vi.fn()}/>);
+  const round = { ...newRound(), correctAnswers: 22, totalAttempts: 29 };
+  render(<QuizSummary questions={22} round={round} restart={vi.fn()} exit={vi.fn()}/>);
   expect(screen.getByText('Great Effort!')).toBeVisible();
   expect(screen.getByText('76%')).toBeVisible();
   expect(screen.getByText('7')).toBeVisible();

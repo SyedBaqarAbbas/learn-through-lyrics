@@ -125,3 +125,7 @@ input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
 .review-message { display: grid; place-content: center; justify-items: center; gap: .65vw; background: #1b1e35; border-radius: 1.15vw }
 .review-message svg { color: var(--mint); width: 3vw; height: 3vw }
 .result-actions { justify-content: center; gap: 1.6vw; margin-top: .6vw }
+
+.difficulty { background: #1b1e35; color: white; padding: 3vw; border: 0; border-radius: 1.6vw; width: 50vw }
+.difficulty::backdrop { background: #090916cc }
+.difficulty p { margin: 1em 0 1.6em }

@@ -3,9 +3,12 @@ import { ArrowLeft, Pause, Play, Repeat1, RotateCcw, SkipBack, SkipForward, Gaug
 import { useLearningStore, type DifficultyLevel, type LearningMode } from '../stores/useLearningStore';
 import { saveProgress } from '../features/persistence/db';
 import type { SubtitleCue } from '../types/transcript';
-import { mergeShortCues } from '../features/exercises/mergeShortCues';
+import { practiceCues } from './practiceCues';
 import { WordHighlighter } from '../features/transcripts/WordHighlighter';
-import type { VideoPlayerAdapter } from '../types/player';
+import { usePlayback } from './usePlayback';
+import { finishQuestion, isPractice, newRound, points, questionIndex, restoreRounds, submit } from './round';
+import type { Round, TvProgress } from './round';
+import { DifficultyDialog } from './DifficultyDialog';
 import { Media } from './Media';
 import { Quiz } from './Quiz';
 import { QuizSummary } from './QuizSummary';
@@ -27,28 +30,34 @@ function lineAt(lines: SubtitleCue[], time: number) {
   return low;
 }
 
-export function Lesson({ exit }: { exit: () => void }) {
-  const store = useLearningStore();
-  const { project, playerState, setPlayerState, mode, difficulty, setCurrentTimeMs, currentTimeMs,
-    completedCueIds, totalAttempts, correctAnswers, score, mistakes } = store;
+export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }) {
+  const { project, playerState, mode: selected, setMode, currentTimeMs } = useLearningStore();
   const track = project!.tracks[0];
-  const practice = mode === 'multiple-choice' || mode === 'typing';
-  const practiceCues = useMemo(() => project!.youtubeVideoId ? mergeShortCues(track.cues) : track.cues,
-    [project, track]);
-  const cues = practice ? practiceCues : track.cues;
-  const player = useRef<VideoPlayerAdapter | null>(null);
-  const pendingPlay = useRef(false);
+  const questions = useMemo(() => practiceCues(track.cues, !!project!.youtubeVideoId), [project, track]);
+  const mode = !questions.length && isPractice(selected) ? 'watch' : selected;
+  const practice = isPractice(mode);
+  const [rounds, setRounds] = useState(() => restoreRounds(saved, questions));
+  const round = rounds[practice ? mode : 'multiple-choice'];
+  const number = useMemo(() => questionIndex(round, questions), [round, questions]);
+  const complete = practice && number < 0;
+  const textOnly = practice && round.textOnly;
+  const [repeat, setRepeat] = useState(false);
+  const [loopIndex, setLoopIndex] = useState(0);
+  const [speed, setSpeed] = useState(1);
+  const [pending, setPending] = useState<DifficultyLevel>();
   const words = useRef<HTMLHeadingElement>(null);
   const playButton = useRef<HTMLButtonElement>(null);
-  const [repeat, setRepeat] = useState(false);
-  const [speed, setSpeed] = useState(1);
-  const rate = useRef(1);
-  const [locked, setLocked] = useState(() => lineAt(cues, currentTimeMs));
-  const [duration, setDuration] = useState(0);
-  const index = practice || repeat ? locked : lineAt(cues, currentTimeMs);
-  const cue = cues[index];
-  const playing = playerState === 'playing' || playerState === 'buffering';
-  const complete = practice && completedCueIds.size === cues.length;
+  const resumeOnCancel = useRef(false);
+  const difficultyButton = useRef<HTMLButtonElement>(null);
+  const index = practice ? (complete ? questions.length - 1 : number)
+    : repeat ? loopIndex : lineAt(track.cues, currentTimeMs);
+  const cue = practice ? questions[index] : track.cues[index];
+  const playback = usePlayback(cue, practice, repeat, complete || textOnly);
+  const { start, playing, finished, started, duration } = playback;
+
+  const updateRound = useCallback((next: Round) => {
+    if (isPractice(mode)) setRounds(previous => ({ ...previous, [mode]: next }));
+  }, [mode]);
 
   useEffect(() => {
     const line = words.current;
@@ -58,170 +67,158 @@ export function Lesson({ exit }: { exit: () => void }) {
     else line.scrollTop = 0;
   }, [currentTimeMs]);
 
-  const ready = useCallback((adapter: VideoPlayerAdapter) => {
-    player.current = adapter;
-    const { currentTimeMs } = useLearningStore.getState();
-    if (currentTimeMs > 0) adapter.seekTo(currentTimeMs / 1000);
-    setDuration(adapter.getDuration() * 1000);
-    setPlayerState('paused');
-    adapter.setPlaybackRate(rate.current);
-    if (pendingPlay.current) {
-      pendingPlay.current = false;
-      adapter.play();
-    } else {
-      adapter.pause();
-    }
-  }, [setPlayerState]);
-
   useEffect(() => {
     if (!practice) playButton.current?.focus();
-    if (complete) {
-      player.current = null;
-      pendingPlay.current = false;
-      setPlayerState('paused');
+  }, [practice]);
+  useEffect(() => {
+    if (!textOnly && !pending && playerState === 'paused' &&
+      (document.activeElement === document.body || (round.solved && !finished))) {
+      playButton.current?.focus();
     }
-  }, [complete, practice, setPlayerState]);
+  }, [playerState, textOnly, pending, round.solved, finished]);
 
   useEffect(() => {
-    if (complete || playerState !== 'playing') return;
-    const adapter = player.current!;
-    setDuration(adapter.getDuration() * 1000);
-    const timer = setInterval(() => {
-      const now = Math.round(adapter.getCurrentTime() * 1000);
-      if ((practice || repeat) && now >= cue.endMs - 40) {
-        if (repeat) {
-          adapter.seekTo(cue.startMs / 1000);
-          setCurrentTimeMs(cue.startMs);
-        } else {
-          adapter.pause();
-          setCurrentTimeMs(cue.endMs - 40);
-        }
-      } else {
-        setCurrentTimeMs(now);
-      }
-    }, 90);
-    return () => clearInterval(timer);
-  }, [complete, playerState, practice, repeat, cue, setCurrentTimeMs]);
+    // The player clock is not a quiz cursor. Persist both rounds even in Watch.
+    const progress: TvProgress = {
+      projectId: project!.id, mode, rounds, difficulty: round.difficulty, activeCueIndex: index,
+      currentTimeMs: practice ? cue.startMs : playerState === 'ended' ? 0 : useLearningStore.getState().currentTimeMs,
+      score: points(round), correctAnswers: round.correctAnswers, totalAttempts: round.totalAttempts,
+      mistakes: round.mistakes, completedCueIds: round.completedCueIds, updatedAt: '',
+    };
+    void saveProgress(progress);
+  }, [project, mode, rounds, round, index, cue, practice, playerState]);
 
+  // Wait for both the final answer and the clip. The timeout is cancelled on
+  // exit, replay, difficulty confirmation or a switch to a different mode.
   useEffect(() => {
-    if (!project?.youtubeVideoId) return;
-    const state = useLearningStore.getState();
-    void saveProgress({
-      projectId: project.id, mode, difficulty, activeCueIndex: index, score,
-      currentTimeMs: practice ? cue.startMs : playerState === 'ended' ? 0 : state.currentTimeMs,
-      correctAnswers, totalAttempts, mistakes, completedCueIds: Array.from(completedCueIds), updatedAt: '',
-    });
-  }, [project, mode, difficulty, index, cue, practice, score, totalAttempts, correctAnswers, mistakes, completedCueIds, playerState]);
+    if (!practice || !round.solved || pending || !(textOnly || finished)) return;
+    const timer = setTimeout(() => {
+      const next = finishQuestion(round, questions);
+      const nextIndex = questionIndex(next, questions);
+      updateRound(next);
+      if (nextIndex >= 0) start(questions[nextIndex], !textOnly);
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [practice, round, pending, textOnly, finished, questions, updateRound, start]);
 
-  function play() {
-    if (player.current) player.current.play();
-    else pendingPlay.current = true;
+  function move(delta: number) {
+    if (practice) return;
+    const next = index + delta;
+    if (!track.cues[next]) return;
+    setLoopIndex(next);
+    start(track.cues[next]);
   }
-  function pause() {
-    pendingPlay.current = false;
-    player.current?.pause();
-  }
-  function seek(next: number) {
-    const line = cues[next];
-    if (!line) return;
-    setLocked(next);
-    setCurrentTimeMs(line.startMs);
-    player.current?.seekTo(line.startMs / 1000);
-    play();
-  }
-  function toggle() {
-    if (playing || pendingPlay.current) pause();
-    else if (practice && (currentTimeMs >= cue.endMs - 100 || currentTimeMs < cue.startMs)) seek(index);
-    else if (playerState === 'ended') seek(0);
-    else play();
-  }
+
   function changeMode(next: LearningMode) {
     if (next === mode) return;
-    pause();
+    playback.pause();
     setRepeat(false);
-    const exercise = next === 'typing' || next === 'multiple-choice';
-    const lines = exercise ? practiceCues : track.cues;
-    const target = lineAt(lines, currentTimeMs);
-    setLocked(target);
-    store.setMode(next);
-    setCurrentTimeMs(lines[target].startMs);
-    player.current?.seekTo(lines[target].startMs / 1000);
-    if ((exercise && !lines.every(c => completedCueIds.has(c.id))) || (!exercise && playing)) play();
+    setMode(next);
+    if (isPractice(next)) {
+      const target = questionIndex(rounds[next], questions);
+      if (target >= 0) start(questions[target], !rounds[next].textOnly);
+    } else {
+      start(track.cues[lineAt(track.cues, currentTimeMs)], playing && !practice);
+    }
   }
 
   useEffect(() => {
     window.tvMedia = action => {
-      if (action === 'pause') pause();
-      if (complete) return;
-      if (action === 'toggle' || (action === 'play' && !playing)) toggle();
-      if (action === 'previous') seek(Math.max(0, index - 1));
-      if (action === 'next') seek(index + 1);
+      if (action === 'pause') playback.pause();
+      if (complete || textOnly || pending || playerState === 'error') return;
+      if (action === 'toggle' || (action === 'play' && !playing)) playback.toggle(track.cues[0]);
+      if (action === 'previous') move(-1);
+      if (action === 'next') move(1);
     };
     return () => { delete window.tvMedia; };
   });
 
-  function advance() {
-    const done = useLearningStore.getState().completedCueIds;
-    let next = cues.findIndex((c, i) => i > index && !done.has(c.id));
-    if (next < 0) next = cues.findIndex(c => !done.has(c.id));
-    if (next !== -1) seek(next);
+  function restart(level: DifficultyLevel, shuffle = false) {
+    const next = newRound(level, shuffle ? round.seed + 7919 : round.seed);
+    updateRound(next);
+    setPending(undefined);
+    start(questions[0]);
+  }
+
+  function changeDifficulty() {
+    const next = levels[(levels.indexOf(round.difficulty) + 1) % levels.length];
+    if (round.totalAttempts) {
+      resumeOnCancel.current = playing;
+      playback.pause();
+      setPending(next);
+    } else {
+      updateRound({ ...round, difficulty: next });
+      start(cue, !textOnly);
+    }
   }
 
   const header = <header data-row>
     <button onClick={exit}><ArrowLeft/> Library</button>
     <h1>{project!.title}</h1>
     {Object.entries(modes).map(([key, text]) => <button key={key} aria-pressed={mode === key}
+      disabled={!questions.length && isPractice(key as LearningMode)}
       onClick={() => changeMode(key as LearningMode)}>{text}</button>)}
   </header>;
 
   if (complete) return <main className="lesson">
     {header}
-    <QuizSummary lines={cues.length} exit={exit} restart={() => { store.resetProgress(); seek(0); }}/>
+    <QuizSummary questions={questions.length} round={round} exit={exit}
+      restart={() => restart(round.difficulty, true)}/>
   </main>;
 
+  const unavailable = textOnly || playerState === 'error';
+  const end = duration || track.cues[track.cues.length - 1].endMs;
   return <main className="lesson">
     {header}
     <div className={'stage ' + mode}>
-      <div className="screen"><Media videoId={project!.youtubeVideoId} ready={ready} state={setPlayerState}/></div>
+      <div className="screen">{textOnly
+        ? <div className="failure"><h2>Text only</h2><p>This round continues without audio.</p></div>
+        : <Media videoId={project!.youtubeVideoId} ready={playback.ready} state={playback.state}
+          onTextOnly={practice ? () => updateRound({ ...round, textOnly: true }) : undefined}/>}</div>
       {practice ?
-        <Quiz key={mode + cue.id + difficulty} cue={cue} cues={cues}
-          pause={pause} advance={advance} />
+        <Quiz key={mode + ':' + cue.id + ':' + round.difficulty} mode={mode}
+          index={index} cues={questions} round={round} available={textOnly || started}
+          onAnswer={answer => updateRound(submit(round, questions, index, answer))}/>
       : <section className="lyrics">
-        <span className="eyebrow">Line {index + 1} of {cues.length}</span>
+        <span className="eyebrow">Line {index + 1} of {track.cues.length}</span>
         <h2 ref={words} dir="auto" className={cue.text.length > 65 ? 'long' : ''}>
           <WordHighlighter cue={cue} currentTimeMs={currentTimeMs} wordClassName="future"
             activeWordClassName="now" spokenWordClassName="spoken"/>
         </h2>
-        <p dir="auto">{cues[index + 1]?.text}</p>
+        <p dir="auto">{track.cues[index + 1]?.text}</p>
       </section>}
     </div>
     <footer>
-      <div className="timeline">
+      {!textOnly && <div className="timeline">
         <span>{clock(currentTimeMs)}</span>
-        <progress value={currentTimeMs} max={duration || cues[cues.length - 1].endMs}/>
-        <span>{clock(duration || cues[cues.length - 1].endMs)}</span>
-      </div>
+        <progress value={currentTimeMs} max={end}/>
+        <span>{clock(end)}</span>
+      </div>}
       <div className="controls" data-row>
-        <button ref={playButton} onClick={toggle}>{playing ? <Pause/> : <Play/>}{playing ? 'Pause' : 'Play'}</button>
-        <button aria-label="Previous line" onClick={() => seek(Math.max(0, index - 1))}><SkipBack/></button>
-        <button onClick={() => seek(index)}><RotateCcw/> Replay</button>
-        <button aria-label="Next line" aria-disabled={index === cues.length - 1} onClick={() => seek(index + 1)}><SkipForward/></button>
-        <button onClick={() => {
-          rate.current = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
-          setSpeed(rate.current);
-          player.current?.setPlaybackRate(rate.current);
+        <button ref={playButton} disabled={unavailable} onClick={() => playback.toggle(track.cues[0])}>
+          {playing ? <Pause/> : <Play/>}{playing ? 'Pause' : 'Play'}</button>
+        <button aria-label="Previous line" disabled={practice || index === 0} onClick={() => move(-1)}><SkipBack/></button>
+        <button disabled={unavailable} onClick={() => start(cue)}><RotateCcw/> Replay</button>
+        <button aria-label="Next line" disabled={practice || index === track.cues.length - 1} onClick={() => move(1)}><SkipForward/></button>
+        <button disabled={unavailable} onClick={() => {
+          const next = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
+          setSpeed(next);
+          playback.setSpeed(next);
         }}><Gauge/>{speed}×</button>
         {practice ? <>
-          <button onClick={() => {
-            store.setDifficulty(levels[(levels.indexOf(difficulty) + 1) % levels.length]);
-            seek(index);
-          }}>{difficulty}</button>
-          <span>{score} pts</span>
+          <button ref={difficultyButton} onClick={changeDifficulty}>{round.difficulty}</button>
+          <span>{points(round)} pts</span>
         </> : <button aria-pressed={repeat} onClick={() => {
           setRepeat(!repeat);
-          if (!repeat) seek(index);
+          if (!repeat) { setLoopIndex(index); start(cue); }
         }}><Repeat1/> Loop</button>}
       </div>
     </footer>
+    {pending && <DifficultyDialog level={pending} confirm={() => restart(pending)}
+      cancel={() => {
+        setPending(undefined);
+        difficultyButton.current?.focus();
+        if (resumeOnCancel.current && !playing && !finished) playback.toggle(track.cues[0]);
+      }}/>}
   </main>;
 }

@@ -1,77 +1,77 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { generateMultipleChoiceQuestion } from '../features/exercises/exerciseGenerator';
 import { normalizeText } from '../features/transcripts/subtitleParser';
-import { useLearningStore } from '../stores/useLearningStore';
-import type { SubtitleCue } from '../types/transcript';
+import type { PracticeCue } from '../features/exercises/mergeShortCues';
+import type { Answer, PracticeMode, Round } from './round';
 
 interface QuizProps {
-  cue: SubtitleCue;
-  cues: SubtitleCue[];
-  pause: () => void;
-  advance: () => void;
+  index: number;
+  cues: PracticeCue[];
+  mode: PracticeMode;
+  round: Round;
+  available: boolean;
+  onAnswer: (answer: Answer) => void;
 }
 
-export function Quiz({ cue, cues, pause, advance }: QuizProps) {
-  const { mode, difficulty, recordAnswer, recordMistake } = useLearningStore();
-  const [blank, setBlank] = useState(0);
-  const [wrong, setWrong] = useState<string[]>([]);
+export function Quiz({ index, cues, mode, round, available, onAnswer }: QuizProps) {
+  const cue = cues[index];
+  const { blank, rejected, solved, difficulty, seed } = round;
   const [typed, setTyped] = useState('');
   const [hint, setHint] = useState(false);
-  const first = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  // Mix in the timestamp so early lines do not all hide the first word.
-  const question = useMemo(() => generateMultipleChoiceQuestion(cue, cues, difficulty,
-    12345 + cue.startMs * 155), [cue, cues, difficulty]);
-  const item = question?.items[blank];
   const gap = useRef<HTMLElement>(null);
+  const question = useMemo(() => generateMultipleChoiceQuestion(cue, cues, difficulty,
+    seed + cue.startMs * 155), [cue, cues, difficulty, seed]);
+  const item = question?.items[blank];
+
   useEffect(() => {
-    (first.current || input.current)?.focus();
+    if (!available || solved) return;
+    const target = input.current || panel.current?.querySelector<HTMLButtonElement>('button:enabled');
+    target?.focus();
+    if (rejected.length) input.current?.select();
     gap.current?.scrollIntoView({ block: 'nearest' });
-  }, [blank]);
+  }, [blank, rejected, available, solved]);
   if (!question || !item) return null;
 
-  function answer(value: string) {
-    if (!item || !question || !value.trim() || wrong.includes(value)) return;
-    pause();
-    if (normalizeText(value) !== normalizeText(item.targetWord)) {
-      setWrong([...wrong, value]);
-      recordMistake(item.targetWord, cue.text, value);
-      recordAnswer(cue.id, false);
-      input.current?.select();
-      return;
-    }
-    setWrong([]);
-    setTyped('');
-    setHint(false);
-    if (blank + 1 < question.items.length) {
-      setBlank(blank + 1);
-      input.current?.focus();
-    } else {
-      if (!useLearningStore.getState().completedCueIds.has(cue.id)) recordAnswer(cue.id, true);
-      advance();
+  function answer(choice: string) {
+    const value = choice.trim();
+    if (!available || solved || !item || !question || !value || rejected.includes(value)) return;
+    const correct = normalizeText(value) === normalizeText(item.targetWord);
+    onAnswer({ value, target: item.targetWord, wordIndex: item.wordIndex,
+      correct, last: blank + 1 === question.items.length });
+    if (correct) {
+      setTyped('');
+      setHint(false);
     }
   }
 
-  return <section className="exercise">
-    <span className="eyebrow">{wrong.length ? 'Try again' : 'Fill the gap'} · {blank + 1} / {question.items.length}</span>
+  return <section className="exercise" ref={panel}>
+    <span className="eyebrow">Question {index + 1}/{cues.length}
+      {cue.sourceCount > 1 && ' · ' + cue.sourceCount + ' lines'}
+      {' · Blank ' + (blank + 1) + '/' + question.items.length}</span>
     <h2 dir="auto" className={cue.text.length > 85 ? 'long' : ''}>
-      {cue.text.split(/\s+/).map((word, i) => <span key={i}>
-        {i === item.wordIndex ? <strong ref={gap}>{hint ? item.targetWord[0] : ''}____</strong>
+      {cue.text.trim().split(/\s+/).map((word, i) => <span key={i}>
+        {i === item.wordIndex ? <strong ref={gap}>{solved ? word : (hint ? item.targetWord[0] : '') + '____'}</strong>
           : i > item.wordIndex && question.targetIndices.has(i) ? '____' : word}{' '}
       </span>)}
     </h2>
+    <span role="status" className="eyebrow">
+      {!available ? 'Waiting for playback' : solved ? 'Correct!' : rejected.length ? 'Try again' : 'Fill the gap'}
+    </span>
     {mode === 'multiple-choice' ? [0, 2].map(start =>
       <div className="choices" key={start} data-row>
         {item.options.slice(start, start + 2).map((option, idx) =>
-          <button key={idx} ref={idx + start === 0 ? first : null}
-            className={wrong.includes(option) ? 'wrong' : ''}
+          <button key={idx} disabled={!available || solved || rejected.includes(option)}
+            className={rejected.includes(option) ? 'wrong' : solved && option === item.targetWord ? 'correct' : ''}
             onClick={() => answer(option)}>{option}</button>)}
       </div>
     ) : <form data-row onSubmit={e => { e.preventDefault(); answer(typed); }}>
-      <input ref={input} placeholder="Missing word" value={typed} autoComplete="off"
+      <input ref={input} placeholder="Missing word" value={typed} autoComplete="off" disabled={!available || solved}
         onChange={e => setTyped(e.target.value)} enterKeyHint="done" />
-      <button type="submit">Check</button>
-      <button type="button" onClick={() => setHint(true)}>Hint</button>
+      <button disabled={!available || solved} type="submit">Check</button>
+      <button disabled={!available || solved || hint} type="button"
+        onClick={() => { setHint(true); input.current?.focus(); }}>Hint</button>
     </form>}
   </section>;
 }

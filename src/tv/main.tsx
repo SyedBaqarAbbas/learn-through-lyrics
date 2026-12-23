@@ -3,10 +3,11 @@ import { createRoot } from 'react-dom/client';
 import { Play, Headphones, Trash2, Film, Plus } from 'lucide-react';
 import { PRODUCT_FULL_NAME } from '../config/branding';
 import { deleteProject, getAllProjects, getProgress } from '../features/persistence/db';
-import { useLearningStore, type DifficultyLevel, type LearningMode } from '../stores/useLearningStore';
+import { useLearningStore, type LearningMode } from '../stores/useLearningStore';
 import type { VideoProject } from '../types/transcript';
 import { Receive } from './Receive';
 import { Lesson } from './Lesson';
+import type { TvProgress } from './round';
 import { starter } from './starter';
 import { handleRemote } from './remote';
 import mark from './mark.svg';
@@ -15,6 +16,7 @@ import './tv.css';
 export function TvApp() {
   const [projects, setProjects] = useState<VideoProject[]>([]);
   const [lesson, setLesson] = useState<VideoProject | null>(null);
+  const [progress, setProgress] = useState<TvProgress>();
   const [remove, setRemove] = useState<VideoProject | null>(null);
   const [receiving, setReceiving] = useState(false);
   const [error, setError] = useState('');
@@ -37,24 +39,18 @@ export function TvApp() {
   }, [lesson, remove, receiving]);
 
   async function open(project: VideoProject) {
-    const saved = project === starter ? undefined : await getProgress(project.id);
+    const saved = await getProgress(project.id);
     const store = useLearningStore.getState();
     store.setProject(project);
     store.setMode((saved?.mode || 'watch') as LearningMode);
-    store.setDifficulty((saved?.difficulty || 'beginner') as DifficultyLevel);
     store.setPlayerState('loading');
-    if (saved) {
-      store.setCurrentTimeMs(saved.currentTimeMs);
-      useLearningStore.setState({
-        completedCueIds: new Set(saved.completedCueIds), totalAttempts: saved.totalAttempts,
-        correctAnswers: saved.correctAnswers, score: saved.score, mistakes: saved.mistakes ?? [],
-      });
-    }
+    if (saved) store.setCurrentTimeMs(saved.currentTimeMs);
+    setProgress(saved);
     setReceiving(false);
     setLesson(project);
   }
   if (receiving) return <Receive exit={back} open={open}/>;
-  if (lesson) return <Lesson exit={back}/>;
+  if (lesson) return <Lesson exit={back} saved={progress}/>;
   if (remove) return <main className="dialog">
     <h1>Remove {remove.title}?</h1>
     <p>This deletes the lesson and your progress from this TV.</p>

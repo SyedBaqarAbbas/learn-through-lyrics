@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { AlertTriangleIcon } from './icons';
 
 interface CopyrightNoticeModalProps {
@@ -7,17 +7,43 @@ interface CopyrightNoticeModalProps {
 }
 
 export const CopyrightNoticeModal: React.FC<CopyrightNoticeModalProps> = ({ isOpen, onClose }) => {
+  const dismissRef = useRef<HTMLButtonElement>(null);
+  const close = useEffectEvent(onClose);
+
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    const opener = document.activeElement;
+    dismissRef.current?.focus();
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Tab') {
+        // The dismissal button is the only action in either direction.
+        event.preventDefault();
+        dismissRef.current?.focus();
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        close();
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      if (opener instanceof HTMLElement) opener.focus();
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
+    <div role="dialog" aria-modal="true" aria-labelledby="copyright-title" className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
       <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-6 text-left relative">
         <div className="flex items-center gap-3 pb-3 border-b border-slate-800">
           <div className="p-2.5 bg-amber-500/10 text-amber-400 rounded-xl border border-amber-500/20">
             <AlertTriangleIcon className="w-6 h-6" />
           </div>
           <div>
-            <h3 className="text-lg font-bold text-slate-100">
+            <h3 id="copyright-title" className="text-lg font-bold text-slate-100">
               Educational & Copyright Notice
             </h3>
             <p className="text-xs text-slate-400">Legal disclaimer & takedown policy</p>
@@ -49,6 +75,7 @@ export const CopyrightNoticeModal: React.FC<CopyrightNoticeModalProps> = ({ isOp
 
         <div className="pt-2 flex justify-end">
           <button
+            ref={dismissRef}
             onClick={onClose}
             className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold transition cursor-pointer shadow-lg"
           >

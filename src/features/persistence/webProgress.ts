@@ -1,7 +1,6 @@
 import { useLearningStore } from '../../stores/useLearningStore';
 import type { VideoProject } from '../../types/transcript';
-import { generateMultipleChoiceQuestion } from '../exercises/exerciseGenerator';
-import { mergeShortCues } from '../exercises/mergeShortCues';
+import { generateMultipleChoiceQuestion, prepareQuizCues } from '../exercises/exerciseGenerator';
 import { progressSchema, type SavedProjectProgress } from './db';
 
 export function captureProgress(): SavedProjectProgress | undefined {
@@ -38,7 +37,7 @@ export function openLesson(project: VideoProject, saved?: SavedProjectProgress) 
 
   const { mode, difficulty, currentTimeMs, score, totalAttempts, correctAnswers, mistakes,
     partialAnswer, completedCueIds, exerciseLockedCueId } = progress.data;
-  const cues = mergeShortCues(store.getActiveTrack()?.cues ?? []);
+  const cues = prepareQuizCues(store.getActiveTrack()?.cues ?? [], project.title);
   const ids = new Set(cues.map(cue => cue.id));
   const completed = new Set(completedCueIds.filter(id => ids.has(id)));
   const pending = cues.find(cue => !completed.has(cue.id));

@@ -1,3 +1,4 @@
+import { mergeShortCues } from './mergeShortCues';
 import type { SubtitleCue } from '../../types/transcript';
 import type { DifficultyLevel } from '../../stores/useLearningStore';
 import { normalizeText } from '../transcripts/subtitleParser';
@@ -162,11 +163,41 @@ function distractorsFor(target: string, vocabulary: string[], random: () => numb
   return chosen;
 }
 
+type QuizCue = SubtitleCue & { preferredIndices?: number[] };
+
+const adLib = /^(?:a+h*|a+y+|o+h*|u+h+|wo+a+h*|ye+a+h*|hey+|yo+|go|la+|na+|ha+|mm+|eh+|let's)$/i;
+
+// Web Typing and Multiple Choice share progress, so both need the same cue IDs.
+export function prepareQuizCues(cues: SubtitleCue[], title?: string): QuizCue[] {
+  // Music search saves the project title as “song — artist”.
+  const credit = title?.split(' — ')[1] ?? '';
+  const artist = new Set(normalizeText(credit).split(' '));
+  let first = -1;
+  const questions = mergeShortCues(cues).map((cue, index) => {
+    const words = cue.text.trim().split(/\s+/).map(word => cleanTargetWord(word).toLowerCase());
+    const vocabulary = new Set<string>();
+    const preferredIndices: number[] = [];
+    words.forEach((word, i) => {
+      if (!/\p{L}/u.test(word) || artist.has(word) || word.split(/[-,]+/).every(part => adLib.test(part))) return;
+      if (!vocabulary.has(word) && (word.length >= 3 || !/\p{Script=Latin}/u.test(word))) {
+        preferredIndices.push(i);
+      }
+      vocabulary.add(word);
+    });
+    // A name or two inside a repeated chant still gives little context.
+    if (first < 0 && vocabulary.size >= 2 && vocabulary.size * 2 >= words.length && preferredIndices.length) {
+      first = index;
+    }
+    return { ...cue, preferredIndices };
+  });
+  return first > 0 ? questions.slice(first) : questions;
+}
+
 /**
  * Generates a multiple choice question for a specific subtitle cue based on difficulty level formula.
  */
 export function generateMultipleChoiceQuestion(
-  cue: SubtitleCue,
+  cue: QuizCue,
   allCues: SubtitleCue[],
   difficulty: DifficultyLevel,
   seed: number = 12345
@@ -188,7 +219,12 @@ export function generateMultipleChoiceQuestion(
   if (difficulty === 'expert' || targetCount >= rawWords.length) {
     selectedIndices = Array.from({ length: rawWords.length }, (_, i) => i);
   } else {
-    const available = Array.from({ length: rawWords.length }, (_, i) => i);
+    const preferred = cue.preferredIndices ?? [];
+    let available = [...preferred];
+    if (available.length < targetCount) {
+      selectedIndices = available;
+      available = rawWords.map((_, i) => i).filter(i => !preferred.includes(i));
+    }
     while (selectedIndices.length < targetCount && available.length > 0) {
       const randIdx = Math.floor(prng() * available.length);
       const chosen = available.splice(randIdx, 1)[0];

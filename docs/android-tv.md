@@ -23,6 +23,14 @@ Reopening a lesson restores the current blank or the finished review. **Practice
 
 Version 1.2 retains earlier saved scores. Older versions counted completed questions and did not save partially solved blanks. Version 1.0 also lacked individual mistakes. If the old shared score was last saved in Watch or Karaoke, it appears under Quiz.
 
+## Search for a song on the TV
+
+1. Press Up from **Open lesson** to reach **Search music** at the top right. Press OK, enter a song title or artist with the TV keyboard, then choose **Search**.
+2. Choose **Songs** for studio recordings or **Videos** for music videos. Move through the results with Up and Down.
+3. Select **Add to library**. The TV checks for synced lyrics matching the title, artist and duration. Once saved, the button changes to **Open lesson**. You can start now or press Back to find the song under **My lessons**.
+
+Search requires internet access. The APK sends your search to YouTube Music and the selected recording’s title and lead artist to LRCLIB. No laptop or phone is required. Some versions have different timings or no synced lyrics. If a match is unavailable, try another recording or use **Add lesson** to send your own subtitles. Selecting an existing recording opens the saved lesson with its progress.
+
 ## Bring a lesson from a phone or computer
 
 1. Connect both devices to the same trusted home network. Select **Add lesson** on the TV.
@@ -32,7 +40,7 @@ Version 1.2 retains earlier saved scores. Older versions counted completed quest
 
 Transfers use unencrypted local HTTP and a temporary address. The receiver closes after one upload or when you leave the screen. Only use this feature on a trusted network. **New code** replaces the previous address.
 
-The TV uses the first subtitle track and saves its own progress locally. Importing a project creates a separate copy. Videos need an internet connection and must allow embedded playback. The app does not download videos or fetch subtitles automatically.
+The TV uses the first subtitle track and saves its own progress locally. Importing a project creates a separate copy. Videos need an internet connection and must allow embedded playback. The app streams the video and stores the lesson and its synced text on the TV.
 
 ## Build and install a personal APK
 

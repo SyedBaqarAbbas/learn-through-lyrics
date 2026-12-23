@@ -10,9 +10,9 @@ LTL turns YouTube videos into listening exercises. Paste a link and import CSV, 
 
 ## Android TV
 
-[Install Learning Through Lyrics on Android TV](docs/android-tv.md) to practice using the TV remote. Start with the bundled offline lesson or scan a QR code to send subtitles and a YouTube link from a phone.
+[Install Learning Through Lyrics on Android TV](docs/android-tv.md) to practice using the TV remote. Start with the bundled offline lesson, or choose **Search music** on the TV and select **Add to library** to save a song with synced lyrics in **My lessons**.
 
-Use **Download Project** in the web app to export a search result with its synced lyrics. On the TV, choose **Add lesson** and send the JSON file through the QR link. Search runs in the web app.
+You can also choose **Add lesson** on the TV and scan the QR code to send subtitles with a YouTube link, or a JSON file from **Download Project** in the web app.
 
 ## Try experimental music search
 

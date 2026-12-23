@@ -215,6 +215,11 @@ export function App() {
 
   // Capture the selected line before a clock tick can move the transcript on.
   const repeatTarget = useRef<SubtitleCue | null>(null);
+  const reviewTarget = useRef<SubtitleCue | null>(null);
+  useEffect(() => {
+    reviewTarget.current = null;
+  }, [mode, view, project, roundNumber]);
+
   const repeatSeekDeadline = useRef(0);
   const changeRepeat = useCallback((state: RepeatModeState) => {
     repeatTarget.current = state.mode === 'off' ? null : getActiveCueState().currentCue;
@@ -232,14 +237,17 @@ export function App() {
       const player = playerAdapterRef.current;
       if (!player) return;
       const timeMs = Math.round(player.getCurrentTime() * 1000);
-      if (exercise && pendingCue) {
-        const stopMs = Math.max(pendingCue.startMs, pendingCue.endMs - 50);
+      const stopCue = pendingCue ?? reviewTarget.current;
+      if (exercise && stopCue) {
+        const stopMs = Math.max(stopCue.startMs, stopCue.endMs - 50);
         if (timeMs >= stopMs) {
+          if (!pendingCue && performance.now() < repeatSeekDeadline.current) return;
           // Clamp before publishing the clock so the transcript cannot flash
           // the next lyric while YouTube acknowledges the pause.
           setCurrentTimeMs(stopMs);
+          reviewTarget.current = null;
           player.pause();
-          if (timeMs > pendingCue.endMs + 50) player.seekTo(stopMs / 1000);
+          if (timeMs > stopCue.endMs + 50) player.seekTo(stopMs / 1000);
           return;
         }
       }
@@ -300,6 +308,15 @@ export function App() {
     changeRepeat({ mode: 'off', count: 0 });
     playerAdapterRef.current.seekTo(cue.startMs / 1000);
     playerAdapterRef.current.play();
+  };
+
+  const handleReplayPhrase = (cue: SubtitleCue) => {
+    const player = playerAdapterRef.current;
+    if (!player) return;
+    reviewTarget.current = cue;
+    player.seekTo(Math.max(0, cue.startMs - CUE_REPLAY_LEAD_IN_MS) / 1000);
+    repeatSeekDeadline.current = player.getCurrentTime() * 1000 >= cue.endMs - 50 ? performance.now() + 1000 : 0;
+    player.play();
   };
 
   const handleReplayLine = (leadInMs: number = 0) => {
@@ -767,6 +784,7 @@ export function App() {
                           onAnswerSubmit={handleAnswerSubmit}
                           onNextLine={handleNextLine}
                           onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+                          onReplayPhrase={handleReplayPhrase}
                           onRestartGame={handleRestartGame}
                           onSwitchMode={(m) => setMode(m)}
                         />
@@ -784,6 +802,7 @@ export function App() {
                           correctAnswers={correctAnswers}
                           onAnswerSubmit={handleAnswerSubmit}
                           onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+                          onReplayPhrase={handleReplayPhrase}
                           onRestartGame={handleRestartGame}
                           onSwitchMode={(m) => setMode(m)}
                         />

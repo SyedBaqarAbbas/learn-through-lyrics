@@ -20,6 +20,7 @@ interface MultipleChoiceModeProps {
   onAnswerSubmit: (isCorrect: boolean) => void;
   onReplayLine: () => void;
   onNextLine?: () => void;
+  onReplayPhrase?: (cue: SubtitleCue) => void;
   onRestartGame?: () => void;
   onSwitchMode?: (mode: 'watch' | 'karaoke') => void;
 }
@@ -36,6 +37,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
   onAnswerSubmit,
   onNextLine,
   onReplayLine,
+  onReplayPhrase,
   onRestartGame,
   onSwitchMode,
 }) => {
@@ -109,6 +111,8 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
     return (
       <GameCompletionSummary
         totalCues={allCues.length}
+        allCues={allCues}
+        onReplayPhrase={onReplayPhrase}
         onRestartGame={() => {
           if (onRestartGame) {
             onRestartGame();

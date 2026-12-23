@@ -141,14 +141,14 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
   const activeWordIndex = calculateActiveWordIndex(currentCue, currentTimeMs, words.length);
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-3">
       {/* Accessibility Announcement */}
       <div className="sr-only" role="status" aria-live="polite">
         {announcement}
       </div>
 
       {/* Question Sentence Card */}
-      <div className="p-8 bg-slate-900/90 border border-slate-800 rounded-3xl shadow-2xl flex flex-col items-center justify-center text-center gap-4 min-h-[160px]">
+      <div className="p-4 sm:p-5 bg-slate-900/90 border border-slate-800 rounded-3xl shadow-2xl flex flex-col items-center justify-center text-center gap-3">
         <div className="flex flex-wrap items-center justify-between w-full text-xs text-slate-400 pb-2 border-b border-slate-800/80 gap-2">
           <span className="flex items-center gap-2">
             <span className={`px-2.5 py-0.5 rounded-lg font-bold text-xs capitalize border ${
@@ -177,7 +177,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
         </div>
 
         {/* Masked Sentence with Progressive Karaoke & Multi-Blank Rendering */}
-        <p className="text-xl sm:text-3xl font-extrabold text-slate-100 leading-relaxed tracking-wide">
+        <p className="text-xl sm:text-2xl wrap-anywhere font-extrabold text-slate-100 leading-relaxed tracking-wide">
           {words.map((word, idx) => {
             const isTarget = question.targetIndices.has(idx);
             const isSolved = isAnswered || idx < activeItem.wordIndex;
@@ -241,7 +241,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
       </div>
 
       {/* Multiple Choice Options Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3">
         {activeItem.options.map((option, index) => {
           const isDisabledOption = disabledOptions.has(index);
 
@@ -258,16 +258,16 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
               key={index}
               onClick={() => handleSelectOption(index)}
               disabled={isAnswered || isDisabledOption}
-              className={`flex items-center gap-3 p-4 rounded-2xl border text-left font-semibold text-base transition-all ${optionStyle}`}
+              className={`flex items-center min-w-0 gap-2 p-2.5 sm:p-3 rounded-2xl border text-left font-semibold text-base transition-all ${optionStyle}`}
             >
-              <span className={`flex items-center justify-center w-7 h-7 rounded-xl text-xs font-mono font-bold border ${
+              <span className={`flex items-center justify-center shrink-0 w-7 h-7 rounded-xl text-xs font-mono font-bold border ${
                 isDisabledOption
                   ? 'bg-red-950/60 border-red-500/40 text-red-400'
                   : 'bg-slate-800/80 border-slate-700 text-slate-400'
               }`}>
                 {index + 1}
               </span>
-              <span className="flex-1">{option}</span>
+              <span className="min-w-0 flex-1 wrap-anywhere">{option}</span>
               {isDisabledOption && <AlertCircleIcon className="w-5 h-5 text-red-400/80 shrink-0" />}
             </button>
           );
@@ -282,7 +282,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
           title="Listen to this line again"
         >
           <RotateCcwIcon className="w-4 h-4" />
-          <span>Listen to Line Again (R)</span>
+          <span>Replay Line (R)</span>
         </button>
 
         {isAnswered && onNextLine && (

@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState, useCallback, useMemo } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { PRODUCT_NAME, PRODUCT_FULL_NAME } from './config/branding';
 import { useLearningStore } from './stores/useLearningStore';
 import type { LearningMode, DifficultyLevel, RepeatModeState } from './stores/useLearningStore';
@@ -195,6 +195,20 @@ export function App() {
       setExerciseLockedCueId(pendingCue.id);
     }
   }, [exercise, showPending, exerciseLockedCueId, pendingCue, setExerciseLockedCueId]);
+
+  const exercisePanel = useRef<HTMLDivElement>(null);
+  const quizComplete = pendingIndex < 0;
+  // The results and the first question have different heights. Bring the
+  // new prompt back into view, including after a replay or focus change.
+  useLayoutEffect(() => {
+    const panel = exercisePanel.current;
+    if (!panel || view !== 'workspace') return;
+    const rect = panel.getBoundingClientRect();
+    const top = isFocusMode ? 0 : 100;
+    if (rect.top < top || rect.bottom > window.innerHeight) {
+      panel.scrollIntoView({ block: rect.height > window.innerHeight - top ? 'start' : 'nearest' });
+    }
+  }, [currentMergedCue?.id, quizComplete, isFocusMode, mode, view]);
 
   // Capture the selected line before a clock tick can move the transcript on.
   const repeatTarget = useRef<SubtitleCue | null>(null);
@@ -630,7 +644,7 @@ export function App() {
               {/* Keep one player and one set of answer handlers mounted across focus changes. */}
               <div className={isFocusMode
                 ? 'fixed inset-0 z-50 bg-slate-950 p-4 sm:p-8 flex flex-col overflow-y-auto'
-                : 'lg:col-span-7 space-y-6'}>
+                : exercise ? 'lg:col-span-12 space-y-4 min-w-0' : 'lg:col-span-7 space-y-6'}>
                 {isFocusMode && (
                   <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-800 shrink-0">
                     <div className="flex items-center gap-3">
@@ -656,7 +670,9 @@ export function App() {
                     </button>
                   </div>
                 )}
-                <div className={isFocusMode
+                <div className={exercise
+                  ? `grid items-start lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4 lg:gap-6 ${isFocusMode ? 'w-full max-w-7xl mx-auto my-auto' : ''}`
+                  : isFocusMode
                   ? 'flex-1 max-w-4xl mx-auto w-full py-2 space-y-6 flex flex-col justify-center'
                   : 'space-y-6'}>
                   <YouTubePlayer
@@ -697,36 +713,45 @@ export function App() {
                     />
                   )}
 
-                  {mode === 'multiple-choice' && (
-                    <MultipleChoiceMode
-                      shortcutsDisabled={showDifficultyConfirmModal || isCopyrightModalOpen}
-                      currentCue={currentMergedCue}
-                      allCues={mergedCues}
-                      difficulty={difficulty}
-                      seed={exerciseSeed}
-                      score={score}
-                      totalAttempts={totalAttempts}
-                      correctAnswers={correctAnswers}
-                      onAnswerSubmit={handleAnswerSubmit}
-                      onNextLine={handleNextLine}
-                      onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
-                      onRestartGame={handleRestartGame}
-                      onSwitchMode={(m) => setMode(m)}
-                    />
-                  )}
+                  {exercise && (
+                    <div ref={exercisePanel} className={`min-w-0 space-y-2 ${isFocusMode ? 'scroll-mt-2' : 'scroll-mt-28'}`}>
+                      {!quizComplete && (
+                        <p className="text-xs font-semibold text-indigo-300">
+                          Question {Math.max(1, pendingIndex + (showPending ? 1 : 0))} of {mergedCues.length}
+                        </p>
+                      )}
+                      {mode === 'multiple-choice' && (
+                        <MultipleChoiceMode
+                          shortcutsDisabled={showDifficultyConfirmModal || isCopyrightModalOpen}
+                          currentCue={currentMergedCue}
+                          allCues={mergedCues}
+                          difficulty={difficulty}
+                          seed={exerciseSeed}
+                          score={score}
+                          totalAttempts={totalAttempts}
+                          correctAnswers={correctAnswers}
+                          onAnswerSubmit={handleAnswerSubmit}
+                          onNextLine={handleNextLine}
+                          onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+                          onRestartGame={handleRestartGame}
+                          onSwitchMode={(m) => setMode(m)}
+                        />
+                      )}
 
-                  {mode === 'typing' && (
-                    <TypingMode
-                      currentCue={currentMergedCue}
-                      allCues={mergedCues}
-                      difficulty={difficulty}
-                      seed={exerciseSeed}
-                      score={score}
-                      totalAttempts={totalAttempts}
-                      correctAnswers={correctAnswers}
-                      onAnswerSubmit={handleAnswerSubmit}
-                      onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
-                    />
+                      {mode === 'typing' && (
+                        <TypingMode
+                          currentCue={currentMergedCue}
+                          allCues={mergedCues}
+                          difficulty={difficulty}
+                          seed={exerciseSeed}
+                          score={score}
+                          totalAttempts={totalAttempts}
+                          correctAnswers={correctAnswers}
+                          onAnswerSubmit={handleAnswerSubmit}
+                          onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+                        />
+                      )}
+                    </div>
                   )}
                 </div>
                 {!isFocusMode && (
@@ -747,7 +772,7 @@ export function App() {
               </div>
 
               {/* Right Column: Synchronized Transcript */}
-              <div inert={isFocusMode} className="lg:col-span-5 space-y-4">
+              <div inert={isFocusMode} className={exercise ? 'lg:col-span-12 min-w-0' : 'lg:col-span-5 space-y-4'}>
                 <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
                   <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                     <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">

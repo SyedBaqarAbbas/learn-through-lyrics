@@ -199,3 +199,37 @@ test('repeat stays on the selected line across clock jumps and clears on navigat
   await page.getByRole('button', { name: /karaoke/i }).click();
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0);
 });
+
+test('answers fit next to the player at laptop height in normal and Focus Mode', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await lesson(page, '0,6,the morning train is late again today\n6,6,dawn');
+  await quiz(page);
+  for (const focus of [false, true]) {
+    if (focus) await page.getByRole('button', { name: 'Focus Mode', exact: true }).click();
+    await expect(page.getByText('Question 1 of 2')).toBeVisible();
+    await expect(page.getByTitle('Click to Play/Pause')).toBeInViewport({ ratio: 1 });
+    for (const key of [1, 2, 3, 4]) {
+      await expect(page.getByRole('button', { name: new RegExp('^' + key + ' ') })).toBeInViewport({ ratio: 1 });
+    }
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  }
+});
+
+test('phone replay returns from the review to the prompt and the score counts individual guesses', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await lesson(page, '0,6,rain falls');
+  await quiz(page);
+  await page.getByRole('combobox').selectOption('expert');
+  await page.getByRole('button', { name: 'Confirm & Restart' }).click();
+  await page.getByRole('button', { name: /^[1-4] (?!rain$)/ }).first().click();
+  await option(page, 'rain').click();
+  await option(page, 'falls').click();
+  await expect(page.getByText(/2 of 3 answers correct/)).toBeVisible();
+  await expect(page.getByText('67%', { exact: true })).toBeVisible();
+  await page.mouse.move(15, 410);
+  await page.mouse.wheel(0, 1200);
+  await page.getByRole('button', { name: /Play Again/ }).click();
+  await expect(page.getByText('Blank 1 of 2')).toBeInViewport({ ratio: 1 });
+  await expect(option(page, 'rain')).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});

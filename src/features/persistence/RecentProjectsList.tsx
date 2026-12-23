@@ -35,7 +35,7 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
     <div className={`w-full max-w-4xl mx-auto space-y-4 ${className}`}>
       <h3 className="text-lg font-bold text-slate-100 flex items-center gap-2 px-1">
         <YoutubeIcon className="w-5 h-5 text-indigo-400" />
-        <span>Recent Saved Projects</span>
+        <span>Recent lessons</span>
       </h3>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -43,8 +43,9 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
           const group = attempts.get(proj.youtubeVideoId)!;
           const attempt = group.length > 1 ? `Attempt ${group.length - group.indexOf(proj)}` : '';
           const track = proj.tracks[0];
-          const cueCount = track?.cues.length || 0;
-          const langName = track?.languageName || 'Subtitles';
+          const lineCount = track?.cues.length ?? 0;
+          const langName = track?.format === 'lrc' && track.languageCode === 'und'
+            ? 'Synced lyrics' : track?.languageName || 'Subtitles';
           const title = proj.title || `YouTube Video (${proj.youtubeVideoId})`;
           const filename = track?.format === 'lrc' ? '' : track?.filename;
           const thumbUrl = `https://img.youtube.com/vi/${proj.youtubeVideoId}/hqdefault.jpg`;
@@ -91,7 +92,7 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
                       {langName}
                     </span>
                     {attempt && <span>{attempt}</span>}
-                    <span>{cueCount} cues</span>
+                    <span>{lineCount} {lineCount === 1 ? 'line' : 'lines'}</span>
                   </p>
                 </div>
 
@@ -120,12 +121,12 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        if (confirm('Delete this saved video project?')) {
+                        if (confirm('Delete this lesson and its progress?')) {
                           onDeleteProject(proj.id);
                         }
                       }}
                       className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition"
-                      title="Delete Project"
+                      title="Delete lesson"
                     >
                       <TrashIcon className="w-3.5 h-3.5" />
                     </button>

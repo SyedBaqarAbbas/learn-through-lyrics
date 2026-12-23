@@ -54,7 +54,7 @@ Second test line of lyrics`;
     await page.reload();
 
     // 10. Should show recent saved project list on home view
-    await expect(page.getByText(/recent saved projects/i)).toBeVisible();
+    await expect(page.getByText(/recent lessons/i)).toBeVisible();
     const projectCard = page.getByRole('heading', { name: 'YouTube Video (dQw4w9WgXcQ)' });
     await expect(projectCard).toBeVisible();
 

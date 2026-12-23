@@ -58,8 +58,8 @@ When you first open the app, you'll see the **Home View**. This is where your le
 **What you see:**
 - The **LTL** branding and tagline: *"Master Any Language Through Song Lyrics & Videos"*
 - A text input asking you to **paste a public YouTube video URL**
-- A **legal disclaimer banner** reminding you that the app is for educational purposes only
-- Navigation buttons in the header: **Legal Notice**, **Restore Backup**, and **Clear Data**
+- **Legal Notice** in the header for copyright and takedown details
+- **Restore Backup** in the footer, alongside **Clear saved data** when you have saved lessons
 
 **What to do:**
 1. Find a YouTube video in the language you want to practice
@@ -186,13 +186,13 @@ Want fewer distractions? Click the **Focus Mode** button in the workspace header
 
 ## Saved Projects
 
-LTL automatically saves your projects and progress to your browser's local storage (IndexedDB). When you return to the Home View, you'll see your **Recent Saved Projects**.
+LTL saves lessons and progress in this browser. On Home, find **Recent lessons** below the search box. Each lesson shows its language or synced lyrics and the number of lines.
 
 ![Home View with recent saved projects](images/10_home_recent_projects.png)
 
 **What you can do:**
-- **Click a project** to resume where you left off
-- **Delete** a project you no longer need
+- **Open a lesson** to resume where you left off
+- **Delete** a lesson you no longer need
 - Your learning mode, difficulty, score, and completed lines are all preserved
 
 ---
@@ -206,7 +206,7 @@ While in the workspace, click the **Download Project** button (in the header or 
 - Your learning progress
 
 ### Restore
-On any screen, click **Restore Backup (.json)** in the header to import a previously exported project file. This is useful for transferring projects between devices or browsers.
+Choose **Restore Backup** at the bottom of the page and select a `.json` file from **Download Project**. You can use this to move a lesson between browsers or devices.
 
 ---
 

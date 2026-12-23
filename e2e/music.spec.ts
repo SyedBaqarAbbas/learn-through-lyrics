@@ -30,7 +30,6 @@ test('selecting a song creates a saved project with exercises without a subtitle
   await expect(page.getByRole('button', { name: /^1 / })).toBeVisible();
   await page.reload();
   await page.getByRole('heading', { name: projectTitle }).click();
-  // The home card remains mounted for Back and shares the same track label.
   await expect(page.getByText(track.languageName).filter({ visible: true })).toBeVisible();
   await page.getByRole('button', { name: 'Import Subtitles' }).click();
   await expect(page.getByText(`https://www.youtube.com/watch?v=${song.videoId}`)).toBeVisible();
@@ -43,7 +42,7 @@ test('a video with no matching lyrics can be imported manually without retyping 
   await videoSearch;
   await page.getByRole('button', { name: /Test Song/ }).click();
   await expect(page.getByRole('alert')).toContainText('No synced lyrics');
-  await expect(page.getByText('Recent Saved Projects')).toHaveCount(0);
+  await expect(page.getByText('Recent lessons')).toHaveCount(0);
   await page.getByRole('button', { name: 'Import subtitles for this video' }).click();
   await expect(page.getByText(`https://www.youtube.com/watch?v=${song.videoId}`)).toBeVisible();
   await page.locator('input[accept*=".srt"]').setInputFiles({
@@ -69,7 +68,7 @@ test('a late lyrics response cannot replace a manual import', async ({ page }) =
   release();
   await aborted;
   await expect(page.getByRole('button', { name: 'Start Learning' })).toBeVisible();
-  await expect(page.getByText('Recent Saved Projects')).toHaveCount(0);
+  await expect(page.getByText('Recent lessons')).toHaveCount(0);
 });
 
 test('an unavailable lyrics service leaves search results available for retry', async ({ page }) => {

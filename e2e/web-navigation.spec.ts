@@ -158,9 +158,8 @@ test('Legal Notice keeps keyboard focus in the dialog and returns it to the open
   await expect(dismiss).toBeHidden();
   await expect(opener).toBeFocused();
 
-  const footer = page.getByRole('button', { name: 'Copyright Takedown Policy & Legal Statement' });
-  await footer.press('Enter');
+  await opener.click();
   await dismiss.click();
-  await expect(footer).toBeFocused();
+  await expect(opener).toBeFocused();
   expect(actions).toEqual([]);
 });

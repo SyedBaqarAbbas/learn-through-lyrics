@@ -160,8 +160,8 @@ export function MusicSearch({ apiUrl, onImportLink, onSelect }: MusicSearchProps
         {searching ? 'Searching YouTube Music…' : message || (isLink
           ? 'For a video link, you’ll need a CSV, SRT or VTT subtitle file.'
           : kind === 'songs'
-          ? 'Choose a song. We’ll look for synced lyrics on LRCLIB.'
-          : 'Videos may have longer intros. Try Songs for a closer match on LRCLIB.')}
+          ? (results.length ? 'Choose a song to check for synced lyrics.' : 'Search by song title or artist.')
+          : 'Videos may have longer intros. Try Songs if the timing is off.')}
       </p>
 
       {kind === 'songs' && results.length > 0 && (

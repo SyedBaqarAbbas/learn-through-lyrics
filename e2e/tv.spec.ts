@@ -51,24 +51,27 @@ test('waits on a quiz line, allows retries and completes the offline lesson', as
   await expect(choices.first()).toBeFocused();
 });
 
-test('accepts an incoming project, reopens it from storage and removes it', async ({ page }) => {
+async function importLesson(page: Page, text: string) {
   await page.route('https://www.youtube.com/iframe_api', route => route.abort());
   await page.goto('/tv.html');
   await expect(page.getByRole('button', { name: 'Open lesson' })).toBeFocused();
-  await page.evaluate(() => {
+  await page.evaluate(text => {
     const { port1, port2 } = new MessageChannel();
     port1.onmessage = ({ data }) => {
       if (data !== 'start') return;
-      const upload = JSON.stringify({ url: 'abcdefghijk', filename: 'Example.csv', title: 'My video',
-        text: 'Start,Duration,Text\n0,3,First line\n3,4,Second line' });
+      const upload = JSON.stringify({ url: 'abcdefghijk', filename: 'Example.csv', title: 'My video', text });
       port1.postMessage(JSON.stringify({ upload }));
     };
     window.dispatchEvent(new MessageEvent('message', { data: 'ltl', ports: [port2] }));
-  });
+  }, text);
   await press(page, 'ArrowRight', 'Enter');
   await expect(page.getByRole('button', { name: 'Save and open' })).toBeFocused();
   await press(page, 'Enter');
   await expect(page.getByText('Could not connect to YouTube.')).toBeVisible();
+}
+
+test('accepts an incoming project, reopens it from storage and removes it', async ({ page }) => {
+  await importLesson(page, 'Start,Duration,Text\n0,3,First line\n3,4,Second line');
   await press(page, 'ArrowRight', 'ArrowRight', 'ArrowRight', 'Enter');
   await expect(page.getByText('Line 2 of 2')).toBeVisible();
   await page.reload();
@@ -81,4 +84,31 @@ test('accepts an incoming project, reopens it from storage and removes it', asyn
   await press(page, 'ArrowRight', 'Enter');
   await expect(page.getByText(/to send a video/)).toBeVisible();
   await expect(lesson).toHaveCount(0);
+});
+
+test('keeps mistakes from both sides of a mid-quiz reload and after completion', async ({ page }) => {
+  await importLesson(page, 'Start,Duration,Text\n0,6,rain\n6,6,clouds');
+  await page.getByRole('button', { name: 'Quiz', exact: true }).click();
+  const choices = page.locator('.choices button');
+  await choices.filter({ hasNotText: /^rain$/ }).first().click();
+  await page.getByRole('button', { name: 'rain', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'clouds', exact: true })).toBeVisible();
+
+  async function reopen() {
+    await page.reload();
+    await page.getByRole('button', { name: 'My video 2 lines' }).click();
+  }
+  await reopen();
+  await choices.filter({ hasNotText: /^clouds$/ }).first().click();
+  await page.getByRole('button', { name: 'clouds', exact: true }).click();
+  await expect(page.getByText('Lesson complete')).toBeVisible();
+  await reopen();
+  await expect(page.locator('.summary')).toContainText('rain');
+  await expect(page.locator('.summary')).toContainText('clouds');
+  await page.getByRole('button', { name: 'Practice again' }).click();
+  await expect(page.getByText('0 pts')).toBeVisible();
+  await page.getByRole('button', { name: 'rain', exact: true }).click();
+  await page.getByRole('button', { name: 'clouds', exact: true }).click();
+  await expect(page.locator('.summary')).not.toContainText('rain');
+  await expect(page.locator('.summary')).not.toContainText('clouds');
 });

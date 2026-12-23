@@ -47,7 +47,7 @@ export function TvApp() {
       store.setCurrentTimeMs(saved.currentTimeMs);
       useLearningStore.setState({
         completedCueIds: new Set(saved.completedCueIds), totalAttempts: saved.totalAttempts,
-        correctAnswers: saved.correctAnswers, score: saved.score,
+        correctAnswers: saved.correctAnswers, score: saved.score, mistakes: saved.mistakes ?? [],
       });
     }
     setReceiving(false);

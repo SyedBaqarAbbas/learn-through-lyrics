@@ -105,9 +105,9 @@ export function Lesson({ exit }: { exit: () => void }) {
     void saveProgress({
       projectId: project.id, mode, difficulty, activeCueIndex: index, score,
       currentTimeMs: practice ? cue.startMs : playerState === 'ended' ? 0 : state.currentTimeMs,
-      correctAnswers, totalAttempts, completedCueIds: Array.from(completedCueIds), updatedAt: '',
+      correctAnswers, totalAttempts, mistakes, completedCueIds: Array.from(completedCueIds), updatedAt: '',
     });
-  }, [project, mode, difficulty, index, cue, practice, score, totalAttempts, correctAnswers, completedCueIds, playerState]);
+  }, [project, mode, difficulty, index, cue, practice, score, totalAttempts, correctAnswers, mistakes, completedCueIds, playerState]);
 
   function play() {
     if (player.current) player.current.play();

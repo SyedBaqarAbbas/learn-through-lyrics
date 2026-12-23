@@ -1,5 +1,6 @@
 import { openDB } from 'idb';
 import type { DBSchema, IDBPDatabase } from 'idb';
+import type { MistakeRecord } from '../../stores/useLearningStore';
 import type { VideoProject } from '../../types/transcript';
 import { z } from 'zod';
 
@@ -13,6 +14,7 @@ export interface SavedProjectProgress {
   totalAttempts: number;
   correctAnswers: number;
   completedCueIds: string[];
+  mistakes?: MistakeRecord[];
   updatedAt: string;
 }
 

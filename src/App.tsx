@@ -54,8 +54,7 @@ export function App() {
   const [conflict, setConflict] = useState<{ local: Snapshot; backup: Snapshot } | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
   const [isFocusMode, setIsFocusMode] = useState<boolean>(false);
-  const [pendingDifficulty, setPendingDifficulty] = useState<DifficultyLevel | null>(null);
-  const [showDifficultyConfirmModal, setShowDifficultyConfirmModal] = useState<boolean>(false);
+  const [showRestartModal, setShowRestartModal] = useState<boolean>(false);
   const [isCopyrightModalOpen, setIsCopyrightModalOpen] = useState<boolean>(false);
 
   const playerAdapterRef = useRef<VideoPlayerAdapter | null>(null);
@@ -67,6 +66,7 @@ export function App() {
     project,
     mode,
     difficulty,
+    questionDifficulty,
     subtitlesVisible,
     playbackSpeed,
     playerState,
@@ -115,8 +115,7 @@ export function App() {
   useEffect(() => {
     if (view !== 'workspace') {
       setIsFocusMode(false);
-      setShowDifficultyConfirmModal(false);
-      setPendingDifficulty(null);
+      setShowRestartModal(false);
     }
     setIsCopyrightModalOpen(false);
     setPlayerError(null);
@@ -235,6 +234,7 @@ export function App() {
   const currentMergedCue = showPending ? pendingCue
     : mergedCues[pendingIndex < 0 ? mergedCues.length - 1 : pendingIndex - 1] ?? null;
   const firstPlay = exercise && pendingIndex === 0 && (!currentMergedCue || (!hasPlayed && currentTimeMs === 0));
+  const currentDifficulty = questionDifficulty ?? difficulty;
   const canAdvance = !!(pendingCue && currentMergedCue && completedCueIds.has(currentMergedCue.id));
 
   useEffect(() => {
@@ -433,7 +433,8 @@ export function App() {
     URL.revokeObjectURL(url);
   };
 
-  const handleRestartGame = () => {
+  const confirmRestart = () => {
+    setShowRestartModal(false);
     // Clear input drafts even when restarting on the same question.
     setRoundNumber(previous => previous + 1);
     resetProgress();
@@ -445,10 +446,10 @@ export function App() {
 
   const resumeTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(resumeTimer.current),
-    [mode, view, project, difficulty, playerState, isFocusMode, showDifficultyConfirmModal]);
+    [mode, view, project, playerState, isFocusMode, showRestartModal]);
 
   const handleAnswerSubmit = (isCorrect: boolean) => {
-    if (!currentMergedCue || currentMergedCue !== pendingCue || showDifficultyConfirmModal) return;
+    if (!currentMergedCue || currentMergedCue !== pendingCue || showRestartModal) return;
     recordAnswer(currentMergedCue.id, isCorrect);
     // A correct early answer leaves uninterrupted playback alone. A late
     // answer releases the automatic pause after the feedback has been shown.
@@ -460,33 +461,23 @@ export function App() {
     }
   };
 
-  const requestRestart = (newDifficulty: DifficultyLevel | null = null) => {
-    if (newDifficulty === difficulty) return;
+  const requestRestart = () => {
     resumeOnCancel.current = playerState === 'playing';
     if (resumeOnCancel.current) {
       playerAdapterRef.current?.pause();
     }
-    setPendingDifficulty(newDifficulty);
-    setShowDifficultyConfirmModal(true);
-  };
-
-  const confirmRestart = () => {
-    if (pendingDifficulty) setDifficulty(pendingDifficulty);
-    handleRestartGame();
-    setShowDifficultyConfirmModal(false);
-    setPendingDifficulty(null);
+    setShowRestartModal(true);
   };
 
   const cancelRestart = () => {
     if (resumeOnCancel.current) playerAdapterRef.current?.play();
-    setShowDifficultyConfirmModal(false);
-    setPendingDifficulty(null);
+    setShowRestartModal(false);
   };
 
   // Keyboard Shortcuts Listener
   const handleGlobalKeyDown = useEffectEvent((e: KeyboardEvent) => {
     if (view !== 'workspace' || playerError) return;
-    if (isCopyrightModalOpen || (showDifficultyConfirmModal && e.key !== 'Escape')) return;
+    if (isCopyrightModalOpen || (showRestartModal && e.key !== 'Escape')) return;
     const target = e.target;
     if (mode === 'typing' && e.key === 'F2' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
       e.preventDefault();
@@ -496,7 +487,7 @@ export function App() {
     if (target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable) && e.key !== 'Escape') return;
 
     if (e.key === 'Escape') {
-      if (showDifficultyConfirmModal) {
+      if (showRestartModal) {
         cancelRestart();
       } else if (isFocusMode) {
         setIsFocusMode(false);
@@ -534,7 +525,7 @@ export function App() {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
       {/* App Header */}
-      <header inert={isFocusMode || showDifficultyConfirmModal} className="sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-slate-800/80 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-xl">
+      <header inert={isFocusMode || showRestartModal} className="sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-slate-800/80 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-xl">
         <button
           type="button"
           aria-label="Home"
@@ -600,7 +591,7 @@ export function App() {
       </header>
 
       {/* Main Content Area */}
-      <main inert={showDifficultyConfirmModal} className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+      <main inert={showRestartModal} className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
         {/* Keep the search form and results ready for Cancel and browser Back. */}
         <Activity mode={view === 'home' ? 'visible' : 'hidden'}>
           <div className="space-y-6 sm:space-y-8 py-1 sm:py-6">
@@ -719,12 +710,16 @@ export function App() {
               {/* Difficulty selector & Focus Mode button for workspace */}
               <div className="flex flex-wrap items-center gap-3 text-xs">
                 {(mode === 'multiple-choice' || mode === 'typing') && (
-                  <div className="flex items-center gap-1.5">
-                    <label htmlFor="quiz-difficulty" className="text-slate-400 font-medium">Difficulty</label>
+                  <div className="flex flex-wrap items-center gap-1.5 xl:max-w-80">
+                    <label htmlFor="quiz-difficulty" className="text-slate-400 font-medium">
+                      {quizComplete || (showPending && pendingIndex === mergedCues.length - 1)
+                        ? 'Replay difficulty' : 'Next question difficulty'}
+                    </label>
                     <select
                       id="quiz-difficulty"
+                      aria-describedby="blank-percentage"
                       value={difficulty}
-                      onChange={(e) => requestRestart(e.target.value as DifficultyLevel)}
+                      onChange={(e) => setDifficulty(e.target.value as DifficultyLevel)}
                       className="bg-slate-950 border border-slate-800 text-indigo-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold focus:outline-none cursor-pointer"
                     >
                       <option value="beginner">Beginner (10%)</option>
@@ -732,12 +727,15 @@ export function App() {
                       <option value="advanced">Advanced (50%)</option>
                       <option value="expert">Expert (100%)</option>
                     </select>
+                    <span id="blank-percentage" className="text-slate-400">
+                      Percent of words hidden per question (rounded down, minimum one).
+                    </span>
                   </div>
                 )}
                 {exercise && pendingCue && (
                   <button
                     type="button"
-                    onClick={() => requestRestart()}
+                    onClick={requestRestart}
                     className="px-3 py-2 bg-slate-800 text-slate-200 hover:bg-slate-700 rounded-xl font-semibold cursor-pointer"
                   >
                     Restart quiz
@@ -772,7 +770,7 @@ export function App() {
                         {PRODUCT_NAME} — Focus Mode
                       </span>
                       <span className="text-xs text-indigo-400 bg-indigo-950/80 border border-indigo-500/30 px-2.5 py-0.5 rounded-full capitalize font-mono">
-                        {difficulty} ({mode})
+                        {currentDifficulty} ({mode})
                       </span>
                     </div>
 
@@ -814,7 +812,7 @@ export function App() {
                       playerAdapterRef.current = null;
                       setPlayerState('error');
                       setIsFocusMode(false);
-                      setShowDifficultyConfirmModal(false);
+                      setShowRestartModal(false);
                       setPlayerError(message);
                     }}
                   />
@@ -860,12 +858,12 @@ export function App() {
                       {mode === 'multiple-choice' && (
                         <MultipleChoiceMode
                           key={roundNumber}
-                          shortcutsDisabled={showDifficultyConfirmModal || isCopyrightModalOpen}
+                          shortcutsDisabled={showRestartModal || isCopyrightModalOpen}
                           firstPlay={firstPlay}
                           currentCue={currentMergedCue}
                           languageCode={activeTrack?.languageCode}
                           allCues={mergedCues}
-                          difficulty={difficulty}
+                          difficulty={currentDifficulty}
                           seed={exerciseSeed}
                           score={score}
                           totalAttempts={totalAttempts}
@@ -874,7 +872,7 @@ export function App() {
                           onNextLine={handleNextLine}
                           onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
                           onReplayPhrase={handleReplayPhrase}
-                          onRestartGame={handleRestartGame}
+                          onRestartGame={requestRestart}
                           onSwitchMode={(m) => setMode(m)}
                         />
                       )}
@@ -887,7 +885,7 @@ export function App() {
                           currentCue={currentMergedCue}
                           languageCode={activeTrack?.languageCode}
                           allCues={mergedCues}
-                          difficulty={difficulty}
+                          difficulty={currentDifficulty}
                           seed={exerciseSeed}
                           score={score}
                           totalAttempts={totalAttempts}
@@ -895,7 +893,7 @@ export function App() {
                           onAnswerSubmit={handleAnswerSubmit}
                           onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
                           onReplayPhrase={handleReplayPhrase}
-                          onRestartGame={handleRestartGame}
+                          onRestartGame={requestRestart}
                           onSwitchMode={(m) => setMode(m)}
                         />
                       )}
@@ -957,8 +955,8 @@ export function App() {
         />
       )}
 
-      {/* Restart confirmation, including changes to the difficulty */}
-      {showDifficultyConfirmModal && (
+      {/* Restart confirmation */}
+      {showRestartModal && (
         <div role="dialog" aria-modal="true" aria-labelledby="restart-title" className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
           <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl space-y-6 text-center">
             <div className="flex flex-col items-center gap-3">
@@ -966,12 +964,10 @@ export function App() {
                 <AlertTriangleIcon className="w-8 h-8" />
               </div>
               <h3 id="restart-title" className="text-lg font-bold text-slate-100">
-                {pendingDifficulty ? 'Change Difficulty Mid-Game?' : 'Restart this quiz?'}
+                Restart this quiz?
               </h3>
               <p className="text-xs text-slate-400 leading-relaxed">
-                {pendingDifficulty
-                  ? <>Changing difficulty to <strong className="text-amber-300 capitalize">{pendingDifficulty}</strong></>
-                  : 'Restarting'} will clear your answers, mistakes and score and play the song from the beginning.
+                Restarting will clear your answers, mistakes and score and play the song from the beginning.
               </p>
             </div>
 
@@ -995,7 +991,7 @@ export function App() {
       )}
 
       {/* Global Footer */}
-      <footer inert={isFocusMode || showDifficultyConfirmModal} className="border-t border-slate-800 px-4 py-5 text-xs text-slate-400">
+      <footer inert={isFocusMode || showRestartModal} className="border-t border-slate-800 px-4 py-5 text-xs text-slate-400">
         <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-center sm:justify-between gap-3">
           <p className="text-center">For non-commercial learning only. Please respect copyright.</p>
           <div className="flex flex-wrap items-center justify-center gap-2">

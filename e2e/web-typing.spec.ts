@@ -33,6 +33,7 @@ async function typeAnswer(page: Page, answer: string) {
 
 async function chooseExpert(page: Page) {
   await page.getByRole('combobox').selectOption('expert');
+  await page.getByRole('button', { name: 'Restart quiz' }).click();
   await page.getByRole('button', { name: /confirm & restart/i }).click();
 }
 
@@ -59,6 +60,7 @@ test('Typing waits for every blank and reviews the word the learner actually mis
   await expect(page.getByText('falls', { exact: true })).toBeVisible();
   await expect(page.getByText(/75%/)).toBeVisible();
   await page.getByRole('button', { name: /play again/i }).click();
+  await page.getByRole('button', { name: 'Confirm & Restart' }).click();
   await expect(page.getByText('Blank 1 of 2')).toBeVisible();
   await expect(page.getByRole('textbox', { name: /type missing word/i })).toHaveValue('');
 });

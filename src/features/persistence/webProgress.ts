@@ -6,17 +6,19 @@ import { exerciseStatus } from './home';
 import { progressSchema, type SavedProjectProgress } from './db';
 
 function exercisePosition(project: VideoProject, progress: ReturnType<typeof progressSchema.parse>) {
-  const { completedCueIds, difficulty } = progress;
+  const { completedCueIds, partialAnswer, difficulty } = progress;
   const cues = prepareQuizCues(project.tracks[0]?.cues ?? [], project.title, project.tracks[0]?.languageCode);
   const ids = new Set(cues.map(cue => cue.id));
   const completed = new Set(completedCueIds.filter(id => ids.has(id)));
   const index = cues.findIndex(cue => !completed.has(cue.id));
   const pending = cues[index];
+  const questionDifficulty = pending && (progress.exerciseLockedCueId === pending.id || partialAnswer?.cueId === pending.id)
+    ? progress.questionDifficulty ?? null : null;
   // Match the merged question and blank, independent of the playback clock.
   // A stale backup should never leave the learner on a nonexistent blank.
-  const partial = restorePartialAnswer(progress, project, cues, pending, difficulty);
+  const partial = restorePartialAnswer(progress, project, cues, pending, questionDifficulty ?? difficulty);
 
-  return { completed, pending, partial, index, total: cues.length };
+  return { completed, pending, partial, questionDifficulty, index, total: cues.length };
 }
 
 export function webExercise(project: VideoProject, saved: SavedProjectProgress) {
@@ -72,6 +74,7 @@ export function captureProgress(): SavedProjectProgress | undefined {
     mode: state.mode,
     playbackSpeed: state.playbackSpeed,
     difficulty: state.difficulty,
+    questionDifficulty: state.questionDifficulty,
     activeCueIndex: state.activeCueIndex,
     currentTimeMs: state.currentTimeMs,
     score: state.score,
@@ -102,10 +105,10 @@ export function openLesson(project: VideoProject, saved?: SavedProjectProgress) 
 
   const { mode, difficulty, currentTimeMs, score, totalAttempts, correctAnswers, mistakes,
     exerciseLockedCueId } = progress.data;
-  const { completed, pending, partial } = exercisePosition(project, progress.data);
+  const { completed, pending, partial, questionDifficulty } = exercisePosition(project, progress.data);
 
   useLearningStore.setState({
-    mode, difficulty, score, totalAttempts, correctAnswers,
+    mode, difficulty, questionDifficulty, score, totalAttempts, correctAnswers,
     playbackSpeed: progress.data.playbackSpeed ?? 1,
     completedCueIds: completed,
     mistakes: mistakes ?? [],

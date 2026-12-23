@@ -36,6 +36,7 @@ test('a merged question survives a wrong answer, replay, and a jump past several
   await lesson(page, '0,2,alpha beta\n2,4,gamma delta\n6,6,clouds\n12,6,sun');
   await quiz(page);
   await page.getByRole('combobox').selectOption('expert');
+  await page.getByRole('button', { name: 'Restart quiz' }).click();
   await page.getByRole('button', { name: 'Confirm & Restart' }).click();
   await expect(page.getByText('Blank 1 of 4', { exact: true })).toBeVisible();
   await at(page, 2.5);
@@ -127,6 +128,7 @@ test('entering focus mode preserves the unanswered blank and only handles each k
   await lesson(page, '0,6,alpha beta gamma delta\n6,6,clouds');
   await quiz(page);
   await page.getByRole('combobox').selectOption('expert');
+  await page.getByRole('button', { name: 'Restart quiz' }).click();
   await page.getByRole('button', { name: 'Confirm & Restart' }).click();
   await option(page, 'alpha').click();
   await page.getByRole('button', { name: 'Focus Mode', exact: true }).click();
@@ -150,7 +152,7 @@ test('number keys release the current auto-pause only when answering the quiz', 
   const key = (await option(page, 'rain').innerText()).trim().charAt(0);
   await at(page, 6);
   await expect.poll(() => state(page)).toBe(2);
-  await page.getByRole('combobox').selectOption('expert');
+  await page.getByRole('button', { name: 'Restart quiz' }).click();
   await page.getByRole('button', { name: 'Cancel', exact: true }).focus();
   await page.keyboard.press(key);
   await page.keyboard.press('r');
@@ -168,6 +170,7 @@ test('a single-question replay starts unsolved', async ({ page }) => {
   await quiz(page);
   await option(page, 'sun').click();
   await page.getByRole('button', { name: /play again/i }).click();
+  await page.getByRole('button', { name: 'Confirm & Restart' }).click();
   await expect(option(page, 'sun')).toBeEnabled();
 });
 
@@ -204,6 +207,13 @@ test('answers fit next to the player at laptop height in normal and Focus Mode',
   await page.setViewportSize({ width: 1366, height: 768 });
   await lesson(page, '0,6,the morning train is late again today\n6,6,dawn');
   await quiz(page);
+  await expect(page.getByRole('heading', { name: /abcdefghijk/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /abcdefghijk/ })).toBeInViewport({ ratio: 1 });
+  const firstLine = page.getByRole('button', { name: 'Play first line' });
+  await expect(firstLine).toBeInViewport({ ratio: 1 });
+  await firstLine.click();
+  await expect(page.getByRole('button', { name: /Replay Line/ })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: '0.75x', exact: true })).toBeInViewport({ ratio: 1 });
   for (const focus of [false, true]) {
     if (focus) await page.getByRole('button', { name: 'Focus Mode', exact: true }).click();
     await expect(page.getByText('Question 1 of 2')).toBeVisible();
@@ -220,6 +230,7 @@ test('phone replay returns from the review to the prompt and the score counts in
   await lesson(page, '0,6,rain falls');
   await quiz(page);
   await page.getByRole('combobox').selectOption('expert');
+  await page.getByRole('button', { name: 'Restart quiz' }).click();
   await page.getByRole('button', { name: 'Confirm & Restart' }).click();
   await page.getByRole('button', { name: /^[1-4] (?!rain$)/ }).first().click();
   await option(page, 'rain').click();
@@ -229,6 +240,7 @@ test('phone replay returns from the review to the prompt and the score counts in
   await page.mouse.move(15, 410);
   await page.mouse.wheel(0, 1200);
   await page.getByRole('button', { name: /Play Again/ }).click();
+  await page.getByRole('button', { name: 'Confirm & Restart' }).click();
   await expect(page.getByText('Blank 1 of 2')).toBeInViewport({ ratio: 1 });
   await expect(option(page, 'rain')).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);

@@ -72,7 +72,7 @@ it('distinguishes loading, a playing intro and an unavailable video', async () =
   act(() => media.onStateChange?.('paused'));
   expect(start()).toBeEnabled();
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-  act(() => media.onError?.('Unavailable'));
+  act(() => media.onError?.('Video unavailable'));
   log.mockRestore();
   expect(screen.getByText(/video unavailable/i)).toBeVisible();
   expect(start()).toBeNull();

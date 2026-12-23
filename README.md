@@ -2,9 +2,19 @@
 
 > **Learn languages through the videos you love.**
 
-LTL is a lightweight, client-side language-learning application where users paste a YouTube video URL, import CSV subtitles `(Start, Duration, Text)` from `https://www.vidscript.co`, and practice listening through synchronized interactive exercises.
+LTL turns YouTube videos into listening exercises. Paste a link and import CSV, SRT or VTT subtitles, or try experimental music search to create a project with synced lyrics in one step.
 
 📖 **[Read the Full User Guide →](docs/documentation.md)**
+
+---
+
+## Try experimental music search
+
+Run `npm ci` and `npm run dev`, then choose **Search music**. Search for a song such as *Pasoori* by Ali Sethi and Shae Gill and select a result. Vite serves both the app and the search API locally. No API key is needed.
+
+**Songs** usually match studio timings best. **Videos** searches music videos. The service uses an unofficial YouTube Music search endpoint and looks up timed lyrics on [LRCLIB](https://lrclib.net/docs) for the selected recording. It checks the title, lead artist and duration before opening the workspace. If it cannot find a match, you can import subtitles for the selected video without copying the link.
+
+Static builds keep search off unless you [configure a music API](docs/deployment.md#experimental-music-search). Project data and progress stay in the browser.
 
 ---
 

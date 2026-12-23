@@ -122,3 +122,23 @@ test('Watch and Karaoke retain normal playback and navigation after leaving a qu
   await expect.poll(() => state(page)).toBe(2);
   await expect(page.getByText('____ falls', { exact: true })).toBeVisible();
 });
+
+test('entering focus mode preserves the unanswered blank and only handles each keyboard answer once', async ({ page }) => {
+  await lesson(page, '0,6,alpha beta gamma delta\n6,6,clouds');
+  await quiz(page);
+  await page.getByRole('combobox').selectOption('expert');
+  await page.getByRole('button', { name: 'Confirm & Restart' }).click();
+  await option(page, 'alpha').click();
+  await page.getByRole('button', { name: 'Focus Mode', exact: true }).click();
+  await expect(page.getByText('Blank 2 of 4', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^1 / })).toHaveCount(1);
+  await play(page);
+  await at(page, 7);
+  await expect.poll(() => state(page)).toBe(2);
+  const key = (await option(page, 'beta').innerText()).trim().charAt(0);
+  await page.keyboard.press(key);
+  await expect(page.getByText('Blank 3 of 4', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('Blank 3 of 4', { exact: true })).toBeVisible();
+  expect(await state(page)).toBe(2);
+});

@@ -413,7 +413,7 @@ export function App() {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
       {/* App Header */}
-      <header className="sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-slate-800/80 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-xl">
+      <header inert={isFocusMode} className="sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-slate-800/80 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-xl">
         <div
           onClick={() => setView('home')}
           className="flex items-center gap-3 cursor-pointer group shrink-0"
@@ -542,7 +542,7 @@ export function App() {
         {view === 'workspace' && project && (
           <div className="space-y-6">
             {/* Top Workspace Header Bar */}
-            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 p-4 bg-slate-900/80 border border-slate-800 rounded-2xl shadow-lg">
+            <div inert={isFocusMode} className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 p-4 bg-slate-900/80 border border-slate-800 rounded-2xl shadow-lg">
               <div className="flex items-center justify-between gap-4 flex-1 min-w-0">
                 <div className="min-w-0">
                   <h2 className="text-base font-bold text-slate-100 line-clamp-2 wrap-anywhere">
@@ -617,9 +617,38 @@ export function App() {
             {/* Desktop & Mobile Responsive 2-Column Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* Left Column: Player & Active Mode Area */}
-              <div className="lg:col-span-7 space-y-6">
-                {/* Embedded YouTube Player (only when NOT in focus mode) */}
-                {!isFocusMode && (
+              {/* Keep one player and one set of answer handlers mounted across focus changes. */}
+              <div className={isFocusMode
+                ? 'fixed inset-0 z-50 bg-slate-950 p-4 sm:p-8 flex flex-col overflow-y-auto'
+                : 'lg:col-span-7 space-y-6'}>
+                {isFocusMode && (
+                  <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-800 shrink-0">
+                    <div className="flex items-center gap-3">
+                      <span className="font-extrabold text-base sm:text-lg text-white bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-purple-400">
+                        {PRODUCT_NAME} — Focus Mode
+                      </span>
+                      <span className="text-xs text-indigo-400 bg-indigo-950/80 border border-indigo-500/30 px-2.5 py-0.5 rounded-full capitalize font-mono">
+                        {difficulty} ({mode})
+                      </span>
+                    </div>
+
+                    <button
+                      onClick={() => {
+                        if (playerAdapterRef.current && playerState === 'playing') {
+                          playerAdapterRef.current.pause();
+                        }
+                        setIsFocusMode(false);
+                      }}
+                      className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition cursor-pointer shadow-md"
+                    >
+                      <MinimizeIcon className="w-4 h-4" />
+                      <span>Exit Focus Mode (Esc)</span>
+                    </button>
+                  </div>
+                )}
+                <div className={isFocusMode
+                  ? 'flex-1 max-w-4xl mx-auto w-full py-2 space-y-6 flex flex-col justify-center'
+                  : 'space-y-6'}>
                   <YouTubePlayer
                     videoId={project.youtubeVideoId}
                     onStateChange={(st) => setPlayerState(st)}
@@ -628,85 +657,85 @@ export function App() {
                     }}
                     onError={(err) => console.error('YouTube player error:', err)}
                   />
-                )}
 
-                {/* Mode Specific Learning Experience */}
-                {mode === 'watch' && (
-                  <WatchMode
+                  {/* Mode Specific Learning Experience */}
+                  {mode === 'watch' && (
+                    <WatchMode
+                      currentCue={currentCue}
+                      isPlaying={playerState === 'playing'}
+                      subtitlesVisible={subtitlesVisible}
+                      playbackSpeed={playbackSpeed}
+                      onTogglePlay={handleTogglePlay}
+                      onToggleSubtitles={() => setSubtitlesVisible(!subtitlesVisible)}
+                      onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+                      onPrevLine={handlePrevLine}
+                      onNextLine={handleNextLine}
+                      onChangeSpeed={handleChangeSpeed}
+                    />
+                  )}
+
+                  {mode === 'karaoke' && (
+                    <KaraokeMode
+                      currentCue={currentCue}
+                      previousCue={previousCue}
+                      nextCue={nextCue}
+                      isPlaying={playerState === 'playing'}
+                      onTogglePlay={handleTogglePlay}
+                      onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+                      onPrevLine={handlePrevLine}
+                      onNextLine={handleNextLine}
+                    />
+                  )}
+
+                  {mode === 'multiple-choice' && (
+                    <MultipleChoiceMode
+                      currentCue={currentMergedCue}
+                      allCues={mergedCues}
+                      difficulty={difficulty}
+                      seed={exerciseSeed}
+                      score={score}
+                      totalAttempts={totalAttempts}
+                      correctAnswers={correctAnswers}
+                      onAnswerSubmit={handleAnswerSubmit}
+                      onNextLine={handleNextLine}
+                      onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+                      onRestartGame={handleRestartGame}
+                      onSwitchMode={(m) => setMode(m)}
+                    />
+                  )}
+
+                  {mode === 'typing' && (
+                    <TypingMode
+                      currentCue={currentMergedCue}
+                      allCues={mergedCues}
+                      difficulty={difficulty}
+                      seed={exerciseSeed}
+                      score={score}
+                      totalAttempts={totalAttempts}
+                      correctAnswers={correctAnswers}
+                      onAnswerSubmit={handleAnswerSubmit}
+                      onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+                    />
+                  )}
+                </div>
+                {!isFocusMode && (
+                  <LineRepeatControls
                     currentCue={currentCue}
-                    isPlaying={playerState === 'playing'}
-                    subtitlesVisible={subtitlesVisible}
+                    disablePrevious={exercise}
+                    disableNext={exercise && !canAdvance}
+                    repeatState={repeatMode}
                     playbackSpeed={playbackSpeed}
-                    onTogglePlay={handleTogglePlay}
-                    onToggleSubtitles={() => setSubtitlesVisible(!subtitlesVisible)}
-                    onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+                    onSetRepeatMode={setRepeatMode}
+                    onReplayLine={handleReplayLine}
                     onPrevLine={handlePrevLine}
                     onNextLine={handleNextLine}
                     onChangeSpeed={handleChangeSpeed}
                   />
                 )}
-
-                {mode === 'karaoke' && (
-                  <KaraokeMode
-                    currentCue={currentCue}
-                    previousCue={previousCue}
-                    nextCue={nextCue}
-                    isPlaying={playerState === 'playing'}
-                    onTogglePlay={handleTogglePlay}
-                    onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
-                    onPrevLine={handlePrevLine}
-                    onNextLine={handleNextLine}
-                  />
-                )}
-
-                {mode === 'multiple-choice' && (
-                  <MultipleChoiceMode
-                    currentCue={currentMergedCue}
-                    allCues={mergedCues}
-                    difficulty={difficulty}
-                    seed={exerciseSeed}
-                    score={score}
-                    totalAttempts={totalAttempts}
-                    correctAnswers={correctAnswers}
-                    onAnswerSubmit={handleAnswerSubmit}
-                    onNextLine={handleNextLine}
-                    onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
-                    onRestartGame={handleRestartGame}
-                    onSwitchMode={(m) => setMode(m)}
-                  />
-                )}
-
-                {mode === 'typing' && (
-                  <TypingMode
-                    currentCue={currentMergedCue}
-                    allCues={mergedCues}
-                    difficulty={difficulty}
-                    seed={exerciseSeed}
-                    score={score}
-                    totalAttempts={totalAttempts}
-                    correctAnswers={correctAnswers}
-                    onAnswerSubmit={handleAnswerSubmit}
-                    onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
-                  />
-                )}
-
-                {/* Line Repeat Controls */}
-                <LineRepeatControls
-                  currentCue={currentCue}
-                  disablePrevious={exercise}
-                  disableNext={exercise && !canAdvance}
-                  repeatState={repeatMode}
-                  playbackSpeed={playbackSpeed}
-                  onSetRepeatMode={setRepeatMode}
-                  onReplayLine={handleReplayLine}
-                  onPrevLine={handlePrevLine}
-                  onNextLine={handleNextLine}
-                  onChangeSpeed={handleChangeSpeed}
-                />
               </div>
 
               {/* Right Column: Synchronized Transcript */}
-              <div className="lg:col-span-5 space-y-4">
+              <div inert={isFocusMode} className="lg:col-span-5 space-y-4">
                 <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
                   <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                     <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
@@ -767,109 +796,8 @@ export function App() {
         </div>
       )}
 
-      {/* Focus Mode Fullscreen Overlay (Video & MCQ Screen Only) */}
-      {isFocusMode && project && (
-        <div className="fixed inset-0 z-50 bg-slate-950 p-4 sm:p-8 flex flex-col overflow-y-auto animate-in fade-in duration-200">
-          {/* Focus Header */}
-          <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-800 shrink-0">
-            <div className="flex items-center gap-3">
-              <span className="font-extrabold text-base sm:text-lg text-white bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-purple-400">
-                {PRODUCT_NAME} — Focus Mode
-              </span>
-              <span className="text-xs text-indigo-400 bg-indigo-950/80 border border-indigo-500/30 px-2.5 py-0.5 rounded-full capitalize font-mono">
-                {difficulty} ({mode})
-              </span>
-            </div>
-
-            <button
-              onClick={() => {
-                if (playerAdapterRef.current && playerState === 'playing') {
-                  playerAdapterRef.current.pause();
-                }
-                setIsFocusMode(false);
-              }}
-              className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition cursor-pointer shadow-md"
-            >
-              <MinimizeIcon className="w-4 h-4" />
-              <span>Exit Focus Mode (Esc)</span>
-            </button>
-          </div>
-
-          {/* Focus Content: ONLY Player and Exercise Screen */}
-          <div className="flex-1 max-w-4xl mx-auto w-full py-2 space-y-6 flex flex-col justify-center">
-            <YouTubePlayer
-              videoId={project.youtubeVideoId}
-              onStateChange={(st) => setPlayerState(st)}
-              onReady={(adapter) => {
-                playerAdapterRef.current = adapter;
-              }}
-              onError={(err) => console.error('YouTube player error:', err)}
-            />
-
-            {mode === 'watch' && (
-              <WatchMode
-                currentCue={currentCue}
-                isPlaying={playerState === 'playing'}
-                subtitlesVisible={subtitlesVisible}
-                playbackSpeed={playbackSpeed}
-                onTogglePlay={handleTogglePlay}
-                onToggleSubtitles={() => setSubtitlesVisible(!subtitlesVisible)}
-                onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
-                onPrevLine={handlePrevLine}
-                onNextLine={handleNextLine}
-                onChangeSpeed={handleChangeSpeed}
-              />
-            )}
-
-            {mode === 'karaoke' && (
-              <KaraokeMode
-                currentCue={currentCue}
-                previousCue={previousCue}
-                nextCue={nextCue}
-                isPlaying={playerState === 'playing'}
-                onTogglePlay={handleTogglePlay}
-                onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
-                onPrevLine={handlePrevLine}
-                onNextLine={handleNextLine}
-              />
-            )}
-
-            {mode === 'multiple-choice' && (
-              <MultipleChoiceMode
-                currentCue={currentMergedCue}
-                allCues={mergedCues}
-                difficulty={difficulty}
-                seed={exerciseSeed}
-                score={score}
-                totalAttempts={totalAttempts}
-                correctAnswers={correctAnswers}
-                onAnswerSubmit={handleAnswerSubmit}
-                onNextLine={handleNextLine}
-                onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
-                onRestartGame={handleRestartGame}
-                onSwitchMode={(m) => setMode(m)}
-              />
-            )}
-
-            {mode === 'typing' && (
-              <TypingMode
-                currentCue={currentMergedCue}
-                allCues={mergedCues}
-                difficulty={difficulty}
-                seed={exerciseSeed}
-                score={score}
-                totalAttempts={totalAttempts}
-                correctAnswers={correctAnswers}
-                onAnswerSubmit={handleAnswerSubmit}
-                onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
-              />
-            )}
-          </div>
-        </div>
-      )}
-
       {/* Global Footer */}
-      <footer className="border-t border-slate-900 bg-slate-950/80 py-8 px-4 text-center text-xs text-slate-400 space-y-3 mt-auto">
+      <footer inert={isFocusMode} className="border-t border-slate-900 bg-slate-950/80 py-8 px-4 text-center text-xs text-slate-400 space-y-3 mt-auto">
         <div className="max-w-4xl mx-auto space-y-2">
           <p className="font-bold text-slate-300">
             Educational Purpose & Copyright Disclaimer

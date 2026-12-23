@@ -67,7 +67,7 @@ test('a late lyrics response cannot replace a manual import', async ({ page }) =
   await page.getByRole('button', { name: 'Paste link' }).click();
   release();
   await aborted;
-  await expect(page.getByRole('button', { name: 'Start Learning' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Upload subtitles' })).toBeVisible();
   await expect(page.getByText('Recent Saved Projects')).toHaveCount(0);
 });
 

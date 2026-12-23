@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link2, Search } from 'lucide-react';
 import type { SubtitleTrack, VideoProject } from '../../types/transcript';
 import { YouTubeUrlForm } from '../video/YouTubeUrlForm';
-import { MusicSearch } from './MusicSearch';
+import { MusicSearch, SearchInstead } from './MusicSearch';
 
 const apiUrl = import.meta.env.VITE_MUSIC_API_URL?.replace(/\/+$/, '') || (import.meta.env.DEV ? '/api/music' : '');
 
@@ -15,6 +15,8 @@ interface ProjectStarterProps {
 
 export function ProjectStarter({ onImport, onCreate }: ProjectStarterProps) {
   const [searching, setSearching] = useState(Boolean(apiUrl));
+  // Keep the original link, including any timestamps, across mode changes.
+  const [url, setUrl] = useState('');
   const importLink = (youtubeVideoId: string, youtubeUrl: string) => onImport({ youtubeVideoId, youtubeUrl });
 
   return (
@@ -22,7 +24,7 @@ export function ProjectStarter({ onImport, onCreate }: ProjectStarterProps) {
       <p className="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto">
         {searching
           ? 'Find a song and fill in the missing words. Songs with synced lyrics need no file.'
-          : 'Paste a YouTube link, then upload a CSV, SRT or VTT subtitle file to practice.'}
+          : 'Paste a YouTube link. On the next screen, you’ll need to upload a CSV, SRT or VTT subtitle file.'}
       </p>
       {apiUrl && (
         <div className="inline-flex gap-1 rounded-xl bg-slate-900 border border-slate-800 p-1 text-sm font-medium text-slate-400">
@@ -38,17 +40,26 @@ export function ProjectStarter({ onImport, onCreate }: ProjectStarterProps) {
       )}
       <div className="pt-2">
         {searching ? (
-          <MusicSearch apiUrl={apiUrl} onImportLink={importLink} onSelect={async (item, track) => {
-            const video = {
-              youtubeVideoId: item.videoId,
-              youtubeUrl: `https://www.youtube.com/watch?v=${item.videoId}`,
-              title: `${item.title} — ${item.byline}`,
-            };
-            if (track) await onCreate(video, track);
-            else onImport(video);
-          }} />
+          <MusicSearch
+            apiUrl={apiUrl}
+            autoFocus={!!url}
+            onLinkChange={setUrl}
+            onImportLink={importLink}
+            onSelect={async (item, track) => {
+              const video = {
+                youtubeVideoId: item.videoId,
+                youtubeUrl: `https://www.youtube.com/watch?v=${item.videoId}`,
+                title: `${item.title} — ${item.byline}`,
+              };
+              if (track) await onCreate(video, track);
+              else onImport(video);
+            }}
+          />
         ) : (
-          <YouTubeUrlForm onSubmit={importLink} />
+          <>
+            <YouTubeUrlForm draft={{ url, setUrl }} onSubmit={importLink} />
+            {apiUrl && <SearchInstead onClick={() => setSearching(true)} />}
+          </>
         )}
       </div>
     </>

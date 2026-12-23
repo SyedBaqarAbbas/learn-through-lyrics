@@ -27,16 +27,23 @@ test('starts with song search and routes pasted video links directly to subtitle
   const link = 'https://youtu.be/' + song.videoId;
   await search.fill(link);
   await expect(page.getByRole('status')).toContainText('CSV, SRT or VTT');
-  await page.getByRole('button', { name: 'Start Learning' }).click();
+  await page.getByRole('button', { name: 'Upload subtitles' }).click();
   await expect(page.getByText('https://www.youtube.com/watch?v=' + song.videoId)).toBeVisible();
   await expect(page.getByLabel('Choose a CSV, SRT or VTT subtitle file')).toHaveAttribute('accept', '.csv,.srt,.vtt');
+  await page.goBack();
+  await expect(search).toHaveValue(link);
+  await page.getByRole('button', { name: 'Search by title instead' }).click();
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('');
+  await page.getByRole('button', { name: 'Paste link' }).click();
+  await expect(page.getByRole('textbox')).toHaveValue(link);
   expect(queries).toEqual(['Abracadabra']);
 });
 
 test('keyboard users can return Home and open saved lessons independently of export and delete', async ({ page }) => {
   await page.getByRole('button', { name: 'Paste link' }).click();
   await page.getByRole('textbox').fill('https://youtu.be/' + song.videoId);
-  await page.getByRole('button', { name: 'Start Learning' }).click();
+  await page.getByRole('button', { name: 'Upload subtitles' }).click();
   await page.locator('input[accept*=".csv"]').setInputFiles({
     name: 'weather.csv', mimeType: 'text/csv', buffer: Buffer.from('Start,Duration,Text\n0,6,rain falls'),
   });
@@ -89,7 +96,7 @@ test('Cancel and browser Back restore the selected result, filter, query, scroll
 
 test('Back returns from nested imports and focus mode without leaving the site', async ({ page }) => {
   await page.getByRole('searchbox').fill('https://youtu.be/' + song.videoId);
-  await page.getByRole('button', { name: 'Start Learning' }).click();
+  await page.getByRole('button', { name: 'Upload subtitles' }).click();
   await page.locator('input[accept*=".csv"]').setInputFiles({
     name: 'weather.csv', mimeType: 'text/csv', buffer: Buffer.from('Start,Duration,Text\n0,6,rain falls'),
   });

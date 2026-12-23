@@ -39,7 +39,7 @@ test.describe('Documentation Screenshots', () => {
     });
 
     // ─── 3. IMPORT VIEW ───
-    await page.getByRole('button', { name: /start learning/i }).click();
+    await page.getByRole('button', { name: /upload subtitles/i }).click();
     await expect(page.getByText(/import subtitles for learning/i)).toBeVisible();
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, '03_import_view.png'),

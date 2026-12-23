@@ -8,7 +8,7 @@ async function partialQuiz(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: /paste link/i }).click();
   await page.getByPlaceholder(/paste a public youtube video url/i).fill('https://youtu.be/abcdefghijk');
-  await page.getByRole('button', { name: /start learning/i }).click();
+  await page.getByRole('button', { name: /upload subtitles/i }).click();
   await page.locator('input[type=file][accept*=".csv"]').setInputFiles({
     name: 'rain.csv', mimeType: 'text/csv',
     buffer: Buffer.from('Start,Duration,Text\n0,6,rain\n6,2,clouds\n8,4,gather'),

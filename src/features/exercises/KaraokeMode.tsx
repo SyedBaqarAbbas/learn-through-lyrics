@@ -48,6 +48,7 @@ export const KaraokeMode: React.FC<KaraokeModeProps> = ({
           {currentCue ? (
             <h2 className="text-2xl sm:text-4xl font-extrabold leading-relaxed tracking-wide animate-in fade-in zoom-in-95 duration-150">
               <WordHighlighter
+                lookupEnabled={!isPlaying}
                 cue={currentCue}
                 currentTimeMs={currentTimeMs}
                 wordClassName="text-slate-300 transition-colors duration-150"

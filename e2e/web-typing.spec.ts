@@ -82,3 +82,50 @@ test('switching between Typing and Multiple Choice preserves each unfinished bla
   await typeAnswer(page, 'outside');
   await expect(page.getByRole('button', { name: /play again/i })).toBeVisible();
 });
+
+test('replay keeps a selected typo and returns typing to the answer', async ({ page }) => {
+  await openTyping(page, '0,6,cantaremos\n6,6,sun');
+  const input = page.getByRole('textbox', { name: /type missing word/i });
+  const replay = page.getByRole('button', { name: /Replay Audio/ });
+  const calls = () => page.evaluate(() => window.tvPlayer.calls);
+  await typeAnswer(page, 'typo');
+  await expect(page.getByText('Try again.')).toBeVisible();
+  const before = await calls();
+  await page.keyboard.press('F2');
+  await expect(input).toHaveValue('typo');
+  expect(await input.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([0, 4]);
+  expect(await calls()).toEqual([...before, 0, 'play']);
+  await expect(replay).toContainText('F2');
+
+  await replay.focus();
+  await page.keyboard.press('r');
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('typo');
+  expect(await calls()).toEqual([...before, 0, 'play', 0, 'play']);
+
+  await replay.click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('typo');
+  await page.keyboard.type('cantaremos');
+  await expect(input).toHaveValue('cantaremos');
+  expect(await calls()).toEqual([...before, 0, 'play', 0, 'play', 0, 'play']);
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Correct answer!')).toBeVisible();
+});
+
+test('Focus Mode restores the typing draft on entry and exit', async ({ page }) => {
+  await openTyping(page, '0,6,cantaremos');
+  const input = page.getByRole('textbox', { name: /type missing word/i });
+  const enter = page.getByRole('button', { name: 'Focus Mode', exact: true });
+  await input.fill('canta');
+  await enter.click();
+  await expect(input).toBeFocused();
+  await page.keyboard.type('re');
+  await page.getByRole('button', { name: /Exit Focus Mode/ }).click();
+  await expect(input).toBeFocused();
+  await page.keyboard.type('mos');
+  await enter.click();
+  await page.getByRole('button', { name: /Exit Focus Mode/ }).press('Escape');
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('cantaremos');
+});

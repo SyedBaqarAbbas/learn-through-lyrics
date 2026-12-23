@@ -10,6 +10,7 @@ export function captureProgress(): SavedProjectProgress | undefined {
   return {
     projectId: state.project.id,
     mode: state.mode,
+    playbackSpeed: state.playbackSpeed,
     difficulty: state.difficulty,
     activeCueIndex: state.activeCueIndex,
     currentTimeMs: state.currentTimeMs,
@@ -31,6 +32,7 @@ export function openLesson(project: VideoProject, saved?: SavedProjectProgress) 
   store.setProject(project);
   const progress = saved?.projectId === project.id && progressSchema.safeParse(saved);
   if (!progress || !progress.success) {
+    store.setPlaybackSpeed(1);
     store.setMode('watch');
     store.setDifficulty('intermediate');
     return;
@@ -38,18 +40,20 @@ export function openLesson(project: VideoProject, saved?: SavedProjectProgress) 
 
   const { mode, difficulty, currentTimeMs, score, totalAttempts, correctAnswers, mistakes,
     partialAnswer, completedCueIds, exerciseLockedCueId } = progress.data;
-  const cues = mergeShortCues(store.getActiveTrack()?.cues ?? []);
+  const track = store.getActiveTrack();
+  const cues = mergeShortCues(track?.cues ?? []);
   const ids = new Set(cues.map(cue => cue.id));
   const completed = new Set(completedCueIds.filter(id => ids.has(id)));
   const pending = cues.find(cue => !completed.has(cue.id));
   // Match the merged question and blank, independent of the playback clock.
   // A stale backup should never leave the learner on a nonexistent blank.
   const partial = pending && partialAnswer?.cueId === pending.id &&
-    generateMultipleChoiceQuestion(pending, cues, difficulty, store.exerciseSeed)?.items[partialAnswer.activeBlankIndex]
+    generateMultipleChoiceQuestion(pending, cues, difficulty, store.exerciseSeed, track?.languageCode)?.items[partialAnswer.activeBlankIndex]
     ? partialAnswer : null;
 
   useLearningStore.setState({
     mode, difficulty, score, totalAttempts, correctAnswers,
+    playbackSpeed: progress.data.playbackSpeed ?? 1,
     completedCueIds: completed,
     mistakes: mistakes ?? [],
     partialAnswer: partial,

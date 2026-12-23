@@ -116,11 +116,12 @@ describe('Learning Store (Zustand)', () => {
     store.recordMistake('rain', 'rain falls', 'cloud');
     store.recordMistake('rain', 'rain falls', 'cloud');
     expect(useLearningStore.getState().mistakes[0].incorrectOptions).toEqual(['cloud', 'cloud']);
-    store.resetProgress();
-    expect(useLearningStore.getState()).toMatchObject({ partialAnswer: null, mistakes: [] });
-    store.setPartialAnswer(partial);
     store.setDifficulty('expert');
-    expect(useLearningStore.getState().partialAnswer).toBeNull();
+    expect(useLearningStore.getState().partialAnswer).toEqual(partial);
+    store.resetProgress();
+    expect(useLearningStore.getState()).toMatchObject({
+      partialAnswer: null, mistakes: [], questionDifficulty: null, difficulty: 'expert',
+    });
     store.setPartialAnswer(partial);
     store.setProject(dummyProject);
     expect(useLearningStore.getState().partialAnswer).toBeNull();

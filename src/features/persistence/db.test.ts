@@ -51,6 +51,8 @@ describe('Project Persistence & JSON Export/Import', () => {
     store.recordAnswer('c1', false);
     store.setPartialAnswer({ cueId: 'c1', activeBlankIndex: 1, disabledOptions: [2] });
     store.setExerciseLockedCueId('c1');
+    store.setDifficulty('beginner');
+    expect(useLearningStore.getState().partialAnswer).toMatchObject({ activeBlankIndex: 1, disabledOptions: [2] });
     const progress = captureProgress()!;
     const backup = importProjectFromJson(exportProjectToJson(dummyProject, progress));
 

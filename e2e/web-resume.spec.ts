@@ -16,6 +16,7 @@ async function partialQuiz(page: Page) {
   await page.waitForFunction(() => !!window.tvPlayer);
   await page.getByRole('button', { name: /multiple choice/i }).click();
   await page.getByRole('combobox').selectOption('expert');
+  await page.getByRole('button', { name: 'Restart quiz' }).click();
   await page.getByRole('button', { name: 'Confirm & Restart' }).click();
   await option(page, 'rain').click();
   await page.evaluate(() => { window.tvPlayer.time = 12.5; });

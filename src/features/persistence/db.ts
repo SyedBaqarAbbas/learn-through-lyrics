@@ -8,6 +8,7 @@ export interface SavedProjectProgress {
   projectId: string;
   mode: string;
   difficulty: string;
+  questionDifficulty?: string | null;
   activeCueIndex: number;
   currentTimeMs: number;
   score: number;
@@ -117,9 +118,11 @@ export async function clearAllLocalData(): Promise<void> {
 }
 
 // Older version 1 exports may have no progress, or just the question totals.
+const difficultySchema = z.enum(['beginner', 'intermediate', 'advanced', 'expert']);
 export const progressSchema = z.object({
   mode: z.enum(['watch', 'karaoke', 'multiple-choice', 'typing']),
-  difficulty: z.enum(['beginner', 'intermediate', 'advanced', 'expert']),
+  difficulty: difficultySchema,
+  questionDifficulty: difficultySchema.nullish(),
   activeCueIndex: z.int().min(-1),
   currentTimeMs: z.number().nonnegative(),
   score: z.int().nonnegative(),

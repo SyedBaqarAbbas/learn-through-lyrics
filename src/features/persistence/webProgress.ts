@@ -11,6 +11,7 @@ export function captureProgress(): SavedProjectProgress | undefined {
     projectId: state.project.id,
     mode: state.mode,
     difficulty: state.difficulty,
+    questionDifficulty: state.questionDifficulty,
     activeCueIndex: state.activeCueIndex,
     currentTimeMs: state.currentTimeMs,
     score: state.score,
@@ -42,14 +43,16 @@ export function openLesson(project: VideoProject, saved?: SavedProjectProgress) 
   const ids = new Set(cues.map(cue => cue.id));
   const completed = new Set(completedCueIds.filter(id => ids.has(id)));
   const pending = cues.find(cue => !completed.has(cue.id));
+  const questionDifficulty = pending && (exerciseLockedCueId === pending.id || partialAnswer?.cueId === pending.id)
+    ? progress.data.questionDifficulty ?? null : null;
   // Match the merged question and blank, independent of the playback clock.
   // A stale backup should never leave the learner on a nonexistent blank.
   const partial = pending && partialAnswer?.cueId === pending.id &&
-    generateMultipleChoiceQuestion(pending, cues, difficulty, store.exerciseSeed)?.items[partialAnswer.activeBlankIndex]
+    generateMultipleChoiceQuestion(pending, cues, questionDifficulty ?? difficulty, store.exerciseSeed)?.items[partialAnswer.activeBlankIndex]
     ? partialAnswer : null;
 
   useLearningStore.setState({
-    mode, difficulty, score, totalAttempts, correctAnswers,
+    mode, difficulty, questionDifficulty, score, totalAttempts, correctAnswers,
     completedCueIds: completed,
     mistakes: mistakes ?? [],
     partialAnswer: partial,

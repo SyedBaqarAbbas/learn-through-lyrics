@@ -41,6 +41,7 @@ interface LearningStore {
   activeCueIndex: number;
   repeatMode: RepeatModeState;
   exerciseLockedCueId: string | null;
+  questionDifficulty: DifficultyLevel | null;
 
   // Exercise Score & Progress
   score: number;
@@ -87,6 +88,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
   activeCueIndex: 0,
   repeatMode: { mode: 'off', count: 0 },
   exerciseLockedCueId: null,
+  questionDifficulty: null,
 
   score: 0,
   completedCueIds: new Set<string>(),
@@ -105,6 +107,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
       currentTimeMs: 0,
       playerState: 'unstarted',
       exerciseLockedCueId: null,
+      questionDifficulty: null,
       repeatMode: { mode: 'off', count: 0 },
       completedCueIds: new Set<string>(),
       score: 0,
@@ -116,8 +119,19 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
   },
 
   setActiveTrackId: (trackId) => set({ activeTrackId: trackId }),
-  setMode: (mode) => set(state => ({ mode, exerciseLockedCueId: state.partialAnswer?.cueId ?? null })),
-  setDifficulty: (difficulty) => set({ difficulty, partialAnswer: null }),
+  setMode: (mode) => set(state => ({
+    mode,
+    exerciseLockedCueId: state.partialAnswer?.cueId ?? (state.questionDifficulty ? state.exerciseLockedCueId : null),
+  })),
+  setDifficulty: (difficulty) => set(state => {
+    // Only the next question should use the new blank count and choices.
+    const cueId = state.partialAnswer?.cueId ?? state.exerciseLockedCueId;
+    return {
+      difficulty,
+      questionDifficulty: cueId && !state.completedCueIds.has(cueId)
+        ? state.questionDifficulty ?? state.difficulty : null,
+    };
+  }),
   setSubtitlesVisible: (visible) => set({ subtitlesVisible: visible }),
   setPlaybackSpeed: (speed) => set({ playbackSpeed: speed }),
   setPlayerState: (state) => set({ playerState: state }),
@@ -187,6 +201,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
 
     set({
       completedCueIds: newCompleted,
+      questionDifficulty: isCorrect ? null : get().questionDifficulty,
       partialAnswer: isCorrect ? null : get().partialAnswer,
       totalAttempts: newAttempts,
       correctAnswers: newCorrect,
@@ -230,6 +245,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
       correctAnswers: 0,
       activeCueIndex: (get().getActiveTrack()?.cues[0]?.startMs ?? 0) > 0 ? -1 : 0,
       exerciseLockedCueId: null,
+      questionDifficulty: null,
       currentTimeMs: 0,
       mistakes: [],
       partialAnswer: null,

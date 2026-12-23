@@ -8,7 +8,7 @@ test('laptop playback controls stay visible across modes, focus and resume', asy
   const button = (name: RegExp) => page.getByRole('button', { name });
   await button(/^paste link$/i).click();
   await page.getByPlaceholder(/paste a public youtube video url/i).fill('https://youtu.be/abcdefghijk');
-  await button(/^start learning$/i).click();
+  await button(/^upload subtitles$/i).click();
   await page.locator('input[type=file][accept*=".csv"]').setInputFiles({
     name: 'weather.csv',
     mimeType: 'text/csv',

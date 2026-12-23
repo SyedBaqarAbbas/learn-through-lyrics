@@ -65,7 +65,9 @@ When you first open the app, you'll see the **Home View**. This is where your le
 1. Find a YouTube video in the language you want to practice
 2. Copy its URL (e.g. `https://www.youtube.com/watch?v=...`)
 3. Paste it into the input field
-4. Click **Start Learning**
+4. Choose **Upload subtitles**. You’ll need a CSV, SRT or VTT subtitle file on the next screen.
+
+If you don’t have a file and music search is available, choose **Search by title instead**. If you’ve already opened the importer, choose **Cancel** first. **Paste link** keeps your URL while you search.
 
 ![Home View with a URL filled in](images/02_home_url_filled.png)
 

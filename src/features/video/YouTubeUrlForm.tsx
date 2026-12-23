@@ -6,10 +6,13 @@ interface YouTubeUrlFormProps {
   onSubmit: (videoId: string, normalizedUrl: string) => void | Promise<void>;
   unavailableVideoId?: string;
   isLoading?: boolean;
+  draft?: { url: string; setUrl: (url: string) => void };
 }
 
-export const YouTubeUrlForm: React.FC<YouTubeUrlFormProps> = ({ onSubmit, unavailableVideoId, isLoading = false }) => {
-  const [urlInput, setUrlInput] = useState('');
+export const YouTubeUrlForm: React.FC<YouTubeUrlFormProps> = ({ onSubmit, unavailableVideoId, isLoading = false, draft }) => {
+  const [localUrl, setLocalUrl] = useState('');
+  const urlInput = draft?.url ?? localUrl;
+  const setUrlInput = draft?.setUrl ?? setLocalUrl;
   const [error, setError] = useState<string | null>(null);
 
   const [saving, setSaving] = useState(false);
@@ -71,13 +74,13 @@ export const YouTubeUrlForm: React.FC<YouTubeUrlFormProps> = ({ onSubmit, unavai
           disabled={isLoading || saving}
           className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:hover:bg-indigo-600 text-white font-medium rounded-xl transition-all shadow-lg shadow-indigo-600/20 cursor-pointer disabled:cursor-not-allowed text-sm whitespace-nowrap"
         >
-          <span>Start Learning</span>
+          <span>{unavailableVideoId ? 'Use this recording' : 'Upload subtitles'}</span>
           <ArrowRightIcon className="w-4 h-4" />
         </button>
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 px-4 py-2 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-sm animate-in fade-in slide-in-from-top-1 duration-150">
+        <div role="alert" className="flex items-center gap-2 px-4 py-2 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-sm animate-in fade-in slide-in-from-top-1 duration-150">
           <AlertCircleIcon className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>

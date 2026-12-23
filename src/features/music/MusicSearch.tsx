@@ -10,23 +10,41 @@ type ResultRow = SearchResult & { synced?: boolean };
 
 interface MusicSearchProps {
   apiUrl: string;
+  autoFocus: boolean;
+  onLinkChange: (url: string) => void;
   onImportLink: (videoId: string, url: string) => void;
   onSelect: (result: MusicResult, track?: SubtitleTrack) => Promise<void>;
 }
 
-export function MusicSearch({ apiUrl, onImportLink, onSelect }: MusicSearchProps) {
+// Song titles can look like an eleven-character video ID. Only route links
+// to the importer here. The dedicated paste form also accepts raw IDs.
+function looksLikeLink(value: string) {
+  return /^(?:[a-z]+:\/\/|www\.|(?:m\.)?(?:youtube(?:-nocookie)?\.com|youtu\.be)(?:[/?#]|$))/i.test(value.trim());
+}
+
+export function SearchInstead({ onClick }: { onClick: () => void }) {
+  return (
+    <p className="mt-3 text-sm text-slate-300">
+      No subtitle file?{' '}
+      <button type="button" onClick={onClick}
+        className="font-semibold text-indigo-300 hover:underline cursor-pointer">
+        Search by title instead
+      </button>
+    </p>
+  );
+}
+
+export function MusicSearch({ apiUrl, autoFocus, onLinkChange, onImportLink, onSelect }: MusicSearchProps) {
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<SearchKind>('songs');
   const [results, setResults] = useState<ResultRow[]>([]);
   const [expanded, setExpanded] = useState(false);
   const remaining = results.length - initialCount;
-  const searchBox = useRef<HTMLInputElement>(null);
   const [searching, setSearching] = useState(false);
   const [message, setMessage] = useState('');
   const [selection, setSelection] = useState<{ id: string; error?: string } | null>(null);
-  // Song titles can look like an eleven-character video ID. Only route links
-  // to the importer here. The dedicated paste form also accepts raw IDs.
-  const isLink = /^(?:[a-z]+:\/\/|www\.|(?:m\.)?(?:youtube(?:-nocookie)?\.com|youtu\.be)(?:[/?#]|$))/i.test(query.trim());
+  const isLink = looksLikeLink(query);
+  const searchInput = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -119,14 +137,17 @@ export function MusicSearch({ apiUrl, onImportLink, onSelect }: MusicSearchProps
         className="flex items-center gap-2 p-2 bg-slate-900/90 rounded-2xl border border-slate-800 shadow-xl focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20">
         <Search className="w-5 h-5 text-slate-400 shrink-0 ml-2" />
         <input
-          ref={searchBox}
           type="search"
+          ref={searchInput}
+          autoFocus={autoFocus}
           aria-label="Song title or artist"
           placeholder="Song title, artist or paste a public YouTube video URL"
           value={query}
           onChange={event => {
             request.current?.abort();
-            setQuery(event.target.value);
+            const value = event.target.value;
+            if (looksLikeLink(value)) onLinkChange(value);
+            setQuery(value);
             setResults([]);
             setSelection(null);
             setSearching(false);
@@ -136,7 +157,7 @@ export function MusicSearch({ apiUrl, onImportLink, onSelect }: MusicSearchProps
         />
         <button type="submit" disabled={searching}
           className="bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl py-3 px-4 sm:px-6 text-sm font-medium cursor-pointer disabled:opacity-60">
-          {isLink ? 'Start Learning' : 'Search'}
+          {isLink ? 'Upload subtitles' : 'Search'}
         </button>
       </form>
 
@@ -158,19 +179,27 @@ export function MusicSearch({ apiUrl, onImportLink, onSelect }: MusicSearchProps
 
       <p role="status" className="text-sm text-slate-400">
         {searching ? 'Searching YouTube Music…' : message || (isLink
-          ? 'For a video link, you’ll need a CSV, SRT or VTT subtitle file.'
+          ? 'On the next screen, you’ll need to upload a CSV, SRT or VTT subtitle file.'
           : kind === 'songs'
           ? (results.length ? 'Choose a song to check for synced lyrics.' : 'Search by song title or artist.')
           : 'Videos may have longer intros. Try Songs if the timing is off.')}
       </p>
+
+      {isLink && (
+        <SearchInstead onClick={() => {
+          setQuery('');
+          setMessage('');
+          searchInput.current?.focus();
+        }} />
+      )}
 
       {kind === 'songs' && results.length > 0 && (
         <p className="text-sm text-slate-400">
           Missing your recording?{' '}
           <button type="button" className="font-semibold text-indigo-300 hover:underline cursor-pointer"
             onClick={() => {
-              searchBox.current?.focus();
-              searchBox.current?.setSelectionRange(query.length, query.length);
+              searchInput.current?.focus();
+              searchInput.current?.setSelectionRange(query.length, query.length);
             }}>
             Edit title or artist
           </button> or try Videos.

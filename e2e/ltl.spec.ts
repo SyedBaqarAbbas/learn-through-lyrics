@@ -9,9 +9,10 @@ test.describe('LTL Learning Through Lyrics End-to-End Flow', () => {
     await expect(page.getByRole('heading', { name: /Master Any Language/i })).toBeVisible();
 
     // 2. Paste YouTube URL
+    await page.getByRole('button', { name: 'Paste link' }).click();
     const urlInput = page.getByPlaceholder(/paste a public youtube video url/i);
     await urlInput.fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
-    await page.getByRole('button', { name: /start learning/i }).click();
+    await page.getByRole('button', { name: /upload subtitles/i }).click();
 
     // 3. Import subtitles panel displayed
     await expect(page.getByText(/import subtitles for learning/i)).toBeVisible();

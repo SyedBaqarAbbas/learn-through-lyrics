@@ -47,7 +47,7 @@ it.each(['before', 'after'])('recovers from disabled embedding %s SRT import', a
   fireEvent.click(screen.getByRole('button', { name: 'Paste link' }));
   const choose = (id: string) => {
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'https://youtu.be/' + id } });
-    fireEvent.click(screen.getByRole('button', { name: 'Start Learning' }));
+    fireEvent.click(screen.getByRole('button', { name: /Upload subtitles|Use this recording/ }));
   };
   choose('abcdefghijk');
   const upload = async () => {

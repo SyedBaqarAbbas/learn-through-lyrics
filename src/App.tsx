@@ -595,24 +595,13 @@ export function App() {
             )}
             {/* Top Workspace Header Bar */}
             <div inert={isFocusMode} className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 p-4 bg-slate-900/80 border border-slate-800 rounded-2xl shadow-lg">
-              <div className="flex items-center justify-between gap-4 flex-1 min-w-0">
-                <div className="min-w-0">
-                  <h2 className="text-base font-bold text-slate-100 line-clamp-2 wrap-anywhere">
-                    {project.title || `YouTube Video (${project.youtubeVideoId})`}
-                  </h2>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    Track: <strong className="text-indigo-400">{activeTrack?.languageName}</strong> ({activeTrack?.cues.length} cues)
-                  </p>
-                </div>
-
-                <button
-                  onClick={() => handleExportProject(project)}
-                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-indigo-300 rounded-xl text-xs font-semibold border border-slate-700/80 transition cursor-pointer shrink-0"
-                  title="Download project as a .json backup file"
-                >
-                  <DownloadIcon className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>Download Project</span>
-                </button>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-base font-bold text-slate-100 line-clamp-2 wrap-anywhere">
+                  {project.title || `YouTube Video (${project.youtubeVideoId})`}
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Track: <strong className="text-indigo-400">{activeTrack?.languageName}</strong> ({activeTrack?.cues.length} cues)
+                </p>
               </div>
 
               {/* Learning Mode Tabs */}
@@ -621,7 +610,8 @@ export function App() {
                   <button
                     key={m}
                     onClick={() => setMode(m)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition cursor-pointer ${
+                    aria-pressed={mode === m}
+                    className={`px-2 sm:px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition cursor-pointer ${
                       mode === m
                         ? 'bg-indigo-600 text-white shadow-md'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
@@ -636,8 +626,9 @@ export function App() {
               <div className="flex flex-wrap items-center gap-3 text-xs">
                 {(mode === 'multiple-choice' || mode === 'typing') && (
                   <div className="flex items-center gap-1.5">
-                    <span className="text-slate-400 font-medium">Difficulty:</span>
+                    <label htmlFor="quiz-difficulty" className="text-slate-400 font-medium">Difficulty</label>
                     <select
+                      id="quiz-difficulty"
                       value={difficulty}
                       onChange={(e) => requestRestart(e.target.value as DifficultyLevel)}
                       className="bg-slate-950 border border-slate-800 text-indigo-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold focus:outline-none cursor-pointer"

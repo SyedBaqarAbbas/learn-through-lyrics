@@ -101,16 +101,16 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   const targetWord = question.targetWord;
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-3">
       {/* Accessibility Announcement */}
       <div className="sr-only" role="status" aria-live="polite">
         {announcement}
       </div>
 
       {/* Sentence Box */}
-      <div className="p-8 bg-slate-900/90 border border-slate-800 rounded-3xl shadow-2xl flex flex-col items-center justify-center text-center gap-4 min-h-[160px]">
+      <div className="p-4 bg-slate-900/90 border border-slate-800 rounded-3xl shadow-2xl flex flex-col items-center justify-center text-center gap-3">
         <div className="flex flex-wrap items-center justify-between w-full text-xs text-slate-400 pb-2 border-b border-slate-800/80 gap-2">
-          <span className="flex items-center gap-2">
+          <span className="flex flex-wrap items-center gap-2">
             <span className={`px-2.5 py-0.5 rounded-lg font-bold text-xs capitalize border ${
               difficulty === 'beginner'
                 ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
@@ -130,7 +130,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
           </div>
         </div>
 
-        <p className="text-xl sm:text-3xl font-extrabold text-slate-100 leading-relaxed tracking-wide">
+        <p className="w-full wrap-anywhere text-xl sm:text-2xl font-extrabold text-slate-100 leading-relaxed tracking-wide">
           {question.maskedText.split('____').map((part, i, arr) => (
             <React.Fragment key={i}>
               <span>{part}</span>
@@ -151,7 +151,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
       </div>
 
       {/* Typing Form */}
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-3">
         <div className="flex items-center gap-2 p-2 bg-slate-900 border border-slate-800 rounded-2xl focus-within:border-indigo-500/60 focus-within:ring-2 focus-within:ring-indigo-500/20 transition-all shadow-xl">
           <input
             ref={inputRef}
@@ -159,14 +159,14 @@ export const TypingMode: React.FC<TypingModeProps> = ({
             value={typedInput}
             onChange={(e) => setTypedInput(e.target.value)}
             disabled={isAnswered}
-            placeholder="Type your answer here and press Enter..."
-            className="flex-1 bg-transparent px-4 py-3 text-lg font-medium text-slate-100 placeholder-slate-500 focus:outline-none"
+            placeholder="Type your answer here"
+            className="min-w-0 flex-1 bg-transparent px-2 py-2 text-base sm:text-lg font-medium text-slate-100 placeholder-slate-500 focus:outline-none"
             aria-label="Type missing word"
           />
           <button
             type="submit"
             disabled={isAnswered || !typedInput.trim()}
-            className="px-6 py-3 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white font-semibold rounded-xl inline-flex items-center gap-2 transition cursor-pointer disabled:cursor-not-allowed"
+            className="shrink-0 px-3 sm:px-5 py-3 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white font-semibold rounded-xl inline-flex items-center gap-2 transition cursor-pointer disabled:cursor-not-allowed"
           >
             <span>Submit</span>
             <ArrowRightIcon className="w-4 h-4" />
@@ -175,7 +175,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
 
         {/* Feedback / Hints */}
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {showHint && !isAnswered && (
               <div className="p-2.5 bg-amber-500/10 border border-amber-500/20 text-amber-300 rounded-xl flex items-center gap-2">
                 <AlertCircleIcon className="w-4 h-4 shrink-0" />
@@ -193,7 +193,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {showReveal && !isAnswered && (
               <button
                 type="button"

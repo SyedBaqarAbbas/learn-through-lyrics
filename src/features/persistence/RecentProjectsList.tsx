@@ -5,6 +5,7 @@ import { PlayIcon, TrashIcon, DownloadIcon, YoutubeIcon } from '../../components
 interface RecentProjectsListProps {
   projects: VideoProject[];
   onSelectProject: (project: VideoProject) => void;
+  onNewAttempt?: (project: VideoProject) => void;
   onDeleteProject: (projectId: string) => void;
   onExportProject: (project: VideoProject) => void;
   className?: string;
@@ -13,12 +14,21 @@ interface RecentProjectsListProps {
 export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
   projects,
   onSelectProject,
+  onNewAttempt,
   onDeleteProject,
   onExportProject,
   className = '',
 }) => {
   if (!projects || projects.length === 0) {
     return null;
+  }
+
+  // The list is newest first. Number attempts from the oldest saved copy.
+  const attempts = new Map<string, VideoProject[]>();
+  for (const project of projects) {
+    const group = attempts.get(project.youtubeVideoId) ?? [];
+    group.push(project);
+    attempts.set(project.youtubeVideoId, group);
   }
 
   return (
@@ -30,6 +40,8 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {projects.map((proj) => {
+          const group = attempts.get(proj.youtubeVideoId)!;
+          const attempt = group.length > 1 ? `Attempt ${group.length - group.indexOf(proj)}` : '';
           const track = proj.tracks[0];
           const lineCount = track?.cues.length ?? 0;
           const langName = track?.format === 'lrc' && track.languageCode === 'und'
@@ -68,7 +80,7 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectProject(proj)}
-                      aria-label={`Open ${title}${filename ? `, ${filename}` : ''}`}
+                      aria-label={`Open ${title}${filename ? `, ${filename}` : ''}${attempt ? `, ${langName}, ${attempt}` : ''}`}
                       className="block w-full text-left truncate cursor-pointer after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-indigo-400"
                     >
                       {title}
@@ -79,6 +91,7 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
                     <span className="px-2 py-0.5 bg-indigo-950 text-indigo-300 rounded-md font-medium text-[11px] border border-indigo-500/30">
                       {langName}
                     </span>
+                    {attempt && <span>{attempt}</span>}
                     <span>{lineCount} {lineCount === 1 ? 'line' : 'lines'}</span>
                   </p>
                 </div>
@@ -89,6 +102,12 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
                   </span>
 
                   <div className="relative flex items-center gap-1">
+                    {track && onNewAttempt && (
+                      <button type="button" onClick={() => onNewAttempt(proj)}
+                        className="text-xs font-semibold text-indigo-300 hover:underline cursor-pointer">
+                        New attempt
+                      </button>
+                    )}
                     <button
                       onClick={(e) => {
                         e.stopPropagation();

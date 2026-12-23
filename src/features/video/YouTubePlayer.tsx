@@ -6,6 +6,7 @@ import { LoaderIcon, AlertTriangleIcon, PlayIcon, PauseIcon } from '../../compon
 interface YouTubePlayerProps {
   videoId: string;
   embedded?: boolean;
+  onPlaybackRateChange?: (rate: number) => void;
   onStateChange?: (state: PlayerState) => void;
   onReady?: (adapter: VideoPlayerAdapter) => void;
   onError?: (errorMessage: string) => void;
@@ -58,6 +59,7 @@ function loadYouTubeIframeApi(signal?: AbortSignal): Promise<void> {
 export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(({
   videoId,
   embedded,
+  onPlaybackRateChange,
   onStateChange,
   onReady,
   onError,
@@ -83,6 +85,7 @@ export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(
 
   useImperativeHandle(ref, () => adapterRef.current, []);
   const reportReady = useEffectEvent(() => onReady?.(adapterRef.current));
+  const reportRate = useEffectEvent((rate: number) => onPlaybackRateChange?.(rate));
   const reportState = useEffectEvent((state: PlayerState) => onStateChange?.(state));
   const reportError = useEffectEvent((message: string) => onError?.(message));
 
@@ -149,6 +152,9 @@ export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(
               }
 
               reportReady();
+            },
+            onPlaybackRateChange: (event) => {
+              if (isMounted) reportRate(event.data);
             },
             onStateChange: (event) => {
               if (!isMounted) return;

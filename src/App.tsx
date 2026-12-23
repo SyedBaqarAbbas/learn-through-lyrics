@@ -3,6 +3,7 @@ import { PRODUCT_NAME, PRODUCT_FULL_NAME } from './config/branding';
 import { useLearningStore } from './stores/useLearningStore';
 import type { LearningMode, DifficultyLevel, RepeatModeState } from './stores/useLearningStore';
 import { ProjectStarter, type ProjectVideo } from './features/music/ProjectStarter';
+import { YouTubeUrlForm } from './features/video/YouTubeUrlForm';
 import { YouTubePlayer } from './features/video/YouTubePlayer';
 import { SubtitleImportPanel } from './features/transcripts/SubtitleImportPanel';
 import { TranscriptView } from './features/transcripts/TranscriptView';
@@ -12,12 +13,14 @@ import { MultipleChoiceMode } from './features/exercises/MultipleChoiceMode';
 import { TypingMode } from './features/exercises/TypingMode';
 import { LineRepeatControls, CUE_REPLAY_LEAD_IN_MS } from './features/exercises/LineRepeatControls';
 import { mergeShortCues } from './features/exercises/mergeShortCues';
+import { RestoreDialog, type Snapshot } from './features/persistence/RestoreDialog';
 import { RecentProjectsList } from './features/persistence/RecentProjectsList';
 import type { VideoPlayerAdapter } from './types/player';
 import type { VideoProject, SubtitleTrack, SubtitleCue } from './types/transcript';
 import {
   saveProject,
   getAllProjects,
+  getProjectById,
   deleteProject,
   saveProgress,
   getProgress,
@@ -42,8 +45,10 @@ import {
 import { useLessonNavigation } from './useLessonNavigation';
 
 export function App() {
+  const [playerError, setPlayerError] = useState<string | null>(null);
   const [pendingVideo, setPendingVideo] = useState<ProjectVideo | null>(null);
   const [recentProjects, setRecentProjects] = useState<VideoProject[]>([]);
+  const [conflict, setConflict] = useState<{ local: Snapshot; backup: Snapshot } | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
   const [isFocusMode, setIsFocusMode] = useState<boolean>(false);
   const [pendingDifficulty, setPendingDifficulty] = useState<DifficultyLevel | null>(null);
@@ -51,6 +56,7 @@ export function App() {
   const [isCopyrightModalOpen, setIsCopyrightModalOpen] = useState<boolean>(false);
 
   const playerAdapterRef = useRef<VideoPlayerAdapter | null>(null);
+  const [hasPlayed, setHasPlayed] = useState(false);
   const resumeOnCancel = useRef(false);
   const [roundNumber, setRoundNumber] = useState(0);
 
@@ -110,6 +116,7 @@ export function App() {
       setPendingDifficulty(null);
     }
     setIsCopyrightModalOpen(false);
+    setPlayerError(null);
   }, [view]);
 
   const startImport = (video: ProjectVideo) => {
@@ -130,20 +137,35 @@ export function App() {
     };
 
     await saveProject(newProject);
+    setPlayerError(null);
     openLesson(newProject);
     setView('workspace');
     refreshProjects();
   };
 
-  // Handle selecting recent project
+  const resumeProject = async (selected: VideoProject) => {
+    const saved = await getProgress(selected.id);
+    openLesson(selected, saved);
+    setView('workspace');
+  };
+
   const handleSelectRecentProject = async (selected: VideoProject) => {
     try {
-      const saved = await getProgress(selected.id);
-      openLesson(selected, saved);
-      setView('workspace');
+      await resumeProject(selected);
     } catch {
       alert('Could not load saved progress. Please try opening the lesson again.');
     }
+  };
+
+  const openSearchResult = async (video: ProjectVideo, track: SubtitleTrack) => {
+    // Projects are newest first, including deliberate repeat attempts.
+    const saved = (await getAllProjects()).find(candidate => {
+      const existing = candidate.tracks[0];
+      return candidate.youtubeVideoId === video.youtubeVideoId &&
+        existing?.id === track.id && existing.languageCode === track.languageCode;
+    });
+    if (saved) await resumeProject(saved);
+    else await createProject(video, track);
   };
 
   // Handle deleting project
@@ -156,25 +178,44 @@ export function App() {
     refreshProjects();
   };
 
-  // Handle JSON file import
-  const handleJsonImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const restoreBackup = async ({ project, progress }: Snapshot, choice: 'both' | 'replace') => {
+    setConflict(null);
+    if (choice === 'both') {
+      const id = `proj-${project.youtubeVideoId}-restored-${Date.now()}`;
+      project = { ...project, id, title: `${project.title || project.youtubeVideoId} (restored)` };
+      if (progress) progress = { ...progress, projectId: id };
+    }
+    try {
+      await saveProject(project);
+      setPlayerError(null);
+      openLesson(project, progress);
+      setView('workspace');
+      refreshProjects();
+    } catch {
+      alert('Could not restore this backup. Please try again.');
+    }
+  };
+
+  const handleJsonImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      try {
-        const text = event.target?.result as string;
-        const { project: importedProj, progress } = importProjectFromJson(text);
-        await saveProject(importedProj);
-        openLesson(importedProj, progress);
-        setView('workspace');
-        refreshProjects();
-      } catch (err) {
-        alert(err instanceof Error ? err.message : 'Failed to import JSON project.');
+    e.target.value = '';
+    try {
+      const backup = importProjectFromJson(await file.text());
+      const existing = await getProjectById(backup.project.id);
+      if (existing) {
+        const saved = await getProgress(existing.id);
+        resumeOnCancel.current = useLearningStore.getState().playerState === 'playing';
+        if (resumeOnCancel.current) playerAdapterRef.current?.pause();
+        const current = captureProgress();
+        const progress = current?.projectId === existing.id && view === 'workspace' ? current : saved;
+        setConflict({ local: { project: existing, progress }, backup });
+        return;
       }
-    };
-    reader.readAsText(file);
+      await restoreBackup(backup, 'replace');
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Failed to import JSON project.');
+    }
   };
 
   const activeTrack = getActiveTrack();
@@ -191,6 +232,7 @@ export function App() {
   // Keep the solved sentence visible until the next lyric actually starts.
   const currentMergedCue = showPending ? pendingCue
     : mergedCues[pendingIndex < 0 ? mergedCues.length - 1 : pendingIndex - 1] ?? null;
+  const firstPlay = exercise && pendingIndex === 0 && (!currentMergedCue || (!hasPlayed && currentTimeMs === 0));
   const canAdvance = !!(pendingCue && currentMergedCue && completedCueIds.has(currentMergedCue.id));
 
   useEffect(() => {
@@ -198,6 +240,11 @@ export function App() {
       setExerciseLockedCueId(pendingCue.id);
     }
   }, [exercise, showPending, exerciseLockedCueId, pendingCue, setExerciseLockedCueId]);
+
+  const typingInput = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    typingInput.current?.focus();
+  }, [isFocusMode]);
 
   const exercisePanel = useRef<HTMLDivElement>(null);
   const quizComplete = pendingIndex < 0;
@@ -215,6 +262,11 @@ export function App() {
 
   // Capture the selected line before a clock tick can move the transcript on.
   const repeatTarget = useRef<SubtitleCue | null>(null);
+  const reviewTarget = useRef<SubtitleCue | null>(null);
+  useEffect(() => {
+    reviewTarget.current = null;
+  }, [mode, view, project, roundNumber]);
+
   const repeatSeekDeadline = useRef(0);
   const changeRepeat = useCallback((state: RepeatModeState) => {
     repeatTarget.current = state.mode === 'off' ? null : getActiveCueState().currentCue;
@@ -232,14 +284,17 @@ export function App() {
       const player = playerAdapterRef.current;
       if (!player) return;
       const timeMs = Math.round(player.getCurrentTime() * 1000);
-      if (exercise && pendingCue) {
-        const stopMs = Math.max(pendingCue.startMs, pendingCue.endMs - 50);
+      const stopCue = pendingCue ?? reviewTarget.current;
+      if (exercise && stopCue) {
+        const stopMs = Math.max(stopCue.startMs, stopCue.endMs - 50);
         if (timeMs >= stopMs) {
+          if (!pendingCue && performance.now() < repeatSeekDeadline.current) return;
           // Clamp before publishing the clock so the transcript cannot flash
           // the next lyric while YouTube acknowledges the pause.
           setCurrentTimeMs(stopMs);
+          reviewTarget.current = null;
           player.pause();
-          if (timeMs > pendingCue.endMs + 50) player.seekTo(stopMs / 1000);
+          if (timeMs > stopCue.endMs + 50) player.seekTo(stopMs / 1000);
           return;
         }
       }
@@ -278,7 +333,7 @@ export function App() {
 
   useEffect(() => {
     if (view === 'workspace' && project) saveCurrentProgress();
-  }, [project, view, mode, difficulty, playbackSecond, activeCueIndex, playerState, score, totalAttempts,
+  }, [project, view, mode, difficulty, playbackSpeed, playbackSecond, activeCueIndex, playerState, score, totalAttempts,
       correctAnswers, completedCueIds, partialAnswer, mistakes, exerciseLockedCueId, saveCurrentProgress]);
 
   useEffect(() => {
@@ -302,10 +357,22 @@ export function App() {
     playerAdapterRef.current.play();
   };
 
+  const handleReplayPhrase = (cue: SubtitleCue) => {
+    const player = playerAdapterRef.current;
+    if (!player) return;
+    reviewTarget.current = cue;
+    player.seekTo(Math.max(0, cue.startMs - CUE_REPLAY_LEAD_IN_MS) / 1000);
+    repeatSeekDeadline.current = player.getCurrentTime() * 1000 >= cue.endMs - 50 ? performance.now() + 1000 : 0;
+    player.play();
+  };
+
   const handleReplayLine = (leadInMs: number = 0) => {
+    typingInput.current?.focus();
     const cue = exercise ? currentMergedCue ?? pendingCue : repeatTarget.current ?? getActiveCueState().currentCue;
     if (!cue || !playerAdapterRef.current) return;
-    playerAdapterRef.current.seekTo(Math.max(0, cue.startMs - leadInMs) / 1000);
+    if (exercise && (!playerAdapterRef.current.isReady() || playerState === 'error' || playerState === 'buffering')) return;
+    const startMs = firstPlay ? cue.startMs : Math.max(0, cue.startMs - leadInMs);
+    playerAdapterRef.current.seekTo(startMs / 1000);
     playerAdapterRef.current.play();
   };
 
@@ -416,9 +483,14 @@ export function App() {
 
   // Keyboard Shortcuts Listener
   const handleGlobalKeyDown = useEffectEvent((e: KeyboardEvent) => {
-    if (view !== 'workspace') return;
+    if (view !== 'workspace' || playerError) return;
     if (isCopyrightModalOpen || (showDifficultyConfirmModal && e.key !== 'Escape')) return;
     const target = e.target;
+    if (mode === 'typing' && e.key === 'F2' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      e.preventDefault();
+      if (!e.repeat) handleReplayLine(CUE_REPLAY_LEAD_IN_MS);
+      return;
+    }
     if (target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable) && e.key !== 'Escape') return;
 
     if (e.key === 'Escape') {
@@ -428,10 +500,14 @@ export function App() {
         setIsFocusMode(false);
       }
     } else if (e.code === 'Space') {
-      if (target instanceof HTMLButtonElement) return;
+      const beforeFirstLine = firstPlay && playerState !== 'playing';
+      if (target instanceof HTMLButtonElement && !(beforeFirstLine && target.dataset.mode === mode)) return;
       e.preventDefault();
-      handleTogglePlay();
-    } else if (e.key === 'r' || e.key === 'R') {
+      if (beforeFirstLine) handleReplayLine();
+      else handleTogglePlay();
+    } else if ((e.key === 'r' || e.key === 'R') && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      // Replay refocuses the answer before the browser inserts the shortcut key.
+      e.preventDefault();
       handleReplayLine(CUE_REPLAY_LEAD_IN_MS);
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault();
@@ -498,6 +574,7 @@ export function App() {
           {view === 'workspace' && project && (
             <>
               <button
+                disabled={!!playerError}
                 onClick={() => startImport(project)}
                 aria-label="Import Subtitles"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold transition cursor-pointer"
@@ -529,7 +606,7 @@ export function App() {
               <h1 className="text-[22px] sm:text-4xl text-balance font-black text-slate-100 tracking-tight leading-tight">
                 Master Any Language Through <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">Song Lyrics & Videos</span>
               </h1>
-              <ProjectStarter onImport={startImport} onCreate={createProject} />
+              <ProjectStarter onImport={startImport} onCreate={openSearchResult} />
 
             </div>
 
@@ -537,15 +614,48 @@ export function App() {
             <RecentProjectsList
               projects={view === 'home' ? recentProjects : []}
               onSelectProject={handleSelectRecentProject}
+              onNewAttempt={async selected => {
+                try {
+                  await createProject(selected, selected.tracks[0]);
+                } catch {
+                  alert('Could not save a new attempt. Please try again.');
+                }
+              }}
               onDeleteProject={handleDeleteProject}
               onExportProject={handleExportProject}
             />
           </div>
         </Activity>
 
+        {playerError && view !== 'home' && (
+          <section className="max-w-2xl mx-auto space-y-4 text-center">
+            <h2 role="alert" className="text-lg font-semibold text-amber-300">{playerError}</h2>
+            <p>Paste a link to a different recording.</p>
+            {view === 'workspace' && activeTrack && (
+              <p className="text-slate-300">
+                Start a new lesson with {activeTrack.filename} ({activeTrack.cues.length} cues).
+                Your original lesson stays saved. Check that the timing matches the new recording.
+              </p>
+            )}
+            <YouTubeUrlForm
+              unavailableVideoId={view === 'workspace' ? project?.youtubeVideoId : pendingVideo?.youtubeVideoId}
+              onSubmit={(youtubeVideoId, youtubeUrl) => {
+                const video = { youtubeVideoId, youtubeUrl };
+                if (view === 'workspace' && activeTrack) return createProject(video, activeTrack);
+                setPlayerError(null);
+                startImport(video);
+              }}
+            />
+          </section>
+        )}
+
         {/* VIEW 2: IMPORT SUBTITLES */}
-        {view === 'import' && pendingVideo && (
+        {view === 'import' && pendingVideo && !playerError && (
           <div className="py-6 space-y-6 max-w-3xl mx-auto">
+            <div className="max-w-md mx-auto space-y-2 text-center">
+              <p>Play the video to check it works before importing subtitles.</p>
+              <YouTubePlayer videoId={pendingVideo.youtubeVideoId} onError={setPlayerError} />
+            </div>
             <SubtitleImportPanel
               youtubeUrl={pendingVideo.youtubeUrl}
               onTrackImported={track => createProject(pendingVideo, track)}
@@ -557,7 +667,7 @@ export function App() {
         )}
 
         {/* VIEW 3: LEARNING WORKSPACE */}
-        {view === 'workspace' && project && (
+        {view === 'workspace' && project && !playerError && (
           <div className="space-y-6">
             {saveFailed && (
               <p role="alert" className="text-sm text-amber-300">
@@ -581,6 +691,7 @@ export function App() {
                   <button
                     key={m}
                     onClick={() => setMode(m)}
+                    data-mode={m}
                     aria-pressed={mode === m}
                     className={`px-2 sm:px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition cursor-pointer ${
                       mode === m
@@ -637,13 +748,11 @@ export function App() {
               </div>
             </div>
 
-            {/* Desktop & Mobile Responsive 2-Column Grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Left Column: Player & Active Mode Area */}
+            <div className="grid grid-cols-1 gap-6">
               {/* Keep one player and one set of answer handlers mounted across focus changes. */}
               <div className={isFocusMode
                 ? 'fixed inset-0 z-50 bg-slate-950 p-4 sm:p-8 flex flex-col overflow-y-auto'
-                : exercise ? 'lg:col-span-12 space-y-4 min-w-0' : 'lg:col-span-7 space-y-6'}>
+                : 'min-w-0'}>
                 {isFocusMode && (
                   <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-800 shrink-0">
                     <div className="flex items-center gap-3">
@@ -669,56 +778,68 @@ export function App() {
                     </button>
                   </div>
                 )}
-                <div className={exercise
-                  ? `grid items-start lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4 lg:gap-6 ${isFocusMode ? 'w-full max-w-7xl mx-auto my-auto' : ''}`
-                  : isFocusMode
-                  ? 'flex-1 max-w-4xl mx-auto w-full py-2 space-y-6 flex flex-col justify-center'
-                  : 'space-y-6'}>
+                <div className={`grid items-start lg:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4 lg:gap-6 ${isFocusMode ? 'w-full max-w-7xl mx-auto my-auto' : ''}`}>
                   <YouTubePlayer
                     key={project.updatedAt}
                     videoId={project.youtubeVideoId}
-                    onStateChange={(st) => setPlayerState(st)}
+                    onPlaybackRateChange={setPlaybackSpeed}
+                    onStateChange={(st) => {
+                      if (!playerAdapterRef.current?.isReady()) return;
+                      if (st === 'playing') setHasPlayed(true);
+                      setPlayerState(st === 'unstarted' ? 'paused' : st);
+                    }}
                     onReady={(adapter) => {
                       playerAdapterRef.current = adapter;
+                      setHasPlayed(false);
+                      setPlayerState('paused');
+                      if (playbackSpeed !== 1) adapter.setPlaybackRate(playbackSpeed);
                       if (currentTimeMs > 0) {
                         adapter.seekTo(currentTimeMs / 1000);
                         adapter.pause();
                       }
                     }}
-                    onError={(err) => console.error('YouTube player error:', err)}
+                    onError={message => {
+                      playerAdapterRef.current = null;
+                      setPlayerState('error');
+                      setIsFocusMode(false);
+                      setShowDifficultyConfirmModal(false);
+                      setPlayerError(message);
+                    }}
                   />
 
-                  {/* Mode Specific Learning Experience */}
-                  {mode === 'watch' && (
-                    <WatchMode
-                      currentCue={currentCue}
-                      isPlaying={playerState === 'playing'}
-                      subtitlesVisible={subtitlesVisible}
-                      playbackSpeed={playbackSpeed}
-                      onTogglePlay={handleTogglePlay}
-                      onToggleSubtitles={() => setSubtitlesVisible(!subtitlesVisible)}
-                      onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
-                      onPrevLine={handlePrevLine}
-                      onNextLine={handleNextLine}
-                      onChangeSpeed={handleChangeSpeed}
-                    />
-                  )}
+                  {/* Place the active lyric beside the player, leaving speed and replay directly below it. */}
+                  {!exercise && (
+                    <div className="lg:col-start-2 lg:row-start-1 lg:row-span-2 min-w-0">
+                      {mode === 'watch' && (
+                        <WatchMode
+                          currentCue={currentCue}
+                          isPlaying={playerState === 'playing'}
+                          subtitlesVisible={subtitlesVisible}
+                          onTogglePlay={handleTogglePlay}
+                          onToggleSubtitles={() => setSubtitlesVisible(!subtitlesVisible)}
+                          onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+                          onPrevLine={handlePrevLine}
+                          onNextLine={handleNextLine}
+                        />
+                      )}
 
-                  {mode === 'karaoke' && (
-                    <KaraokeMode
-                      currentCue={currentCue}
-                      previousCue={previousCue}
-                      nextCue={nextCue}
-                      isPlaying={playerState === 'playing'}
-                      onTogglePlay={handleTogglePlay}
-                      onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
-                      onPrevLine={handlePrevLine}
-                      onNextLine={handleNextLine}
-                    />
+                      {mode === 'karaoke' && (
+                        <KaraokeMode
+                          currentCue={currentCue}
+                          previousCue={previousCue}
+                          nextCue={nextCue}
+                          isPlaying={playerState === 'playing'}
+                          onTogglePlay={handleTogglePlay}
+                          onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+                          onPrevLine={handlePrevLine}
+                          onNextLine={handleNextLine}
+                        />
+                      )}
+                    </div>
                   )}
 
                   {exercise && (
-                    <div ref={exercisePanel} className={`min-w-0 space-y-2 ${isFocusMode ? 'scroll-mt-2' : 'scroll-mt-28'}`}>
+                    <div ref={exercisePanel} className={`lg:col-start-2 lg:row-start-1 lg:row-span-2 min-w-0 space-y-2 ${isFocusMode ? 'scroll-mt-2' : 'scroll-mt-28'}`}>
                       {!quizComplete && (
                         <p className="text-xs font-semibold text-indigo-300">
                           Question {Math.max(1, pendingIndex + (showPending ? 1 : 0))} of {mergedCues.length}
@@ -728,7 +849,9 @@ export function App() {
                         <MultipleChoiceMode
                           key={roundNumber}
                           shortcutsDisabled={showDifficultyConfirmModal || isCopyrightModalOpen}
+                          firstPlay={firstPlay}
                           currentCue={currentMergedCue}
+                          languageCode={activeTrack?.languageCode}
                           allCues={mergedCues}
                           difficulty={difficulty}
                           seed={exerciseSeed}
@@ -738,6 +861,7 @@ export function App() {
                           onAnswerSubmit={handleAnswerSubmit}
                           onNextLine={handleNextLine}
                           onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+                          onReplayPhrase={handleReplayPhrase}
                           onRestartGame={handleRestartGame}
                           onSwitchMode={(m) => setMode(m)}
                         />
@@ -745,8 +869,11 @@ export function App() {
 
                       {mode === 'typing' && (
                         <TypingMode
+                          inputRef={typingInput}
                           key={roundNumber}
+                          firstPlay={firstPlay}
                           currentCue={currentMergedCue}
+                          languageCode={activeTrack?.languageCode}
                           allCues={mergedCues}
                           difficulty={difficulty}
                           seed={exerciseSeed}
@@ -755,14 +882,14 @@ export function App() {
                           correctAnswers={correctAnswers}
                           onAnswerSubmit={handleAnswerSubmit}
                           onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+                          onReplayPhrase={handleReplayPhrase}
                           onRestartGame={handleRestartGame}
                           onSwitchMode={(m) => setMode(m)}
                         />
                       )}
                     </div>
                   )}
-                </div>
-                {!isFocusMode && (
+
                   <LineRepeatControls
                     currentCue={currentCue}
                     disablePrevious={exercise}
@@ -776,11 +903,11 @@ export function App() {
                     onNextLine={handleNextLine}
                     onChangeSpeed={handleChangeSpeed}
                   />
-                )}
+                </div>
               </div>
 
-              {/* Right Column: Synchronized Transcript */}
-              <div inert={isFocusMode} className={exercise ? 'lg:col-span-12 min-w-0' : 'lg:col-span-5 space-y-4'}>
+              {/* Synchronized Transcript */}
+              <div inert={isFocusMode} className="min-w-0">
                 <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
                   <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                     <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
@@ -806,6 +933,17 @@ export function App() {
           </div>
         )}
       </main>
+
+      {conflict && (
+        <RestoreDialog
+          {...conflict}
+          onCancel={() => {
+            setConflict(null);
+            if (resumeOnCancel.current) playerAdapterRef.current?.play();
+          }}
+          onRestore={choice => restoreBackup(conflict.backup, choice)}
+        />
+      )}
 
       {/* Restart confirmation, including changes to the difficulty */}
       {showDifficultyConfirmModal && (

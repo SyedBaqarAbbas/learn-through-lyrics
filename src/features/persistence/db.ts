@@ -1,6 +1,6 @@
 import { openDB } from 'idb';
 import type { DBSchema, IDBPDatabase } from 'idb';
-import type { VideoProject } from '../../types/transcript';
+import { subtitleTrackSchema, type VideoProject } from '../../types/transcript';
 import { z } from 'zod';
 
 export interface SavedProjectProgress {
@@ -123,25 +123,7 @@ export const projectExportSchema = z.object({
     title: z.string().optional(),
     createdAt: z.string(),
     updatedAt: z.string(),
-    tracks: z.array(
-      z.object({
-        id: z.string(),
-        languageCode: z.string(),
-        languageName: z.string(),
-        filename: z.string(),
-        format: z.enum(['srt', 'vtt', 'csv']),
-        cues: z.array(
-          z.object({
-            id: z.string(),
-            index: z.number(),
-            startMs: z.number(),
-            endMs: z.number(),
-            text: z.string(),
-            normalizedText: z.string(),
-          })
-        ),
-      })
-    ),
+    tracks: z.array(subtitleTrackSchema),
   }),
   progress: z.object({
     mode: z.string(),

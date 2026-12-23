@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:tv": "tsc -p tsconfig.tv.json && vite build --mode tv"
   },
   "dependencies": {
     "clsx": "^2.1.1",

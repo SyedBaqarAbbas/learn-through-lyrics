@@ -1,0 +1,77 @@
+:root {
+  font: 1.65vw/1.4 Roboto, Arial, sans-serif;
+  color: #f7f7ff;
+  --mint: #adf3d7;
+  --muted: #b4b6ce;
+  --panel: #262942;
+}
+* { box-sizing: border-box }
+body { background: radial-gradient(ellipse at 70% -40%, #352c52, #101124 80%); overflow: hidden }
+main { height: 100vh; padding: 4.7vh 5vw; display: flex; flex-direction: column; gap: 4vh }
+h1,h2,p { margin: 0; overflow-wrap: anywhere }
+p { color: var(--muted) }
+svg { width: 1.28em; height: 1.28em; flex-shrink: 0 }
+header, [data-row], button, .eyebrow, .timeline { display: flex; align-items: center; gap: 1.1vw }
+button,input {
+  border: 0; border-radius: 1vw; font: inherit; color: inherit; cursor: pointer;
+  font-weight: 600; background: var(--panel); padding: .62em 1.1em; justify-content: center;
+  min-height: 4.3vw; gap: .55em; flex-shrink: 0;
+}
+button:disabled { opacity: .45 }
+button[aria-pressed=true] { color: var(--mint); background: #224346 }
+button:focus,input:focus {
+  outline: .25vw solid white; outline-offset: .28vw; background: var(--mint); color: #112233;
+}
+button:active { background: #79cfb1 }
+.eyebrow { font-size: .87rem; text-transform: uppercase; color: var(--mint); font-weight: 700; letter-spacing: .12em }
+.home header { font-size: 1.4rem; font-weight: 700; letter-spacing: -.025em }
+header img { width: 3.6vw }
+.feature {
+  background: linear-gradient(90deg,#242039 12%,#242039 35%,transparent 65%),
+    url('./coast.svg') right center / 65% auto no-repeat, #242039;
+  border-radius: 2vw;
+  padding: 3.1vw 3.6vw;
+  box-shadow: 0 1vw 3vw #08081845;
+}
+.feature h1 { font-size: 3.3rem; margin: .16em 0 .03em; letter-spacing: -.04em }
+.feature p { font-size: 1.05rem; color: #d6d1e4 }
+.feature [data-row] { margin-top: 2.5vw; gap: 1.5vw }
+.feature button { background: #46405f }
+.feature button:focus { background: var(--mint) }
+.library { flex: 1; min-height: 0; overflow: auto; margin: -.65vw; padding: .65vw; scroll-padding: 1vw }
+.library h2 { font-size: 1.32rem; margin-bottom: 1em }
+.library [data-row] { margin-bottom: 1.5vw }
+.project { flex: 1; min-width: 0; text-align: left }
+.project b, .lesson h1 { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.project span { font-weight: 400; opacity: .85 }
+.dialog { justify-content: center; align-items: center; text-align: center }
+.lesson { gap: 2vh }
+.lesson h1 { font-size: 1.24rem; padding: 0 .7vw }
+.lesson header button { padding: .5em .9em }
+.stage { display: flex; flex: 1; align-items: center; gap: 3vw; min-height: 0 }
+.stage section { flex: 1; min-width: 0 }
+.screen { width: 46vw; aspect-ratio: 16/9; overflow: hidden; border-radius: 1.5vw; background: #090916 }
+.coast { background: url('./coast.svg') center / cover }
+.coast,.embed,.embed > div,.embed iframe,.failure { width: 100%; height: 100%; border: 0 }
+.embed { position: relative }
+.embed p,.failure { position: absolute; inset: 0; display: grid; place-content: center; padding: 2vw; text-align: center; background: #15162d }
+.failure { position: static }
+.stage h2 { font-size: 2.05rem; line-height: 1.22; letter-spacing: -.02em; margin: .48em 0 }
+.stage .long { font-size: 1.42rem }
+.lyrics p, .summary p { font-size: 1.25rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
+.spoken, .now, strong { color: var(--mint) }
+.now { text-decoration: underline; text-underline-offset: .2em }
+.karaoke .screen { width: 38vw }
+.karaoke h2:not(.long) { font-size: 2.55rem }
+.karaoke .future { color: #a7a4c3 }
+.timeline { color: var(--muted); font-size: .95rem; font-variant-numeric: tabular-nums; margin-bottom: 1.6vw }
+progress { flex: 1; border: 0; border-radius: 2em; height: .49vw; overflow: hidden }
+progress::-webkit-progress-bar { background: #343651 }
+progress::-webkit-progress-value { background: var(--mint) }
+.controls { justify-content: center; gap: 1.5vw; text-transform: capitalize }
+.controls button { text-transform: inherit }
+.controls button:first-child { min-width: 11vw }
+.exercise [data-row], .summary [data-row] { margin-top: 1.55vw; gap: 1.55vw }
+.choices button { flex: 1; min-width: 0; font-size: 1.18rem; overflow-wrap: anywhere; padding: .52em }
+.choices .wrong { background: #6e304a; color: #ffc4c4; text-decoration: line-through }
+input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }

@@ -78,7 +78,7 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
                   <h4 className="text-sm font-bold text-slate-100 truncate group-hover:text-indigo-300 transition">
                     {proj.title || `YouTube Video (${proj.youtubeVideoId})`}
                   </h4>
-                  <p className="text-xs text-slate-400 mt-1 flex items-center gap-2">
+                  <p className="text-xs text-slate-400 mt-1 flex flex-wrap items-center gap-2">
                     <span className="px-2 py-0.5 bg-indigo-950 text-indigo-300 rounded-md font-medium text-[11px] border border-indigo-500/30">
                       {langName}
                     </span>

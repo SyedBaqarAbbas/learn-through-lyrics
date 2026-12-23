@@ -89,8 +89,11 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
     set({
       project,
       activeTrackId: defaultTrackId,
-      activeCueIndex: 0,
+      activeCueIndex: (project?.tracks[0]?.cues[0]?.startMs ?? 0) > 0 ? -1 : 0,
       currentTimeMs: 0,
+      playerState: 'unstarted',
+      exerciseLockedCueId: null,
+      repeatMode: { mode: 'off', count: 0 },
       completedCueIds: new Set<string>(),
       score: 0,
       totalAttempts: 0,

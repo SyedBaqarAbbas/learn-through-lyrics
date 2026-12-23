@@ -1,0 +1,172 @@
+import { useEffect, useRef, useState } from 'react';
+import { ChevronRight, LoaderCircle, Search } from 'lucide-react';
+import { subtitleTrackSchema, type SubtitleTrack } from '../../types/transcript';
+import { resultSchema, searchQuery, type MusicResult, type SearchKind } from './api';
+
+interface MusicSearchProps {
+  apiUrl: string;
+  onSelect: (result: MusicResult, track?: SubtitleTrack) => Promise<void>;
+}
+
+export function MusicSearch({ apiUrl, onSelect }: MusicSearchProps) {
+  const [query, setQuery] = useState('');
+  const [kind, setKind] = useState<SearchKind>('songs');
+  const [results, setResults] = useState<MusicResult[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [message, setMessage] = useState('');
+  const [selection, setSelection] = useState<{ id: string; error?: string } | null>(null);
+  const request = useRef<AbortController | null>(null);
+
+  useEffect(() => () => request.current?.abort(), []);
+
+  function startRequest() {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    return controller.signal;
+  }
+
+  async function load(path: string, params: URLSearchParams, signal: AbortSignal) {
+    const response = await fetch(`${apiUrl}/${path}?${params}`, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+    });
+    if (!response.ok) throw new Error();
+    return response.json();
+  }
+
+  async function search(filter: SearchKind) {
+    const signal = startRequest();
+    const input = searchQuery.safeParse(query);
+    setSelection(null);
+    setResults([]);
+    if (!input.success) {
+      setMessage('Enter a song title or artist.');
+      return;
+    }
+    setSearching(true);
+    setMessage('');
+    try {
+      const params = new URLSearchParams({ q: input.data, kind: filter });
+      const items = resultSchema.array().parse(await load('search', params, signal));
+      if (signal.aborted) return;
+      setResults(items);
+      if (!items.length) setMessage(`No ${filter} found. Try another title or artist.`);
+    } catch {
+      if (!signal.aborted) setMessage('YouTube Music search is unavailable. Try again or paste a YouTube link.');
+    } finally {
+      if (!signal.aborted) setSearching(false);
+    }
+  }
+
+  async function select(item: MusicResult) {
+    const signal = startRequest();
+    const { videoId: id, title, artist, duration } = item;
+    setSelection({ id });
+    const params = new URLSearchParams({ title, artist, duration: String(duration) });
+    let track: SubtitleTrack | null;
+    try {
+      track = subtitleTrackSchema.nullable().parse(await load('lyrics', params, signal));
+    } catch {
+      if (!signal.aborted) setSelection({ id, error: 'Couldn’t reach the lyrics service. Select the track to retry.' });
+      return;
+    }
+    if (signal.aborted) return;
+    if (!track || track.cues.length < 2) {
+      setSelection({ id, error: 'No synced lyrics matched this recording. Try another version or add your own subtitles.' });
+      return;
+    }
+    try {
+      await onSelect(item, track);
+    } catch {
+      if (!signal.aborted) setSelection({ id, error: 'Couldn’t save this project. Check browser storage and try again.' });
+    }
+  }
+
+  return (
+    <div className="max-w-2xl mx-auto space-y-4 text-left">
+      <form onSubmit={event => { event.preventDefault(); search(kind); }}
+        className="flex items-center gap-2 p-2 bg-slate-900/90 rounded-2xl border border-slate-800 shadow-xl focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20">
+        <Search className="w-5 h-5 text-slate-400 shrink-0 ml-2" />
+        <input
+          type="search"
+          autoFocus
+          aria-label="Song title or artist"
+          placeholder="Song title or artist"
+          maxLength={searchQuery.maxLength ?? undefined}
+          value={query}
+          onChange={event => {
+            request.current?.abort();
+            setQuery(event.target.value);
+            setResults([]);
+            setSelection(null);
+            setSearching(false);
+            setMessage('');
+          }}
+          className="min-w-0 flex-1 outline-none px-1 py-3 text-base text-slate-100 placeholder-slate-400"
+        />
+        <button type="submit" disabled={searching}
+          className="bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl py-3 px-4 sm:px-6 text-sm font-medium cursor-pointer disabled:opacity-60">
+          Search
+        </button>
+      </form>
+
+      <div className="flex items-center gap-2 text-sm">
+        {(['songs', 'videos'] as const).map(filter => (
+          <button key={filter} type="button" aria-pressed={kind === filter}
+            onClick={() => {
+              if (filter === kind) return;
+              setKind(filter);
+              setMessage('');
+              if (query.trim()) search(filter);
+            }}
+            className="rounded-full px-4 py-1.5 capitalize cursor-pointer bg-slate-900 text-slate-400 hover:text-white aria-pressed:bg-indigo-500/20 aria-pressed:text-indigo-200 aria-pressed:ring-1 aria-pressed:ring-indigo-500/50">
+            {filter}
+          </button>
+        ))}
+        <span className="ml-auto text-xs text-slate-400">YouTube Music</span>
+      </div>
+
+      <p role="status" className="text-sm text-slate-400">
+        {searching ? 'Searching YouTube Music…' : message || (kind === 'songs'
+          ? 'Choose a song. We’ll look for synced lyrics on LRCLIB.'
+          : 'Videos may have longer intros. Try Songs for a closer match on LRCLIB.')}
+      </p>
+
+      {results.length > 0 && (
+        <ul className="rounded-2xl border border-slate-800 bg-slate-900/80 divide-y divide-slate-800 overflow-hidden">
+          {results.map(item => {
+            const selected = selection?.id === item.videoId;
+            const loading = selected && !selection.error;
+            const time = `${Math.floor(item.duration / 60)}:${String(item.duration % 60).padStart(2, '0')}`;
+            return (
+              <li key={item.videoId}>
+                <button type="button" disabled={loading} onClick={() => select(item)}
+                  className="flex items-center gap-3 w-full p-3 text-left cursor-pointer hover:bg-slate-800 focus-visible:outline-offset-[-3px] disabled:bg-indigo-500/10">
+                  <img src={`https://i.ytimg.com/vi/${item.videoId}/mqdefault.jpg`} alt=""
+                    className={`h-12 rounded-lg bg-slate-800 object-cover shrink-0 ${kind === 'songs' ? 'w-12' : 'w-20'}`} />
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-sm font-semibold text-slate-100 line-clamp-2 break-words">{item.title}</span>
+                    <span className="block text-xs text-slate-400 mt-1 truncate">
+                      {loading ? <span role="status" className="text-indigo-300">Finding synced lyrics…</span> : item.byline}
+                    </span>
+                  </span>
+                  <span className="text-xs text-slate-400 tabular-nums">{time}</span>
+                  {loading ? <LoaderCircle className="w-4 h-4 animate-spin text-indigo-300" /> : <ChevronRight className="w-4 h-4 text-slate-400" />}
+                </button>
+                {selected && selection.error && (
+                  <div className="px-3 pb-4 text-sm space-y-2">
+                    <p role="alert" className="text-amber-200">{selection.error}</p>
+                    <button type="button" onClick={() => onSelect(item)}
+                      className="font-semibold text-indigo-300 hover:underline cursor-pointer">
+                      Import subtitles for this video
+                    </button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

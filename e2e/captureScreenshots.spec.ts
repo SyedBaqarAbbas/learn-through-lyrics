@@ -49,7 +49,7 @@ test.describe('Documentation Screenshots', () => {
     // ─── 4. WORKSPACE – Watch Mode ───
     // Upload a test SRT to get into the workspace
     const srtContent = `1
-00:00:01,000 --> 00:00:04,000
+00:00:00,000 --> 00:00:05,000
 We're no strangers to love
 
 2

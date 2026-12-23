@@ -1,20 +1,23 @@
-export interface SubtitleCue {
-  id: string;
-  index: number;
-  startMs: number;
-  endMs: number;
-  text: string;
-  normalizedText: string;
-}
+import { z } from 'zod';
 
-export interface SubtitleTrack {
-  id: string;
-  languageCode: string;
-  languageName: string;
-  filename: string;
-  format: 'srt' | 'vtt' | 'csv';
-  cues: SubtitleCue[];
-}
+export const subtitleTrackSchema = z.object({
+  id: z.string(),
+  languageCode: z.string(),
+  languageName: z.string(),
+  filename: z.string(),
+  format: z.enum(['srt', 'vtt', 'csv', 'lrc']),
+  cues: z.array(z.object({
+    id: z.string(),
+    index: z.number(),
+    startMs: z.number(),
+    endMs: z.number(),
+    text: z.string(),
+    normalizedText: z.string(),
+  })),
+});
+
+export type SubtitleTrack = z.infer<typeof subtitleTrackSchema>;
+export type SubtitleCue = SubtitleTrack['cues'][number];
 
 export interface VideoProject {
   id: string;

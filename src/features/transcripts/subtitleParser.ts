@@ -1,4 +1,4 @@
-import type { SubtitleCue } from '../../types/transcript';
+import type { SubtitleCue } from '../../types/transcript.ts';
 
 export const MAX_SUBTITLE_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 

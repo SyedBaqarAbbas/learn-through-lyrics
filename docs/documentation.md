@@ -2,7 +2,7 @@
 
 > **Learn languages through the videos you love.**
 
-LTL is a free, open-source web application that turns any YouTube video into an interactive language-learning exercise. Paste a video URL, import subtitles, and practice your listening comprehension through four different learning modes — all running locally in your browser.
+LTL is a free, open-source web application that turns any YouTube video into an interactive language-learning exercise. Start with a YouTube link and a subtitle file, or use experimental music search where available. The four learning modes and your saved projects run in your browser.
 
 > ⚠️ **LTL is created solely for non-commercial, educational purposes.** Any unauthorized commercial reproduction or copyright infringement is strictly prohibited. If you believe your copyrights are violated, please contact the developer directly through the [GitHub profile](https://github.com/SyedBaqarAbbas) so the content can be taken down immediately.
 
@@ -31,13 +31,25 @@ LTL is a free, open-source web application that turns any YouTube video into an 
 ## Quick Start
 
 1. Open the app at the deployed URL or run it locally with `npm run dev`
-2. Paste any public YouTube video URL
-3. Import subtitles as a CSV from [vidscript.co](https://www.vidscript.co)
-4. Start learning!
+2. If **Search music** is available, search for a song and select a recording. A match opens the workspace automatically.
+3. For manual import, paste a public YouTube link and upload a CSV, SRT or VTT file.
+4. Choose a learning mode and press Play.
 
 ---
 
 ## Step 1 — Home View
+
+### Search music (experimental)
+
+If you see **Search music**, you can skip the link and file upload.
+
+1. Choose **Search music** and enter a song title or artist.
+2. Search **Songs** for a studio recording or **Videos** for a music video.
+3. Select a result. LTL looks for synced lyrics on LRCLIB. A match opens the learning workspace and saves the project on this device.
+
+If no match is available, choose another recording or **Import subtitles for this video**. LTL keeps the selected link ready for Step 2. If the words drift out of sync, try the studio recording. Music videos sometimes add an intro or cut part of the song.
+
+### Paste a link
 
 When you first open the app, you'll see the **Home View**. This is where your learning journey begins.
 

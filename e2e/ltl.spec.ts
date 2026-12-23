@@ -15,8 +15,7 @@ test.describe('LTL Learning Through Lyrics End-to-End Flow', () => {
     await expect(page.getByText(/import subtitles for learning/i)).toBeVisible();
     await expect(page.getByRole('button', { name: /open downloader/i })).toBeVisible();
 
-    // 4. Upload test SRT file
-    // Start at the paused playhead and keep the first cue long enough for a single blank.
+    // 4. Start at zero with an unmerged cue so a quiz is available before playback.
     const srtContent = `1
 00:00:00,000 --> 00:00:05,000
 First test line of song
@@ -40,7 +39,7 @@ Second test line of lyrics`;
     await expect(page.getByText(/select an option to proceed/i)).toBeVisible();
 
     // 7. Submit an answer
-    const option1Btn = page.locator('.grid button').first();
+    const option1Btn = page.getByRole('button', { name: /^1 / });
     await expect(option1Btn).toBeVisible();
     await option1Btn.click();
 
@@ -52,7 +51,7 @@ Second test line of lyrics`;
 
     // 10. Should show recent saved project list on home view
     await expect(page.getByText(/recent saved projects/i)).toBeVisible();
-    const projectCard = page.getByText(/YouTube Video/i).first();
+    const projectCard = page.getByRole('heading', { name: 'YouTube Video (dQw4w9WgXcQ)' });
     await expect(projectCard).toBeVisible();
 
     // 11. Resume saved project

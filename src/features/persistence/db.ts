@@ -15,6 +15,7 @@ export interface SavedProjectProgress {
   correctAnswers: number;
   completedCueIds: string[];
   mistakes?: MistakeRecord[];
+  quizVersion?: number;
   partialAnswer?: PartialAnswer | null;
   exerciseLockedCueId?: string | null;
   updatedAt: string;
@@ -131,6 +132,7 @@ export const progressSchema = z.object({
     cueText: z.string(),
     incorrectOptions: z.array(z.string()),
   })).optional(),
+  quizVersion: z.int().optional(),
   partialAnswer: z.object({
     cueId: z.string(),
     activeBlankIndex: z.int().nonnegative(),

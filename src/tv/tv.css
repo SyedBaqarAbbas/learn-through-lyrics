@@ -17,7 +17,7 @@ button,input {
   font-weight: 600; background: var(--panel); padding: .62em 1.1em; justify-content: center;
   min-height: 4.3vw; gap: .55em; flex-shrink: 0;
 }
-button[aria-disabled=true]:not(:focus) { opacity: .45 }
+button:disabled, button[aria-disabled=true] { opacity: .45; cursor: default }
 button[aria-pressed=true] { color: var(--mint); background: #224346 }
 button:focus,input:focus {
   outline: .25vw solid white; outline-offset: .28vw; background: var(--mint); color: #112233;
@@ -73,7 +73,7 @@ progress::-webkit-progress-value { background: var(--mint) }
 .controls button:first-child { min-width: 11vw }
 .exercise [data-row] { margin-top: 1.55vw; gap: 1.55vw }
 .choices button { flex: 1; min-width: 0; font-size: 1.18rem; overflow-wrap: anywhere; padding: .52em }
-.choices .wrong { background: #6e304a; color: #ffc4c4; text-decoration: line-through }
+.choices .wrong { opacity: 1; background: #6e304a; color: #ffc4c4; text-decoration: line-through }
 input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
 .receive { flex-direction: row; align-items: center; justify-content: space-between }
 .receive > div { flex: 1; max-width: 50vw }

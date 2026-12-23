@@ -1,7 +1,23 @@
+// Quiz focus moves automatically after an answer. A second OK must not select
+// the new answer or restart the round before the user has seen the change.
+let guardUntil = 0;
+const duplicatePressMs = 400;
+
 // Rows are explicit so D-pad navigation also works in scrollable lists.
 export function handleRemote(event: KeyboardEvent) {
   const { key } = event;
   const active = document.activeElement;
+  if (key === 'Enter' && active?.matches('.choices button, .exercise input, .exercise [type="submit"], .summary button')) {
+    // A typed answer can be submitted immediately after the previous one.
+    if (event.repeat || (event.timeStamp < guardUntil && !active.matches('.exercise form *'))) {
+      event.preventDefault();
+    } else {
+      guardUntil = event.timeStamp + duplicatePressMs;
+    }
+    return;
+  }
+  // Explicit navigation or typing signals intent to act on the new focus.
+  guardUntil = 0;
   if (key === 'Escape') {
     event.preventDefault();
     window.tvBack?.();
@@ -20,6 +36,7 @@ export function handleRemote(event: KeyboardEvent) {
   }
   const rows = Array.from(document.querySelectorAll('[data-row]'))
     .map(row => Array.from(row.querySelectorAll<HTMLElement>('button:enabled, input:enabled, [data-scroll]')))
+    .map(row => row.filter(node => node.getAttribute('aria-disabled') !== 'true'))
     .filter(row => row.length > 0);
   const index = rows.findIndex(row => row.some(node => node === active));
   if (index < 0 || !(active instanceof HTMLElement)) {

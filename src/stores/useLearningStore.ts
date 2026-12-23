@@ -16,6 +16,14 @@ export interface MistakeRecord {
   incorrectOptions: string[];
 }
 
+// A question is solved from left to right. All blanks before the active one
+// are complete, so both exercise modes can restore it from a single cursor.
+export interface PartialAnswer {
+  cueId: string;
+  activeBlankIndex: number;
+  disabledOptions: number[];
+}
+
 interface LearningStore {
   // Active Project & Track
   project: VideoProject | null;
@@ -41,6 +49,7 @@ interface LearningStore {
   correctAnswers: number;
   exerciseSeed: number;
   mistakes: MistakeRecord[];
+  partialAnswer: PartialAnswer | null;
 
   // Actions
   setProject: (project: VideoProject | null) => void;
@@ -55,6 +64,8 @@ interface LearningStore {
   setRepeatMode: (repeat: RepeatModeState) => void;
   setExerciseLockedCueId: (cueId: string | null) => void;
 
+  setPartialAnswer: (answer: PartialAnswer | null) => void;
+  recordCorrectBlank: () => void;
   recordAnswer: (cueId: string, isCorrect: boolean) => void;
   recordMistake: (targetWord: string, cueText: string, incorrectOption: string) => void;
   resetProgress: () => void;
@@ -83,6 +94,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
   correctAnswers: 0,
   exerciseSeed: 12345,
   mistakes: [],
+  partialAnswer: null,
 
   setProject: (project) => {
     const defaultTrackId = project?.tracks[0]?.id || null;
@@ -99,12 +111,13 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
       totalAttempts: 0,
       correctAnswers: 0,
       mistakes: [],
+      partialAnswer: null,
     });
   },
 
   setActiveTrackId: (trackId) => set({ activeTrackId: trackId }),
   setMode: (mode) => set({ mode, exerciseLockedCueId: null }),
-  setDifficulty: (difficulty) => set({ difficulty }),
+  setDifficulty: (difficulty) => set({ difficulty, partialAnswer: null }),
   setSubtitlesVisible: (visible) => set({ subtitlesVisible: visible }),
   setPlaybackSpeed: (speed) => set({ playbackSpeed: speed }),
   setPlayerState: (state) => set({ playerState: state }),
@@ -152,6 +165,15 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
   setRepeatMode: (repeatMode) => set({ repeatMode }),
   setExerciseLockedCueId: (exerciseLockedCueId) => set({ exerciseLockedCueId }),
 
+  setPartialAnswer: (partialAnswer) => set({ partialAnswer }),
+
+  // Individual blanks count towards accuracy. Points and completion are
+  // awarded only when recordAnswer handles the final blank of a question.
+  recordCorrectBlank: () => set(state => ({
+    correctAnswers: state.correctAnswers + 1,
+    totalAttempts: state.totalAttempts + 1,
+  })),
+
   recordAnswer: (cueId, isCorrect) => {
     const { completedCueIds, totalAttempts, correctAnswers, score } = get();
     const newCompleted = new Set(completedCueIds);
@@ -165,6 +187,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
 
     set({
       completedCueIds: newCompleted,
+      partialAnswer: isCorrect ? null : get().partialAnswer,
       totalAttempts: newAttempts,
       correctAnswers: newCorrect,
       score: newScore,
@@ -180,12 +203,10 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
     if (existingIndex >= 0) {
       const updated = [...mistakes];
       const prev = updated[existingIndex];
-      if (!prev.incorrectOptions.includes(incorrectOption)) {
-        updated[existingIndex] = {
-          ...prev,
-          incorrectOptions: [...prev.incorrectOptions, incorrectOption],
-        };
-      }
+      updated[existingIndex] = {
+        ...prev,
+        incorrectOptions: [...prev.incorrectOptions, incorrectOption],
+      };
       set({ mistakes: updated });
     } else {
       set({
@@ -211,6 +232,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
       exerciseLockedCueId: null,
       currentTimeMs: 0,
       mistakes: [],
+      partialAnswer: null,
     });
   },
 

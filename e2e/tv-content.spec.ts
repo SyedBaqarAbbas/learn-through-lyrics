@@ -1,0 +1,89 @@
+import { expect, test, type Page } from '@playwright/test';
+import { finishClip, mockTvPlayer, openTvLesson } from './tvPlayer';
+
+test.use({ viewport: { width: 960, height: 540 } });
+test.beforeEach(async ({ page }) => { await mockTvPlayer(page); });
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+async function playQuestion(page: Page, number: number, total: number) {
+  await expect(page.locator('.exercise')).toContainText('Question ' + number + '/' + total);
+  await expect(button(page, 'Pause')).toBeVisible();
+  await finishClip(page);
+  await expect(button(page, 'Play')).toBeVisible();
+}
+
+test('JSON with duplicate IDs and indentation hides the right word and can finish', async ({ page }) => {
+  await page.goto('/tv.html');
+  await expect(button(page, 'Open lesson')).toBeFocused();
+  await page.evaluate(() => {
+    const cues = ['   rain falls now', 'clouds'].map((text, index) => ({
+      id: 'same', index, startMs: index * 6000, endMs: (index + 1) * 6000,
+      text, normalizedText: text.trim(),
+    }));
+    const project = {
+      id: 'lesson', title: 'Weather', youtubeVideoId: 'abcdefghijk', youtubeUrl: '', createdAt: '', updatedAt: '',
+      tracks: [{ id: 'track', languageCode: 'en', languageName: 'English', filename: 'weather.csv', format: 'csv', cues }],
+    };
+    const text = JSON.stringify({ version: 1, exportedAt: '', project });
+    const upload = JSON.stringify({ filename: 'weather.json', url: '', title: 'Weather', text });
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = ({ data }) => {
+      if (data === 'start') port1.postMessage(JSON.stringify({ upload }));
+    };
+    window.dispatchEvent(new MessageEvent('message', { data: 'ltl', ports: [port2] }));
+  });
+  await button(page, 'Add lesson').click();
+  await button(page, 'Save and open').click();
+  await button(page, 'Quiz').click();
+  await playQuestion(page, 1, 2);
+  await expect(page.locator('.exercise h2')).toHaveText('____ falls now');
+  await button(page, 'rain').click();
+  await playQuestion(page, 2, 2);
+  await button(page, 'clouds').click();
+  await expect(page.locator('.summary .result dd')).toHaveText(['20', '100%', '2 / 2', '0']);
+});
+
+test('one miss and four solved Expert blanks count as five attempts', async ({ page }) => {
+  await openTvLesson(page, 'Start,Duration,Text\n0,6,alpha beta gamma delta');
+  await button(page, 'Quiz').click();
+  const level = page.locator('.controls button').last();
+  for (let i = 0; i < 3; i++) await level.click();
+  await expect(level).toHaveText(/expert/i);
+  await playQuestion(page, 1, 1);
+  await button(page, 'beta').click();
+  await expect(page.getByRole('status')).toHaveText('Try again');
+  for (const [index, word] of ['alpha', 'beta', 'gamma', 'delta'].entries()) {
+    await expect(page.locator('.exercise')).toContainText('Blank ' + (index + 1) + '/4');
+    await button(page, word).click();
+  }
+  await expect(page.locator('.summary .result dd')).toHaveText(['38', '80%', '1 / 1', '1']);
+  await expect(page.locator('.review h4')).toHaveText('alpha');
+  await expect(page.locator('.review s')).toHaveText('beta');
+});
+
+test('the same wrong choice on repeated lyrics appears under both questions', async ({ page }) => {
+  // The third lyric supplies the same distractor on both appearances of the chorus.
+  await openTvLesson(page, 'Start,Duration,Text\n0,6,echo\n6,6,echo\n12,6,sun');
+  await button(page, 'Quiz').click();
+  for (const number of [1, 2]) {
+    await playQuestion(page, number, 3);
+    await button(page, 'sun').click();
+    await expect(button(page, 'sun')).toBeDisabled();
+    await button(page, 'echo').click();
+  }
+  await playQuestion(page, 3, 3);
+  await button(page, 'sun').click();
+  await expect(page.locator('.summary .result dd')).toHaveText(['26', '60%', '3 / 3', '2']);
+  await expect(page.locator('.review article small')).toHaveText(['Question 1', 'Question 2']);
+  await expect(page.locator('.review s')).toHaveText(['sun', 'sun']);
+});
+
+test('skips music notes and offers Korean choices for Korean lyrics', async ({ page }) => {
+  await openTvLesson(page, 'Start,Duration,Text\n0,6,♪\n6,6,안녕하세요');
+  await button(page, 'Quiz').click();
+  await playQuestion(page, 1, 1);
+  await expect(page.locator('.choices button')).toHaveText(Array(4).fill(/^\p{Script=Hangul}+$/u));
+  await button(page, '안녕하세요').click();
+  await expect(page.locator('.summary .result dd')).toHaveText(['10', '100%', '1 / 1', '0']);
+});

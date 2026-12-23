@@ -71,7 +71,7 @@ test('accepts an incoming project, reopens it from storage and removes it', asyn
   await press(page, 'ArrowRight', 'ArrowRight', 'Enter');
   await expect(page.getByText('Line 2 of 2')).toBeVisible();
   await page.reload();
-  const lesson = page.getByRole('button', { name: 'My video 2 lines' });
+  const lesson = page.getByRole('button', { name: /^My video.*Example.csv/ });
   await expect(lesson).toBeVisible();
   await press(page, 'ArrowDown', 'Enter');
   await expect(page.getByText('Line 2 of 2')).toBeVisible();
@@ -93,7 +93,7 @@ test('keeps mistakes from both sides of a mid-quiz reload and after completion',
 
   async function reopen() {
     await page.reload();
-    await page.getByRole('button', { name: 'My video 2 lines' }).click();
+    await page.getByRole('button', { name: /^My video.*Example.csv/ }).click();
   }
   await reopen();
   await choices.filter({ hasNotText: /^clouds$/ }).first().click();

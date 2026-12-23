@@ -156,3 +156,11 @@ input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
 .credit > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .credit span, .duration { font-weight: 400; font-size: .93rem; opacity: .82 }
 .duration { margin-right: 2vw; font-variant-numeric: tabular-nums }
+.feature.resume { background: #242039; padding-block: 1.7vw }
+.feature.resume h1 { font-size: 2rem }
+.feature.resume [data-row] { margin-top: 1.3vw }
+.feature.resume h1, .feature.resume p, .project small {
+  display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.project small { font-weight: 400 }
+.project span { max-width: 56%; font-size: .9rem }

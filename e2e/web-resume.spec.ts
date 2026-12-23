@@ -99,3 +99,20 @@ test('restart is cancellable, then clears saved answers, score and review histor
   await expect(page.getByText(/Words to Revise \(0\)/)).toBeVisible();
   await expect(page.getByText('100%', { exact: true })).toBeVisible();
 });
+
+test('mobile Home shows and resumes the unfinished blank for the right track', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const rejection = await partialQuiz(page);
+  await page.reload();
+  const resume = page.getByRole('button', { name: /^Continue/ });
+  await expect(resume).toBeInViewport();
+  await expect(resume).toContainText('rain.csv');
+  await expect(resume).toContainText('Multiple Choice');
+  await expect(resume).toContainText('Question 2 of 2');
+  await expect(resume).toContainText('Blank 2');
+  await expect(resume).toContainText('1 to review');
+  await expect(page.getByRole('button', { name: /paste link/i })).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await resume.click();
+  await expectPartial(page, rejection);
+});

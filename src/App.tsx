@@ -25,7 +25,8 @@ import {
   exportProjectToJson,
   clearAllLocalData,
 } from './features/persistence/db';
-import { captureProgress, openLesson } from './features/persistence/webProgress';
+import { homeLibrary, lessonIdentity, type HomeLibrary } from './features/persistence/home';
+import { captureProgress, openLesson, webExercise } from './features/persistence/webProgress';
 import { CopyrightNoticeModal } from './components/CopyrightNoticeModal';
 import { LegalDisclaimerBanner } from './components/LegalDisclaimerBanner';
 import {
@@ -43,7 +44,9 @@ import { useLessonNavigation } from './useLessonNavigation';
 
 export function App() {
   const [pendingVideo, setPendingVideo] = useState<ProjectVideo | null>(null);
-  const [recentProjects, setRecentProjects] = useState<VideoProject[]>([]);
+  const [library, setLibrary] = useState<HomeLibrary>();
+  const resume = library?.resume;
+  const identity = resume && lessonIdentity(resume);
   const [saveFailed, setSaveFailed] = useState(false);
   const [isFocusMode, setIsFocusMode] = useState<boolean>(false);
   const [pendingDifficulty, setPendingDifficulty] = useState<DifficultyLevel | null>(null);
@@ -88,19 +91,19 @@ export function App() {
   } = useLearningStore();
   const [view, setView] = useLessonNavigation(Boolean(project));
 
-  // Load saved projects on initial render
+  // Refresh saved attempts whenever the learner returns Home
   const refreshProjects = useCallback(async () => {
     try {
       const list = await getAllProjects();
-      setRecentProjects(list);
+      setLibrary(await homeLibrary(list, webExercise));
     } catch {
       // IndexedDB fallback
     }
   }, []);
 
   useEffect(() => {
-    refreshProjects();
-  }, [refreshProjects]);
+    if (view === 'home') refreshProjects();
+  }, [refreshProjects, view]);
 
   // Browser navigation can leave a lesson with an overlay open.
   useEffect(() => {
@@ -132,7 +135,6 @@ export function App() {
     await saveProject(newProject);
     openLesson(newProject);
     setView('workspace');
-    refreshProjects();
   };
 
   // Handle selecting recent project
@@ -169,7 +171,6 @@ export function App() {
         await saveProject(importedProj);
         openLesson(importedProj, progress);
         setView('workspace');
-        refreshProjects();
       } catch (err) {
         alert(err instanceof Error ? err.message : 'Failed to import JSON project.');
       }
@@ -550,9 +551,18 @@ export function App() {
       <main inert={showDifficultyConfirmModal} className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
         {/* Keep the search form and results ready for Cancel and browser Back. */}
         <Activity mode={view === 'home' ? 'visible' : 'hidden'}>
-          <div className="space-y-12 py-8">
+          <div className="space-y-8 py-4">
+            {resume && identity && (
+              <button type="button" onClick={() => handleSelectRecentProject(resume)}
+                className="block w-full max-w-3xl mx-auto rounded-2xl border border-indigo-500/60 bg-indigo-950/70 p-4 text-left hover:bg-indigo-900 focus-visible:ring-2 focus-visible:ring-indigo-300">
+                <span className="block text-sm font-bold text-indigo-300">Continue</span>
+                <span className="block text-xl font-bold wrap-anywhere">{identity.title}</span>
+                <span className="block text-sm text-slate-300 wrap-anywhere">{identity.language} · {identity.detail}</span>
+                <span className="block mt-2 font-semibold">{library.statuses.get(resume.id)?.text}</span>
+              </button>
+            )}
             <div className="text-center space-y-4 max-w-3xl mx-auto">
-              <h1 className="text-3xl sm:text-5xl font-black text-slate-100 tracking-tight leading-tight">
+              <h1 className={resume ? "sr-only" : "text-3xl sm:text-5xl font-black text-slate-100 tracking-tight leading-tight"}>
                 Master Any Language Through <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">Song Lyrics & Videos</span>
               </h1>
               <ProjectStarter onImport={startImport} onCreate={createProject} />
@@ -564,7 +574,8 @@ export function App() {
 
             {/* Recent Projects Section */}
             <RecentProjectsList
-              projects={view === 'home' ? recentProjects : []}
+              projects={view === 'home' ? library?.projects ?? [] : []}
+              statuses={library?.statuses}
               onSelectProject={handleSelectRecentProject}
               onDeleteProject={handleDeleteProject}
               onExportProject={handleExportProject}

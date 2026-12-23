@@ -42,7 +42,7 @@ test('keyboard users can return Home and open saved lessons independently of exp
   });
   await expect(page.getByText('Synchronized Subtitles')).toBeVisible();
   await page.getByRole('button', { name: 'Home' }).press('Space');
-  const open = page.getByRole('button', { name: /Open YouTube Video .*weather.csv/ });
+  const open = page.getByRole('button', { name: /Open weather.csv/ });
   await expect(open).toBeVisible();
   await expect(page.getByText('weather.csv', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Export Project JSON' }).press('Shift+Tab');

@@ -3,15 +3,17 @@ import { extractYouTubeVideoId } from './youtubeUrl';
 import { ArrowRightIcon, LinkIcon, YoutubeIcon, AlertCircleIcon } from '../../components/icons';
 
 interface YouTubeUrlFormProps {
-  onSubmit: (videoId: string, normalizedUrl: string) => void;
+  onSubmit: (videoId: string, normalizedUrl: string) => void | Promise<void>;
+  unavailableVideoId?: string;
   isLoading?: boolean;
 }
 
-export const YouTubeUrlForm: React.FC<YouTubeUrlFormProps> = ({ onSubmit, isLoading = false }) => {
+export const YouTubeUrlForm: React.FC<YouTubeUrlFormProps> = ({ onSubmit, unavailableVideoId, isLoading = false }) => {
   const [urlInput, setUrlInput] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [saving, setSaving] = useState(false);
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
@@ -27,7 +29,22 @@ export const YouTubeUrlForm: React.FC<YouTubeUrlFormProps> = ({ onSubmit, isLoad
       return;
     }
 
-    onSubmit(extracted.videoId, extracted.normalizedUrl);
+    if (extracted.videoId === unavailableVideoId) {
+      setError('This is the same video. Choose a different recording.');
+      return;
+    }
+
+    try {
+      const pending = onSubmit(extracted.videoId, extracted.normalizedUrl);
+      if (pending) {
+        setSaving(true);
+        await pending;
+      }
+    } catch {
+      setError('Could not save the new lesson. Please try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -46,12 +63,12 @@ export const YouTubeUrlForm: React.FC<YouTubeUrlFormProps> = ({ onSubmit, isLoad
           }}
           placeholder="Paste a public YouTube video URL..."
           className="flex-1 bg-transparent border-none text-slate-100 placeholder-slate-500 focus:outline-none px-2 py-3 text-base"
-          disabled={isLoading}
+          disabled={isLoading || saving}
           aria-label="Paste a public YouTube video URL"
         />
         <button
           type="submit"
-          disabled={isLoading}
+          disabled={isLoading || saving}
           className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:hover:bg-indigo-600 text-white font-medium rounded-xl transition-all shadow-lg shadow-indigo-600/20 cursor-pointer disabled:cursor-not-allowed text-sm whitespace-nowrap"
         >
           <span>Start Learning</span>

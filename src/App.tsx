@@ -3,6 +3,7 @@ import { PRODUCT_NAME, PRODUCT_FULL_NAME } from './config/branding';
 import { useLearningStore } from './stores/useLearningStore';
 import type { LearningMode, DifficultyLevel, RepeatModeState } from './stores/useLearningStore';
 import { ProjectStarter, type ProjectVideo } from './features/music/ProjectStarter';
+import { YouTubeUrlForm } from './features/video/YouTubeUrlForm';
 import { YouTubePlayer } from './features/video/YouTubePlayer';
 import { SubtitleImportPanel } from './features/transcripts/SubtitleImportPanel';
 import { TranscriptView } from './features/transcripts/TranscriptView';
@@ -44,6 +45,7 @@ import {
 import { useLessonNavigation } from './useLessonNavigation';
 
 export function App() {
+  const [playerError, setPlayerError] = useState<string | null>(null);
   const [pendingVideo, setPendingVideo] = useState<ProjectVideo | null>(null);
   const [recentProjects, setRecentProjects] = useState<VideoProject[]>([]);
   const [conflict, setConflict] = useState<{ local: Snapshot; backup: Snapshot } | null>(null);
@@ -114,6 +116,7 @@ export function App() {
       setPendingDifficulty(null);
     }
     setIsCopyrightModalOpen(false);
+    setPlayerError(null);
   }, [view]);
 
   const startImport = (video: ProjectVideo) => {
@@ -134,6 +137,7 @@ export function App() {
     };
 
     await saveProject(newProject);
+    setPlayerError(null);
     openLesson(newProject);
     setView('workspace');
     refreshProjects();
@@ -183,6 +187,7 @@ export function App() {
     }
     try {
       await saveProject(project);
+      setPlayerError(null);
       openLesson(project, progress);
       setView('workspace');
       refreshProjects();
@@ -478,7 +483,7 @@ export function App() {
 
   // Keyboard Shortcuts Listener
   const handleGlobalKeyDown = useEffectEvent((e: KeyboardEvent) => {
-    if (view !== 'workspace') return;
+    if (view !== 'workspace' || playerError) return;
     if (isCopyrightModalOpen || (showDifficultyConfirmModal && e.key !== 'Escape')) return;
     const target = e.target;
     if (mode === 'typing' && e.key === 'F2' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
@@ -569,6 +574,7 @@ export function App() {
           {view === 'workspace' && project && (
             <>
               <button
+                disabled={!!playerError}
                 onClick={() => startImport(project)}
                 aria-label="Import Subtitles"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold transition cursor-pointer"
@@ -650,9 +656,35 @@ export function App() {
           </div>
         </Activity>
 
+        {playerError && view !== 'home' && (
+          <section className="max-w-2xl mx-auto space-y-4 text-center">
+            <h2 role="alert" className="text-lg font-semibold text-amber-300">{playerError}</h2>
+            <p>Paste a link to a different recording.</p>
+            {view === 'workspace' && activeTrack && (
+              <p className="text-slate-300">
+                Start a new lesson with {activeTrack.filename} ({activeTrack.cues.length} cues).
+                Your original lesson stays saved. Check that the timing matches the new recording.
+              </p>
+            )}
+            <YouTubeUrlForm
+              unavailableVideoId={view === 'workspace' ? project?.youtubeVideoId : pendingVideo?.youtubeVideoId}
+              onSubmit={(youtubeVideoId, youtubeUrl) => {
+                const video = { youtubeVideoId, youtubeUrl };
+                if (view === 'workspace' && activeTrack) return createProject(video, activeTrack);
+                setPlayerError(null);
+                startImport(video);
+              }}
+            />
+          </section>
+        )}
+
         {/* VIEW 2: IMPORT SUBTITLES */}
-        {view === 'import' && pendingVideo && (
+        {view === 'import' && pendingVideo && !playerError && (
           <div className="py-6 space-y-6 max-w-3xl mx-auto">
+            <div className="max-w-md mx-auto space-y-2 text-center">
+              <p>Play the video to check it works before importing subtitles.</p>
+              <YouTubePlayer videoId={pendingVideo.youtubeVideoId} onError={setPlayerError} />
+            </div>
             <SubtitleImportPanel
               youtubeUrl={pendingVideo.youtubeUrl}
               onTrackImported={track => createProject(pendingVideo, track)}
@@ -664,7 +696,7 @@ export function App() {
         )}
 
         {/* VIEW 3: LEARNING WORKSPACE */}
-        {view === 'workspace' && project && (
+        {view === 'workspace' && project && !playerError && (
           <div className="space-y-6">
             {saveFailed && (
               <p role="alert" className="text-sm text-amber-300">
@@ -795,9 +827,12 @@ export function App() {
                         adapter.pause();
                       }
                     }}
-                    onError={(err) => {
+                    onError={message => {
+                      playerAdapterRef.current = null;
                       setPlayerState('error');
-                      console.error('YouTube player error:', err);
+                      setIsFocusMode(false);
+                      setShowDifficultyConfirmModal(false);
+                      setPlayerError(message);
                     }}
                   />
 

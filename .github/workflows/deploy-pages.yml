@@ -44,6 +44,8 @@ jobs:
         run: npm run test
 
       - name: Build application
+        env:
+          VITE_MUSIC_API_URL: ${{ vars.VITE_MUSIC_API_URL }}
         run: npm run build
 
       - name: Build documentation site

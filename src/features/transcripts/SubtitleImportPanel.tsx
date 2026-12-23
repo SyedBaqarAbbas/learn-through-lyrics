@@ -12,7 +12,7 @@ import {
 
 interface SubtitleImportPanelProps {
   youtubeUrl: string;
-  onTrackImported: (track: SubtitleTrack) => void;
+  onTrackImported: (track: SubtitleTrack) => void | Promise<void>;
   onCancel?: () => void;
 }
 
@@ -91,7 +91,7 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
         cues,
       };
 
-      onTrackImported(track);
+      await onTrackImported(track);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to import subtitle file.';
       setError(msg);

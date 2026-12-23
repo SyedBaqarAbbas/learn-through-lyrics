@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
-import { PRODUCT_NAME, PRODUCT_FULL_NAME, PRODUCT_TAGLINE } from './config/branding';
+import { PRODUCT_NAME, PRODUCT_FULL_NAME } from './config/branding';
 import { useLearningStore } from './stores/useLearningStore';
 import type { LearningMode, DifficultyLevel } from './stores/useLearningStore';
-import { YouTubeUrlForm } from './features/video/YouTubeUrlForm';
+import { ProjectStarter, type ProjectVideo } from './features/music/ProjectStarter';
 import { YouTubePlayer } from './features/video/YouTubePlayer';
 import { SubtitleImportPanel } from './features/transcripts/SubtitleImportPanel';
 import { TranscriptView } from './features/transcripts/TranscriptView';
@@ -43,8 +43,7 @@ type ViewMode = 'home' | 'import' | 'workspace';
 
 export function App() {
   const [view, setView] = useState<ViewMode>('home');
-  const [activeUrl, setActiveUrl] = useState<string>('');
-  const [activeVideoId, setActiveVideoId] = useState<string>('');
+  const [pendingVideo, setPendingVideo] = useState<ProjectVideo | null>(null);
   const [recentProjects, setRecentProjects] = useState<VideoProject[]>([]);
   const [isFocusMode, setIsFocusMode] = useState<boolean>(false);
   const [pendingDifficulty, setPendingDifficulty] = useState<DifficultyLevel | null>(null);
@@ -97,22 +96,20 @@ export function App() {
     refreshProjects();
   }, [refreshProjects]);
 
-  // Handle URL submission on Home View
-  const handleUrlSubmit = (videoId: string, normalizedUrl: string) => {
-    setActiveVideoId(videoId);
-    setActiveUrl(normalizedUrl);
+  const startImport = (video: ProjectVideo) => {
+    setPendingVideo(video);
     setView('import');
   };
 
-  // Handle Track Imported
-  const handleTrackImported = async (track: SubtitleTrack) => {
+  const createProject = async (video: ProjectVideo, track: SubtitleTrack) => {
+    const now = new Date().toISOString();
     const newProject: VideoProject = {
-      id: `proj-${activeVideoId}-${Date.now()}`,
-      youtubeVideoId: activeVideoId,
-      youtubeUrl: activeUrl,
-      title: `YouTube Video (${activeVideoId})`,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      id: `proj-${video.youtubeVideoId}-${Date.now()}`,
+      youtubeVideoId: video.youtubeVideoId,
+      youtubeUrl: video.youtubeUrl,
+      title: video.title || `YouTube Video (${video.youtubeVideoId})`,
+      createdAt: now,
+      updatedAt: now,
       tracks: [track],
     };
 
@@ -125,8 +122,6 @@ export function App() {
   // Handle selecting recent project
   const handleSelectRecentProject = async (selected: VideoProject) => {
     setProject(selected);
-    setActiveVideoId(selected.youtubeVideoId);
-    setActiveUrl(selected.youtubeUrl);
 
     // Restore saved progress if available
     try {
@@ -164,8 +159,6 @@ export function App() {
         const { project: importedProj } = importProjectFromJson(text);
         await saveProject(importedProj);
         setProject(importedProj);
-        setActiveVideoId(importedProj.youtubeVideoId);
-        setActiveUrl(importedProj.youtubeUrl);
         setView('workspace');
         refreshProjects();
       } catch (err) {
@@ -428,6 +421,7 @@ export function App() {
   // Keyboard Shortcuts Listener
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if (view !== 'workspace') return;
       const target = e.target as HTMLElement;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
 
@@ -468,7 +462,7 @@ export function App() {
 
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [playerState, subtitlesVisible, mode, getActiveCueState, isFocusMode, showDifficultyConfirmModal, pendingDifficulty, difficulty]);
+  }, [view, playerState, subtitlesVisible, mode, getActiveCueState, isFocusMode, showDifficultyConfirmModal, pendingDifficulty, difficulty]);
 
   const activeTrack = getActiveTrack();
   const { currentCue, previousCue, nextCue } = getActiveCueState();
@@ -532,7 +526,7 @@ export function App() {
           {view === 'workspace' && project && (
             <>
               <button
-                onClick={() => setView('import')}
+                onClick={() => startImport(project)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold transition cursor-pointer"
               >
                 <SubtitlesIcon className="w-4 h-4 text-indigo-400" />
@@ -587,13 +581,7 @@ export function App() {
               <h1 className="text-3xl sm:text-5xl font-black text-slate-100 tracking-tight leading-tight">
                 Master Any Language Through <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">Song Lyrics & Videos</span>
               </h1>
-              <p className="text-base sm:text-lg text-slate-400 font-normal max-w-2xl mx-auto">
-                {PRODUCT_TAGLINE} Paste a YouTube URL, import CSV subtitles from <strong className="text-indigo-300 font-semibold">vidscript.co</strong> <span className="text-amber-300 font-mono text-xs">(Start, Duration, Text)</span>, and practice listening through interactive synchronized exercises.
-              </p>
-
-              <div className="pt-4">
-                <YouTubeUrlForm onSubmit={handleUrlSubmit} />
-              </div>
+              <ProjectStarter onImport={startImport} onCreate={createProject} />
 
               <div className="max-w-2xl mx-auto pt-2">
                 <LegalDisclaimerBanner onOpenNoticeModal={() => setIsCopyrightModalOpen(true)} />
@@ -610,12 +598,12 @@ export function App() {
         )}
 
         {/* VIEW 2: IMPORT SUBTITLES */}
-        {view === 'import' && (
+        {view === 'import' && pendingVideo && (
           <div className="py-6 space-y-6 max-w-3xl mx-auto">
             <SubtitleImportPanel
-              youtubeUrl={activeUrl || `https://www.youtube.com/watch?v=${activeVideoId}`}
-              onTrackImported={handleTrackImported}
-              onCancel={project ? () => setView('workspace') : undefined}
+              youtubeUrl={pendingVideo.youtubeUrl}
+              onTrackImported={track => createProject(pendingVideo, track)}
+              onCancel={() => setView(pendingVideo === project ? 'workspace' : 'home')}
             />
 
             <LegalDisclaimerBanner onOpenNoticeModal={() => setIsCopyrightModalOpen(true)} compact />
@@ -627,8 +615,8 @@ export function App() {
           <div className="space-y-6">
             {/* Top Workspace Header Bar */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 bg-slate-900/80 border border-slate-800 rounded-2xl shadow-lg">
-              <div className="flex items-center justify-between gap-4 flex-1">
-                <div>
+              <div className="flex items-center justify-between gap-4 flex-1 min-w-0">
+                <div className="min-w-0">
                   <h2 className="text-base font-bold text-slate-100 truncate max-w-xl">
                     {project.title || `YouTube Video (${project.youtubeVideoId})`}
                   </h2>

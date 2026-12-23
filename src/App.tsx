@@ -220,6 +220,11 @@ export function App() {
     }
   }, [exercise, showPending, exerciseLockedCueId, pendingCue, setExerciseLockedCueId]);
 
+  const typingInput = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    typingInput.current?.focus();
+  }, [isFocusMode]);
+
   const exercisePanel = useRef<HTMLDivElement>(null);
   const quizComplete = pendingIndex < 0;
   // The results and the first question have different heights. Bring the
@@ -324,6 +329,7 @@ export function App() {
   };
 
   const handleReplayLine = (leadInMs: number = 0) => {
+    typingInput.current?.focus();
     const cue = exercise ? currentMergedCue ?? pendingCue : repeatTarget.current ?? getActiveCueState().currentCue;
     if (!cue || !playerAdapterRef.current) return;
     playerAdapterRef.current.seekTo(Math.max(0, cue.startMs - leadInMs) / 1000);
@@ -440,6 +446,11 @@ export function App() {
     if (view !== 'workspace') return;
     if (isCopyrightModalOpen || (showDifficultyConfirmModal && e.key !== 'Escape')) return;
     const target = e.target;
+    if (mode === 'typing' && e.key === 'F2' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      e.preventDefault();
+      if (!e.repeat) handleReplayLine(CUE_REPLAY_LEAD_IN_MS);
+      return;
+    }
     if (target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable) && e.key !== 'Escape') return;
 
     if (e.key === 'Escape') {
@@ -452,7 +463,9 @@ export function App() {
       if (target instanceof HTMLButtonElement) return;
       e.preventDefault();
       handleTogglePlay();
-    } else if (e.key === 'r' || e.key === 'R') {
+    } else if ((e.key === 'r' || e.key === 'R') && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      // Replay refocuses the answer before the browser inserts the shortcut key.
+      e.preventDefault();
       handleReplayLine(CUE_REPLAY_LEAD_IN_MS);
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault();
@@ -795,6 +808,7 @@ export function App() {
 
                       {mode === 'typing' && (
                         <TypingMode
+                          inputRef={typingInput}
                           key={roundNumber}
                           currentCue={currentMergedCue}
                           allCues={mergedCues}

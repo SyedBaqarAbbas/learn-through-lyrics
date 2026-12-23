@@ -32,6 +32,34 @@ function answer(value: string) {
 describe('TypingMode', () => {
   beforeEach(() => useLearningStore.getState().resetProgress());
 
+  it('counts a revealed retype as a correct submission without awarding first-try recall', () => {
+    renderExercise('sueño', 'intermediate');
+    answer('uno');
+    answer('dos');
+    answer('tres');
+    fireEvent.click(screen.getByRole('button', { name: /reveal answer/i }));
+    answer('SUEÑO');
+    expect(screen.getByText('25%')).toBeVisible();
+    expect(screen.getByText('After reveal').nextElementSibling).toHaveTextContent('1');
+    expect(useLearningStore.getState()).toMatchObject({
+      outcomes: { firstTry: 0, retry: 0, assisted: 0, revealed: 1 },
+    });
+  });
+
+  it('separates a hinted correction from an unassisted retry', () => {
+    renderExercise('sueño', 'intermediate');
+    answer('sol');
+    answer('sueño');
+    expect(useLearningStore.getState().outcomes).toEqual({ firstTry: 0, retry: 0, assisted: 1, revealed: 0 });
+  });
+
+  it('remembers a beginner hint even before the first submission', () => {
+    renderExercise('sueño', 'beginner');
+    expect(useLearningStore.getState().partialAnswer?.hinted).toBe(true);
+    answer('sueño');
+    expect(useLearningStore.getState().outcomes.assisted).toBe(1);
+  });
+
   it('prevents empty submissions and accepts case and punctuation variants', () => {
     const onSubmit = renderExercise('Listening through lyrics app', 'intermediate');
     expect(screen.getByPlaceholderText(/type your answer here/i)).toBeInTheDocument();
@@ -76,6 +104,7 @@ describe('TypingMode', () => {
     answer('falls');
     expect(onSubmit.mock.calls).toEqual([[false], [true]]);
     expect(useLearningStore.getState()).toMatchObject({
+      outcomes: { firstTry: 2, retry: 1, assisted: 0, revealed: 0 },
       totalAttempts: 4, correctAnswers: 3, score: 10, partialAnswer: null,
       mistakes: [{ targetWord: 'falls', incorrectOptions: ['rain'] }],
     });
@@ -104,7 +133,7 @@ describe('TypingMode', () => {
     renderExercise('one two three');
     expect(screen.getByText('one')).toBeVisible();
     answer('one');
-    expect(useLearningStore.getState().partialAnswer).toEqual(partial);
+    expect(useLearningStore.getState().partialAnswer).toEqual({ ...partial, typingAttempts: 1 });
     answer('two');
     expect(useLearningStore.getState().partialAnswer).toEqual({ ...partial, activeBlankIndex: 2, disabledOptions: [] });
   });

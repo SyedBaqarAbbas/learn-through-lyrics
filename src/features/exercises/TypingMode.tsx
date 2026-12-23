@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import type { SubtitleCue } from '../../types/transcript';
 import { useLearningStore, type DifficultyLevel } from '../../stores/useLearningStore';
 import { QuizStart } from './QuizStart';
+import { QuizScore } from './QuizScore';
 import { GameCompletionSummary } from './GameCompletionSummary';
 import { generateMultipleChoiceQuestion } from './exerciseGenerator';
 import { normalizeText } from '../transcripts/subtitleParser';
@@ -45,8 +46,6 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   onSwitchMode,
 }) => {
   const [typedInput, setTypedInput] = useState('');
-  const [attempts, setAttempts] = useState(0);
-  const [revealed, setRevealed] = useState(false);
   const localInputRef = useRef<HTMLInputElement>(null);
   const inputRef = externalInputRef ?? localInputRef;
   const completedCueIds = useLearningStore(state => state.completedCueIds);
@@ -61,12 +60,22 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   const partial = partialAnswer && partialAnswer.cueId === currentCue?.id && question?.items[partialAnswer.activeBlankIndex]
     ? partialAnswer : null;
   const activeBlankIndex = partial?.activeBlankIndex ?? 0;
+  const attempts = partial?.typingAttempts ?? 0;
+  const revealed = partial?.revealed;
   const activeItem = question?.items[activeBlankIndex];
+  const showHint = !isAnswered && difficulty !== 'expert' && (difficulty === 'beginner' || attempts > 0);
+
+  // A beginner can see a hint and switch modes before submitting anything.
+  useEffect(() => {
+    if (!showHint || !currentCue || !activeItem || partial?.hinted) return;
+    useLearningStore.getState().setPartialAnswer({
+      ...(partial ?? { cueId: currentCue.id, activeBlankIndex, disabledOptions: [] }),
+      hinted: true,
+    });
+  }, [showHint, currentCue, activeItem, activeBlankIndex, partial]);
 
   useEffect(() => {
     setTypedInput('');
-    setAttempts(0);
-    setRevealed(false);
     if (!isAnswered) inputRef.current?.focus();
   }, [currentCue?.id, difficulty, activeBlankIndex, isAnswered, inputRef]);
 
@@ -91,7 +100,6 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   }
 
   const { targetWord } = activeItem;
-  const showHint = !isAnswered && difficulty !== 'expert' && (difficulty === 'beginner' || attempts > 0);
   const characters = graphemes
     ? Array.from(graphemes.segment(targetWord), part => part.segment)
     : Array.from(targetWord);
@@ -108,8 +116,10 @@ export const TypingMode: React.FC<TypingModeProps> = ({
     const target = normalizeText(targetWord);
     const correct = target ? normalizeText(answer) === target : answer === targetWord;
     if (!correct) {
-      setAttempts(count => count + 1);
-      if (!partial) store.setPartialAnswer({ cueId: currentCue.id, activeBlankIndex, disabledOptions: [] });
+      store.setPartialAnswer({
+        ...(partial ?? { cueId: currentCue.id, activeBlankIndex, disabledOptions: [] }),
+        typingAttempts: attempts + 1,
+      });
       store.recordMistake(targetWord, currentCue.text, answer);
       onAnswerSubmit(false);
       inputRef.current?.select();
@@ -143,12 +153,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
             </span>
             <span className="text-slate-400" role="status">{isAnswered ? 'Complete' : progress}</span>
           </span>
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="font-mono">Score: <strong className="text-indigo-400">{score}</strong></span>
-            <span className="font-mono">Accuracy: <strong className="text-emerald-400">
-              {totalAttempts ? `${Math.round(correctAnswers / totalAttempts * 100)}% (${correctAnswers}/${totalAttempts})` : '—'}
-            </strong></span>
-          </div>
+          <QuizScore score={score} correctAnswers={correctAnswers} totalAttempts={totalAttempts} />
         </div>
 
         <p className="w-full wrap-anywhere text-xl sm:text-2xl font-extrabold text-slate-100 leading-relaxed tracking-wide">
@@ -231,12 +236,12 @@ export const TypingMode: React.FC<TypingModeProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {showHint && attempts >= 2 && !revealed && (
+            {partial && showHint && attempts >= 2 && !revealed && (
               <button
                 type="button"
                 onClick={() => {
                   setTypedInput('');
-                  setRevealed(true);
+                  useLearningStore.getState().setPartialAnswer({ ...partial, revealed: true });
                   inputRef.current?.focus();
                 }}
                 className="text-xs text-indigo-400 hover:text-indigo-300 underline cursor-pointer"

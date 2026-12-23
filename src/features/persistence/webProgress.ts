@@ -77,6 +77,7 @@ export function captureProgress(): SavedProjectProgress | undefined {
     score: state.score,
     totalAttempts: state.totalAttempts,
     correctAnswers: state.correctAnswers,
+    outcomes: state.outcomes,
     completedCueIds: [...state.completedCueIds],
     mistakes: state.mistakes,
     quizVersion: QUIZ_VERSION,
@@ -108,7 +109,8 @@ export function openLesson(project: VideoProject, saved?: SavedProjectProgress) 
     playbackSpeed: progress.data.playbackSpeed ?? 1,
     completedCueIds: completed,
     mistakes: mistakes ?? [],
-    partialAnswer: partial,
+    outcomes: progress.data.outcomes ?? useLearningStore.getState().outcomes,
+    partialAnswer: partial && !progress.data.outcomes ? { ...partial, unknownHistory: true } : partial,
     exerciseLockedCueId: pending && (partial || exerciseLockedCueId === pending.id) ? pending.id : null,
   });
   // The original subtitle index can differ from the merged quiz index.

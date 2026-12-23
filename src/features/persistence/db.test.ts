@@ -60,6 +60,25 @@ describe('Project Persistence & JSON Export/Import', () => {
     expect(useLearningStore.getState().getActiveCueState().currentCue?.id).toBe('c1');
   });
 
+  it('keeps a reveal through a mode switch and reload before and after solving', () => {
+    openLesson(dummyProject);
+    const store = useLearningStore.getState();
+    store.setMode('typing');
+    store.recordAnswer('c1', false);
+    store.recordAnswer('c1', false);
+    store.setPartialAnswer({
+      cueId: 'c1', activeBlankIndex: 0, disabledOptions: [], typingAttempts: 2, revealed: true,
+    });
+    store.setMode('multiple-choice');
+    openLesson(dummyProject, captureProgress());
+    store.recordAnswer('c1', true);
+    openLesson(dummyProject, captureProgress());
+    expect(useLearningStore.getState()).toMatchObject({
+      outcomes: { firstTry: 0, retry: 0, assisted: 0, revealed: 1 },
+      totalAttempts: 3, correctAnswers: 1, score: 10,
+    });
+  });
+
   function projectWithLyrics(...lyrics: string[]): VideoProject {
     const cues = lyrics.map((text, index) => ({
       id: `c${index + 1}`, index, startMs: index * 6000, endMs: (index + 1) * 6000,
@@ -128,6 +147,7 @@ describe('Project Persistence & JSON Export/Import', () => {
       correctAnswers: 1, completedCueIds: ['c1'], updatedAt: '',
     });
     expect(useLearningStore.getState()).toMatchObject({
+      outcomes: { firstTry: 0, retry: 0, assisted: 0, revealed: 0 },
       score: 10, completedCueIds: new Set(['c1']), mistakes: [], partialAnswer: null,
     });
 

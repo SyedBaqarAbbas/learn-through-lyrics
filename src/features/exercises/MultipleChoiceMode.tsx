@@ -7,6 +7,7 @@ import { calculateActiveWordIndex } from '../transcripts/WordHighlighter';
 import { useLearningStore } from '../../stores/useLearningStore';
 import { RotateCcwIcon, AlertCircleIcon, ArrowRightIcon } from '../../components/icons';
 import { QuizStart } from './QuizStart';
+import { QuizScore } from './QuizScore';
 import { GameCompletionSummary } from './GameCompletionSummary';
 
 interface MultipleChoiceModeProps {
@@ -90,7 +91,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
       }
     } else {
       useLearningStore.getState().recordMistake(activeItem.targetWord, currentCue.text, chosen);
-      setPartialAnswer({ cueId: currentCue.id, activeBlankIndex, disabledOptions: [...disabledOptions, index] });
+      setPartialAnswer({ ...partial, cueId: currentCue.id, activeBlankIndex, disabledOptions: [...disabledOptions, index] });
       setAnnouncement('Incorrect option! Try another choice.');
       onAnswerSubmit(false);
     }
@@ -138,7 +139,6 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
     );
   }
 
-  const accuracy = totalAttempts > 0 ? Math.round((correctAnswers / totalAttempts) * 100) : 0;
   const { words, separators } = question;
   const activeWordIndex = calculateActiveWordIndex(currentCue, currentTimeMs, words.length);
 
@@ -170,12 +170,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
                 : question.isPhrase ? 'Select the whole phrase' : 'Select an option to proceed'}
             </span>
           </span>
-          <div className="flex items-center gap-3">
-            <span className="font-mono">Score: <strong className="text-indigo-400">{score}</strong></span>
-            <span className="font-mono">Accuracy: <strong className="text-emerald-400">
-              {totalAttempts ? `${accuracy}% (${correctAnswers}/${totalAttempts})` : '—'}
-            </strong></span>
-          </div>
+          <QuizScore score={score} correctAnswers={correctAnswers} totalAttempts={totalAttempts} />
         </div>
 
         {/* Masked Sentence with Progressive Karaoke & Multi-Blank Rendering */}

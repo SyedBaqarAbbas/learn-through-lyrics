@@ -1,6 +1,6 @@
 import { openDB } from 'idb';
 import type { DBSchema, IDBPDatabase } from 'idb';
-import type { MistakeRecord, PartialAnswer } from '../../stores/useLearningStore';
+import type { BlankOutcomes, MistakeRecord, PartialAnswer } from '../../stores/useLearningStore';
 import { subtitleTrackSchema, type VideoProject } from '../../types/transcript';
 import { PLAYBACK_SPEEDS } from '../../types/player';
 import { z } from 'zod';
@@ -15,6 +15,7 @@ export interface SavedProjectProgress {
   score: number;
   totalAttempts: number;
   correctAnswers: number;
+  outcomes?: BlankOutcomes;
   completedCueIds: string[];
   mistakes?: MistakeRecord[];
   quizVersion?: number;
@@ -129,6 +130,12 @@ export const progressSchema = z.object({
   score: z.int().nonnegative(),
   totalAttempts: z.int().nonnegative(),
   correctAnswers: z.int().nonnegative(),
+  outcomes: z.object({
+    firstTry: z.int().nonnegative(),
+    retry: z.int().nonnegative(),
+    assisted: z.int().nonnegative(),
+    revealed: z.int().nonnegative(),
+  }).optional(),
   completedCueIds: z.array(z.string()),
   mistakes: z.array(z.object({
     targetWord: z.string(),
@@ -139,6 +146,10 @@ export const progressSchema = z.object({
   partialAnswer: z.object({
     cueId: z.string(),
     activeBlankIndex: z.int().nonnegative(),
+    typingAttempts: z.int().nonnegative().optional(),
+    hinted: z.boolean().optional(),
+    revealed: z.boolean().optional(),
+    unknownHistory: z.boolean().optional(),
     disabledOptions: z.array(z.int().min(0).max(3)).max(3),
   }).nullish(),
   exerciseLockedCueId: z.string().nullish(),

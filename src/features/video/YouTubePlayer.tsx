@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useImperativeHandle, forwardRef } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, useImperativeHandle, forwardRef } from 'react';
 import type { VideoPlayerAdapter, PlayerState } from '../../types/player';
 import type { YTPlayer } from '../../types/youtube';
 import { LoaderIcon, AlertTriangleIcon, PlayIcon, PauseIcon } from '../../components/icons';
@@ -15,7 +15,7 @@ interface YouTubePlayerProps {
 
 let apiLoadingPromise: Promise<void> | null = null;
 
-function loadYouTubeIframeApi(): Promise<void> {
+function loadYouTubeIframeApi(signal?: AbortSignal): Promise<void> {
   if (window.YT && window.YT.Player) {
     return Promise.resolve();
   }
@@ -26,23 +26,30 @@ function loadYouTubeIframeApi(): Promise<void> {
 
   apiLoadingPromise = new Promise((resolve, reject) => {
     const existingScript = document.querySelector('script[src="https://www.youtube.com/iframe_api"]');
-    if (!existingScript) {
-      const tag = document.createElement('script');
-      tag.onerror = () => {
-        tag.remove();
-        apiLoadingPromise = null;
-        reject(new Error('Could not connect to YouTube.'));
-      };
-      tag.src = 'https://www.youtube.com/iframe_api';
-      const firstScriptTag = document.getElementsByTagName('script')[0];
-      firstScriptTag?.parentNode?.insertBefore(tag, firstScriptTag);
-    }
-
+    const tag = existingScript || document.createElement('script');
     const previousCallback = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = () => {
-      if (previousCallback) previousCallback();
-      resolve();
+    const clear = () => {
+      tag.removeEventListener('error', fail);
+      signal?.removeEventListener('abort', fail);
+      window.onYouTubeIframeAPIReady = previousCallback;
+      apiLoadingPromise = null;
     };
+    const fail = () => {
+      clear();
+      if (!existingScript) tag.remove();
+      reject(new Error('Could not connect to YouTube.'));
+    };
+    tag.addEventListener('error', fail);
+    signal?.addEventListener('abort', fail);
+    window.onYouTubeIframeAPIReady = () => {
+      clear();
+      resolve();
+      previousCallback?.();
+    };
+    if (!existingScript) {
+      tag.setAttribute('src', 'https://www.youtube.com/iframe_api');
+      document.head.appendChild(tag);
+    }
   });
 
   return apiLoadingPromise;
@@ -61,7 +68,7 @@ export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(
   const playerRef = useRef<YTPlayer | null>(null);
   const [playerState, setPlayerState] = useState<PlayerState>('loading');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [isReady, setIsReady] = useState(false);
+  const isReady = useRef(false);
   const [showClickBadge, setShowClickBadge] = useState(false);
 
   const adapterRef = useRef<VideoPlayerAdapter>({
@@ -71,10 +78,13 @@ export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(
     getCurrentTime: () => playerRef.current?.getCurrentTime() ?? 0,
     getDuration: () => playerRef.current?.getDuration() ?? 0,
     setPlaybackRate: (rate: number) => playerRef.current?.setPlaybackRate(rate),
-    isReady: () => isReady && !!playerRef.current,
+    isReady: () => isReady.current && !!playerRef.current,
   });
 
-  useImperativeHandle(ref, () => adapterRef.current, [isReady]);
+  useImperativeHandle(ref, () => adapterRef.current, []);
+  const reportReady = useEffectEvent(() => onReady?.(adapterRef.current));
+  const reportState = useEffectEvent((state: PlayerState) => onStateChange?.(state));
+  const reportError = useEffectEvent((message: string) => onError?.(message));
 
   useEffect(() => {
     let isMounted = true;
@@ -86,9 +96,12 @@ export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(
 
     setPlayerState('loading');
     setErrorMessage(null);
-    setIsReady(false);
+    isReady.current = false;
 
-    loadYouTubeIframeApi().then(() => {
+    // The TV unmounts the embed on timeout. Cancel its pending script so
+    // Retry makes a new request even if the old script never fired an event.
+    const load = embedded ? new AbortController() : null;
+    loadYouTubeIframeApi(load?.signal).then(() => {
       if (!isMounted) return;
 
       try {
@@ -112,7 +125,7 @@ export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(
           events: {
             onReady: () => {
               if (!isMounted) return;
-              setIsReady(true);
+              isReady.current = true;
               setPlayerState('paused');
 
               // Turn off native YouTube captions module
@@ -135,7 +148,7 @@ export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(
                 iframe.setAttribute('aria-hidden', 'true');
               }
 
-              onReady?.(adapterRef.current);
+              reportReady();
             },
             onStateChange: (event) => {
               if (!isMounted) return;
@@ -168,10 +181,11 @@ export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(
                   state = 'unstarted';
               }
               setPlayerState(state);
-              onStateChange?.(state);
+              reportState(state);
             },
             onError: (event) => {
               if (!isMounted) return;
+              isReady.current = false;
               let msg = 'Failed to load YouTube video.';
               if (event.data === 2) msg = 'Invalid YouTube video ID.';
               if (event.data === 5) msg = 'HTML5 player error on YouTube.';
@@ -181,7 +195,7 @@ export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(
               }
               setPlayerState('error');
               setErrorMessage(msg);
-              onError?.(msg);
+              reportError(msg);
             },
           },
         });
@@ -191,17 +205,19 @@ export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(
         const msg = 'Error initializing YouTube Player.';
         setPlayerState('error');
         setErrorMessage(msg);
-        onError?.(msg);
+        reportError(msg);
       }
     }).catch((error: Error) => {
       if (!isMounted) return;
       setPlayerState('error');
       setErrorMessage(error.message);
-      onError?.(error.message);
+      reportError(error.message);
     });
 
     return () => {
       isMounted = false;
+      load?.abort();
+      isReady.current = false;
       if (playerRef.current) {
         try {
           playerRef.current.destroy();
@@ -211,7 +227,7 @@ export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(
         playerRef.current = null;
       }
     };
-  }, [videoId]);
+  }, [videoId, embedded]);
 
   if (embedded) {
     return (

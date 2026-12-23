@@ -6,9 +6,11 @@ import { normalizeText } from '../transcripts/subtitleParser';
 import { calculateActiveWordIndex } from '../transcripts/WordHighlighter';
 import { useLearningStore } from '../../stores/useLearningStore';
 import { RotateCcwIcon, AlertCircleIcon, ArrowRightIcon } from '../../components/icons';
+import { QuizStart } from './QuizStart';
 import { GameCompletionSummary } from './GameCompletionSummary';
 
 interface MultipleChoiceModeProps {
+  firstPlay?: boolean;
   currentCue: SubtitleCue | null;
   allCues: SubtitleCue[];
   languageCode?: string;
@@ -27,6 +29,7 @@ interface MultipleChoiceModeProps {
 }
 
 export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
+  firstPlay,
   currentCue,
   allCues,
   languageCode,
@@ -129,15 +132,8 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
 
   if (!currentCue || !question || !activeItem) {
     return (
-      <div className="p-8 text-center bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl space-y-4">
-        <p className="text-slate-400">Waiting for a subtitle line to practice...</p>
-        <button
-          onClick={onReplayLine}
-          className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl inline-flex items-center gap-2 cursor-pointer"
-        >
-          <RotateCcwIcon className="w-4 h-4" />
-          <span>Replay Line</span>
-        </button>
+      <div className="p-8 text-center bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl">
+        <QuizStart available={!currentCue && allCues.length > 0} onPlay={onReplayLine} />
       </div>
     );
   }
@@ -283,14 +279,16 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
 
       {/* Action Controls */}
       <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-        <button
-          onClick={onReplayLine}
-          className="px-5 py-3 bg-indigo-600/90 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition shadow-lg cursor-pointer"
-          title="Listen to this line again"
-        >
-          <RotateCcwIcon className="w-4 h-4" />
-          <span>Replay Line (R)</span>
-        </button>
+        {firstPlay ? <QuizStart available onPlay={onReplayLine} /> : (
+          <button
+            onClick={onReplayLine}
+            className="px-5 py-3 bg-indigo-600/90 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition shadow-lg cursor-pointer"
+            title="Listen to this line again"
+          >
+            <RotateCcwIcon className="w-4 h-4" />
+            <span>Replay Line (R)</span>
+          </button>
+        )}
 
         {isAnswered && onNextLine && (
           <button

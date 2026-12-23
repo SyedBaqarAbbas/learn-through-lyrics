@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import type { SubtitleCue } from '../../types/transcript';
 import { useLearningStore, type DifficultyLevel } from '../../stores/useLearningStore';
+import { QuizStart } from './QuizStart';
 import { GameCompletionSummary } from './GameCompletionSummary';
 import { generateMultipleChoiceQuestion } from './exerciseGenerator';
 import { normalizeText } from '../transcripts/subtitleParser';
@@ -9,6 +10,7 @@ import { RotateCcwIcon, CheckIcon, AlertCircleIcon, ArrowRightIcon } from '../..
 const graphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter() : null;
 
 interface TypingModeProps {
+  firstPlay?: boolean;
   inputRef?: React.RefObject<HTMLInputElement | null>;
   currentCue: SubtitleCue | null;
   allCues: SubtitleCue[];
@@ -26,6 +28,7 @@ interface TypingModeProps {
 }
 
 export const TypingMode: React.FC<TypingModeProps> = ({
+  firstPlay,
   inputRef: externalInputRef,
   currentCue,
   allCues,
@@ -81,15 +84,8 @@ export const TypingMode: React.FC<TypingModeProps> = ({
 
   if (!currentCue || !question || !activeItem) {
     return (
-      <div className="p-8 text-center bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl space-y-4">
-        <p className="text-slate-400">Waiting for a subtitle line to practice typing...</p>
-        <button
-          onClick={onReplayLine}
-          className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl inline-flex items-center gap-2 cursor-pointer"
-        >
-          <RotateCcwIcon className="w-4 h-4" />
-          <span>Replay Line</span>
-        </button>
+      <div className="p-8 text-center bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl">
+        <QuizStart available={!currentCue && allCues.length > 0} onPlay={onReplayLine} />
       </div>
     );
   }
@@ -249,14 +245,16 @@ export const TypingMode: React.FC<TypingModeProps> = ({
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={onReplayLine}
-              className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl inline-flex items-center gap-1.5 cursor-pointer font-medium"
-            >
-              <RotateCcwIcon className="w-3.5 h-3.5" />
-              <span>Replay Audio (F2)</span>
-            </button>
+            {firstPlay ? <QuizStart available onPlay={onReplayLine} /> : (
+              <button
+                type="button"
+                onClick={onReplayLine}
+                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl inline-flex items-center gap-1.5 cursor-pointer font-medium"
+              >
+                <RotateCcwIcon className="w-3.5 h-3.5" />
+                <span>Replay Audio (F2)</span>
+              </button>
+            )}
           </div>
         </div>
       </form>

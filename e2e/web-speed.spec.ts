@@ -35,6 +35,7 @@ test('laptop playback controls stay visible across modes, focus and resume', asy
   await expect(page.locator('h2').filter({ hasText: 'rain falls softly' })).toBeInViewport();
   await rate(0.5).click();
   await button(/^multiple choice$/i).click();
+  await button(/^play first line$/i).click();
   await checkSpeed(0.5);
   await button(/^focus mode$/i).click();
   await checkSpeed(0.5);
@@ -45,5 +46,6 @@ test('laptop playback controls stay visible across modes, focus and resume', asy
   await button(/^home$/i).click();
   await page.reload();
   await button(/^Open /i).first().click();
+  await button(/^play first line$/i).click();
   await checkSpeed(1.5);
 });

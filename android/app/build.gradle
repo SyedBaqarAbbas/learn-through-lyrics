@@ -16,6 +16,13 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+    buildTypes {
+        sideload {
+            // Keep personal installs updatable with the same local key as development builds.
+            signingConfig signingConfigs.debug
+            debuggable false
+        }
+    }
     sourceSets.main.assets.srcDir '../../dist-tv'
 }
 

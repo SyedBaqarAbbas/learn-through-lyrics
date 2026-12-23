@@ -50,7 +50,6 @@ public final class TvActivity extends Activity {
         web.postWebMessage(new WebMessage("ltl", new WebMessagePort[]{channel[1]}), Uri.parse(ORIGIN));
     }
 
-
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);

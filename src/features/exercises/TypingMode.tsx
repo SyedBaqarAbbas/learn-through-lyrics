@@ -7,6 +7,7 @@ import { normalizeText } from '../transcripts/subtitleParser';
 import { RotateCcwIcon, CheckIcon, AlertCircleIcon, ArrowRightIcon } from '../../components/icons';
 
 interface TypingModeProps {
+  inputRef?: React.RefObject<HTMLInputElement | null>;
   currentCue: SubtitleCue | null;
   allCues: SubtitleCue[];
   difficulty: DifficultyLevel;
@@ -21,6 +22,7 @@ interface TypingModeProps {
 }
 
 export const TypingMode: React.FC<TypingModeProps> = ({
+  inputRef: externalInputRef,
   currentCue,
   allCues,
   difficulty,
@@ -36,7 +38,8 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   const [typedInput, setTypedInput] = useState('');
   const [attempts, setAttempts] = useState(0);
   const [revealed, setRevealed] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const localInputRef = useRef<HTMLInputElement>(null);
+  const inputRef = externalInputRef ?? localInputRef;
   const completedCueIds = useLearningStore(state => state.completedCueIds);
   const partialAnswer = useLearningStore(state => state.partialAnswer);
   const question = React.useMemo(() => {
@@ -56,7 +59,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
     setAttempts(0);
     setRevealed(false);
     if (!isAnswered) inputRef.current?.focus();
-  }, [currentCue?.id, difficulty, activeBlankIndex, isAnswered]);
+  }, [currentCue?.id, difficulty, activeBlankIndex, isAnswered, inputRef]);
 
   if (allCues.length > 0 && completedCueIds.size >= allCues.length) {
     return (
@@ -240,7 +243,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
               className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl inline-flex items-center gap-1.5 cursor-pointer font-medium"
             >
               <RotateCcwIcon className="w-3.5 h-3.5" />
-              <span>Replay Audio (R)</span>
+              <span>Replay Audio (F2)</span>
             </button>
           </div>
         </div>

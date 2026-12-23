@@ -15,23 +15,27 @@ vi.mock('./features/video/YouTubePlayer', () => ({ YouTubePlayer: () => null }))
 vi.mock('./tv/Lesson', () => ({ Lesson: () => null }));
 vi.mock('./features/persistence/db', { spy: true });
 
-function library() {
+function library(unreadable = new Set<string>()) {
   useLearningStore.getState().setProject(null);
-  vi.mocked(saveProgress).mockResolvedValue(undefined);
+  vi.mocked(saveProgress).mockClear().mockResolvedValue(undefined);
   const projects = ['done', 'older', 'recent'].map(id => ({
     ...starter, id, title: 'YouTube Video (abcdefghijk)', youtubeVideoId: 'abcdefghijk',
     tracks: [{ ...starter.tracks[0], filename: id + '.csv' }],
   }));
   const questions = mergeShortCues(starter.tracks[0].cues);
   vi.mocked(getAllProjects).mockResolvedValue(projects);
-  vi.mocked(getProgress).mockImplementation(async id => id === starter.id ? undefined : ({
-    projectId: id, mode: 'typing', difficulty: 'expert', currentTimeMs: 0, activeCueIndex: -1,
-    score: 0, totalAttempts: 1, correctAnswers: 0,
-    mistakes: [{ targetWord: 'train', cueText: 'train', incorrectOptions: ['rain'] }],
-    completedCueIds: id === 'done' ? questions.map(c => c.id) : [questions[0].id],
-    partialAnswer: { cueId: questions[1].id, activeBlankIndex: 1, disabledOptions: [] },
-    updatedAt: '2026-01-0' + (id === 'done' ? 3 : id === 'recent' ? 2 : 1),
-  }));
+  vi.mocked(getProgress).mockImplementation(async id => {
+    if (unreadable.has(id)) throw new Error('Progress read failed');
+    if (id === starter.id) return;
+    return {
+      projectId: id, mode: 'typing', difficulty: 'expert', currentTimeMs: 0, activeCueIndex: -1,
+      score: 0, totalAttempts: 1, correctAnswers: 0,
+      mistakes: [{ targetWord: 'train', cueText: 'train', incorrectOptions: ['rain'] }],
+      completedCueIds: id === 'done' ? questions.map(c => c.id) : [questions[0].id],
+      partialAnswer: { cueId: questions[1].id, activeBlankIndex: 1, disabledOptions: [] },
+      updatedAt: '2026-01-0' + (id === 'done' ? 3 : id === 'recent' ? 2 : 1),
+    };
+  });
 }
 
 test('empty Home keeps web search and the focused TV starter', async () => {
@@ -75,5 +79,49 @@ test('TV focuses Continue and resumes the right track via the remote', async () 
   fireEvent.keyDown(window, { key: 'ArrowDown' });
   expect(resume).toHaveFocus();
   fireEvent.click(resume);
+  await vi.waitFor(() => expect(useLearningStore.getState().project?.id).toBe('recent'));
+});
+
+test('Home keeps every lesson and retries an unreadable quiz without saving a fresh attempt', async () => {
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+  window.scrollTo = vi.fn();
+  const unreadable = new Set(['recent']);
+  library(unreadable);
+  const alert = vi.spyOn(window, 'alert').mockImplementation(() => {});
+  try {
+    render(<App/>);
+    const resume = await screen.findByRole('button', { name: /^Continue/ });
+    expect(resume).toHaveTextContent('older.csv');
+    expect(screen.getByRole('button', { name: /^Open done.csv/ })).toBeVisible();
+    expect(screen.getByText('6 cues')).toBeVisible();
+    const retry = screen.getByRole('button', { name: /^Open recent.csv/ });
+    fireEvent.click(retry);
+    await vi.waitFor(() => expect(alert).toHaveBeenCalledWith(expect.stringContaining('saved progress')));
+    expect(useLearningStore.getState().project).toBeNull();
+    expect(saveProgress).not.toHaveBeenCalled();
+
+    unreadable.clear();
+    fireEvent.click(retry);
+    expect(await screen.findByText(/^Blank 2 of /)).toBeVisible();
+    expect(useLearningStore.getState().project?.id).toBe('recent');
+  } finally {
+    alert.mockRestore();
+  }
+});
+
+test('TV keeps Continue available and reports a failed read before opening a lesson', async () => {
+  const unreadable = new Set(['recent']);
+  library(unreadable);
+  render(<TvApp/>);
+  expect(await screen.findByRole('heading', { name: 'older.csv' })).toBeVisible();
+  const retry = screen.getByRole('button', { name: /^recent.csv/ });
+  expect(retry).toHaveTextContent('6 lines');
+  fireEvent.click(retry);
+  expect(await screen.findByRole('alert')).toHaveTextContent('saved progress');
+  expect(useLearningStore.getState().project).toBeNull();
+  expect(saveProgress).not.toHaveBeenCalled();
+
+  unreadable.clear();
+  fireEvent.click(retry);
   await vi.waitFor(() => expect(useLearningStore.getState().project?.id).toBe('recent'));
 });

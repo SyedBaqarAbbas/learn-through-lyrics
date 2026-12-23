@@ -68,7 +68,15 @@ export function TvApp() {
   }, [lesson, remove, screen]);
 
   async function open(project: VideoProject) {
-    const saved = await getProgress(project.id);
+    let saved: TvProgress | undefined;
+    try {
+      saved = await getProgress(project.id);
+    } catch {
+      setError('Could not load saved progress. Select the lesson to try again.');
+      setScreen('home');
+      return;
+    }
+    setError('');
     const store = useLearningStore.getState();
     store.setProject(project);
     store.setMode((saved?.mode || 'watch') as LearningMode);

@@ -30,9 +30,12 @@ export async function homeLibrary(projects: VideoProject[],
   const statuses = new Map<string, HomeStatus>();
   let resume: VideoProject | undefined;
   let latest = '';
-  const records = await Promise.all(projects.map(project => getProgress(project.id)));
+  // A failed preview read must keep the card available for a retry when opened.
+  const records = await Promise.allSettled(projects.map(project => getProgress(project.id)));
   projects.forEach((project, i) => {
-    const saved = records[i];
+    const record = records[i];
+    if (record.status === 'rejected') return;
+    const saved = record.value;
     if (!saved || !project.tracks[0]?.cues.length) return;
     const status = exercise(project, saved);
     if (status?.unfinished && (!resume || saved.updatedAt > latest)) {

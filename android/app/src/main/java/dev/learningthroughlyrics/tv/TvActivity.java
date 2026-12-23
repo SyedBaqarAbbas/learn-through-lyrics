@@ -12,7 +12,9 @@ import android.webkit.WebMessagePort;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.Collections;
 
 public final class TvActivity extends Activity {
     private static final String ORIGIN = "https://dev.learningthroughlyrics.tv";
@@ -21,6 +23,20 @@ public final class TvActivity extends Activity {
     private Transfer transfer;
     private boolean receiving;
     private boolean foreground;
+
+    private static WebResourceResponse musicResponse(Uri uri) {
+        byte[] data;
+        try {
+            data = "/music/search".equals(uri.getPath())
+                    ? MusicClient.search(uri.getQueryParameter("body"))
+                    : MusicClient.lyrics(uri.getQueryParameter("track_name"), uri.getQueryParameter("artist_name"));
+        } catch (IOException e) {
+            data = null;
+        }
+        return new WebResourceResponse("application/json", "UTF-8", data == null ? 502 : 200,
+                data == null ? "Unavailable" : "OK", Collections.singletonMap("Cache-Control", "no-store"),
+                data == null ? null : new ByteArrayInputStream(data));
+    }
 
     private void updateReceiver() {
         if (transfer != null) {
@@ -80,6 +96,13 @@ public final class TvActivity extends Activity {
                 Uri uri = request.getUrl();
                 if (!ORIGIN.equals(uri.getScheme() + "://" + uri.getAuthority())) return null;
                 String path = uri.getPath();
+                // The custom header requires a preflight from a foreign iframe.
+                if (("/music/search".equals(path) || "/music/lyrics".equals(path))
+                        && "GET".equals(request.getMethod())
+                        && request.getRequestHeaders().entrySet().stream().anyMatch(header ->
+                            "X-LTL".equalsIgnoreCase(header.getKey()) && "tv".equals(header.getValue()))) {
+                    return musicResponse(uri);
+                }
                 if (path != null && (path.equals("/tv.html") || path.matches("/assets/[a-zA-Z0-9_.-]+"))) {
                     String mime = path.endsWith(".js") ? "application/javascript"
                             : path.endsWith(".css") ? "text/css" : "text/html";

@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, useCallback, useMemo } from 'react';
 import { PRODUCT_NAME, PRODUCT_FULL_NAME } from './config/branding';
 import { useLearningStore } from './stores/useLearningStore';
-import type { LearningMode, DifficultyLevel } from './stores/useLearningStore';
+import type { LearningMode, DifficultyLevel, RepeatModeState } from './stores/useLearningStore';
 import { ProjectStarter, type ProjectVideo } from './features/music/ProjectStarter';
 import { YouTubePlayer } from './features/video/YouTubePlayer';
 import { SubtitleImportPanel } from './features/transcripts/SubtitleImportPanel';
@@ -196,6 +196,19 @@ export function App() {
     }
   }, [exercise, showPending, exerciseLockedCueId, pendingCue, setExerciseLockedCueId]);
 
+  // Capture the selected line before a clock tick can move the transcript on.
+  const repeatTarget = useRef<SubtitleCue | null>(null);
+  const repeatSeekDeadline = useRef(0);
+  const changeRepeat = useCallback((state: RepeatModeState) => {
+    repeatTarget.current = state.mode === 'off' ? null : getActiveCueState().currentCue;
+    repeatSeekDeadline.current = 0;
+    setRepeatMode(state);
+  }, [getActiveCueState, setRepeatMode]);
+
+  useEffect(() => {
+    if (exercise || view !== 'workspace') changeRepeat({ mode: 'off', count: 0 });
+  }, [exercise, view, changeRepeat]);
+
   useEffect(() => {
     if (view !== 'workspace' || playerState !== 'playing') return;
     const interval = setInterval(() => {
@@ -214,32 +227,28 @@ export function App() {
         }
       }
 
-      setCurrentTimeMs(timeMs);
-      if (!exercise) {
-        // Non-exercise modes: handle repeat mode
-        const currentCue = getActiveCueState().currentCue;
-        if (currentCue && repeatMode.mode !== 'off') {
-          if (timeMs >= currentCue.endMs) {
-            if (repeatMode.mode === 'once') {
-              player.seekTo((currentCue.startMs - CUE_REPLAY_LEAD_IN_MS) / 1000);
-              setRepeatMode({ mode: 'off', count: 0 });
-            } else if (repeatMode.mode === 'three') {
-              if (repeatMode.count > 1) {
-                player.seekTo((currentCue.startMs - CUE_REPLAY_LEAD_IN_MS) / 1000);
-                setRepeatMode({ mode: 'three', count: repeatMode.count - 1 });
-              } else {
-                setRepeatMode({ mode: 'off', count: 0 });
-              }
-            } else if (repeatMode.mode === 'loop') {
-              player.seekTo((currentCue.startMs - CUE_REPLAY_LEAD_IN_MS) / 1000);
-            }
+      const target = repeatTarget.current;
+      if (!exercise && target && repeatMode.mode !== 'off') {
+        if (timeMs >= target.endMs) {
+          // Ignore stale YouTube ticks until the seek actually takes effect.
+          if (performance.now() < repeatSeekDeadline.current) return;
+          const start = Math.max(0, target.startMs - CUE_REPLAY_LEAD_IN_MS);
+          player.seekTo(start / 1000);
+          repeatSeekDeadline.current = player.getCurrentTime() * 1000 >= target.endMs ? performance.now() + 1000 : 0;
+          setCurrentTimeMs(start);
+          if (repeatMode.mode !== 'loop') {
+            if (repeatMode.count <= 1) changeRepeat({ mode: 'off', count: 0 });
+            else setRepeatMode({ ...repeatMode, count: repeatMode.count - 1 });
           }
+          return;
         }
+        repeatSeekDeadline.current = 0;
       }
+      setCurrentTimeMs(timeMs);
     }, 100);
 
     return () => clearInterval(interval);
-  }, [view, playerState, exercise, pendingCue, repeatMode, getActiveCueState, setCurrentTimeMs, setRepeatMode]);
+  }, [view, playerState, exercise, pendingCue, repeatMode, changeRepeat, setCurrentTimeMs, setRepeatMode]);
 
   // Auto-save project progress to IndexedDB
   useEffect(() => {
@@ -262,12 +271,13 @@ export function App() {
   // Navigation handlers
   const handleSeekToCue = (cue: SubtitleCue) => {
     if (exercise || !playerAdapterRef.current) return;
+    changeRepeat({ mode: 'off', count: 0 });
     playerAdapterRef.current.seekTo(cue.startMs / 1000);
     playerAdapterRef.current.play();
   };
 
   const handleReplayLine = (leadInMs: number = 0) => {
-    const cue = exercise ? currentMergedCue ?? pendingCue : getActiveCueState().currentCue;
+    const cue = exercise ? currentMergedCue ?? pendingCue : repeatTarget.current ?? getActiveCueState().currentCue;
     if (!cue || !playerAdapterRef.current) return;
     playerAdapterRef.current.seekTo(Math.max(0, cue.startMs - leadInMs) / 1000);
     playerAdapterRef.current.play();
@@ -726,7 +736,8 @@ export function App() {
                     disableNext={exercise && !canAdvance}
                     repeatState={repeatMode}
                     playbackSpeed={playbackSpeed}
-                    onSetRepeatMode={setRepeatMode}
+                    onSetRepeatMode={changeRepeat}
+                    allowRepeat={!exercise}
                     onReplayLine={handleReplayLine}
                     onPrevLine={handlePrevLine}
                     onNextLine={handleNextLine}

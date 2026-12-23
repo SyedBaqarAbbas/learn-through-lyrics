@@ -170,3 +170,32 @@ test('a single-question replay starts unsolved', async ({ page }) => {
   await page.getByRole('button', { name: /play again/i }).click();
   await expect(option(page, 'sun')).toBeEnabled();
 });
+
+test('repeat stays on the selected line across clock jumps and clears on navigation or quiz entry', async ({ page }) => {
+  await lesson(page);
+  await page.getByRole('button', { name: 'Looping' }).click();
+  await play(page);
+  await at(page, 6.14);
+  await expect.poll(() => page.evaluate(() => window.tvPlayer.time)).toBe(0);
+  await at(page, 13);
+  await expect.poll(() => page.evaluate(() => window.tvPlayer.time)).toBe(0);
+  await page.getByTitle('Next Subtitle', { exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0);
+  await at(page, 7);
+  await expect(page.getByText('2 / 3')).toBeVisible();
+  await page.getByRole('button', { name: 'Repeat 3x' }).click();
+  for (let i = 0; i < 3; i++) {
+    await at(page, 12.1);
+    await expect.poll(() => page.evaluate(() => window.tvPlayer.time)).toBe(5.75);
+    await at(page, 7);
+    await expect(page.getByText('2 / 3')).toBeVisible();
+  }
+  await at(page, 12.1);
+  await expect(page.getByText('3 / 3')).toBeVisible();
+  await page.getByRole('button', { name: 'Looping' }).click();
+  await quiz(page);
+  await expect(page.getByRole('button', { name: 'Looping' })).toHaveCount(0);
+  await expect.poll(() => state(page)).toBe(2);
+  await page.getByRole('button', { name: /karaoke/i }).click();
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0);
+});

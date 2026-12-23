@@ -8,6 +8,7 @@ export const CUE_REPLAY_LEAD_IN_MS = 250;
 interface LineRepeatControlsProps {
   currentCue: SubtitleCue | null;
   repeatState: RepeatModeState;
+  allowRepeat?: boolean;
   playbackSpeed: number;
   onSetRepeatMode: (state: RepeatModeState) => void;
   onReplayLine: (leadInMs?: number) => void;
@@ -20,6 +21,8 @@ interface LineRepeatControlsProps {
 }
 
 export const LineRepeatControls: React.FC<LineRepeatControlsProps> = ({
+  currentCue,
+  allowRepeat = true,
   repeatState,
   playbackSpeed,
   onSetRepeatMode,
@@ -34,62 +37,67 @@ export const LineRepeatControls: React.FC<LineRepeatControlsProps> = ({
   return (
     <div className={`p-4 bg-slate-900/80 border border-slate-800 rounded-2xl shadow-lg flex flex-wrap items-center justify-between gap-3 text-sm ${className}`}>
       {/* Replay Modes */}
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold text-slate-400 flex items-center gap-1.5 mr-1">
-          <RepeatIcon className="w-4 h-4 text-indigo-400" />
-          <span>Line Repeat:</span>
-        </span>
+      {allowRepeat && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-slate-400 flex items-center gap-1.5 mr-1">
+            <RepeatIcon className="w-4 h-4 text-indigo-400" />
+            <span>Line Repeat:</span>
+          </span>
 
-        <button
-          onClick={() => onReplayLine(CUE_REPLAY_LEAD_IN_MS)}
-          className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
-        >
-          <RotateCcwIcon className="w-3.5 h-3.5" />
-          <span>Replay (R)</span>
-        </button>
-
-        <button
-          onClick={() => onSetRepeatMode({ mode: 'once', count: 1 })}
-          className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
-            repeatState.mode === 'once'
-              ? 'bg-indigo-950/80 border-indigo-500 text-indigo-300 font-bold'
-              : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
-          }`}
-        >
-          Repeat 1x
-        </button>
-
-        <button
-          onClick={() => onSetRepeatMode({ mode: 'three', count: 3 })}
-          className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
-            repeatState.mode === 'three'
-              ? 'bg-indigo-950/80 border-indigo-500 text-indigo-300 font-bold'
-              : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
-          }`}
-        >
-          Repeat 3x
-        </button>
-
-        <button
-          onClick={() => onSetRepeatMode({ mode: 'loop', count: Infinity })}
-          className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
-            repeatState.mode === 'loop'
-              ? 'bg-indigo-950/80 border-indigo-500 text-indigo-300 font-bold animate-pulse'
-              : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
-          }`}
-        >
-          Looping
-        </button>
-
-        {repeatState.mode !== 'off' && (
           <button
-            onClick={() => onSetRepeatMode({ mode: 'off', count: 0 })}
-            className="px-2.5 py-1.5 bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 rounded-xl text-xs font-medium transition cursor-pointer"
+            onClick={() => onReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+            className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
           >
-            Stop
+            <RotateCcwIcon className="w-3.5 h-3.5" />
+            <span>Replay (R)</span>
           </button>
-        )}
-      </div>
+
+          <button
+            disabled={!currentCue}
+            onClick={() => onSetRepeatMode({ mode: 'once', count: 1 })}
+            className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
+              repeatState.mode === 'once'
+                ? 'bg-indigo-950/80 border-indigo-500 text-indigo-300 font-bold'
+                : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
+            }`}
+          >
+            Repeat 1x
+          </button>
+
+          <button
+            disabled={!currentCue}
+            onClick={() => onSetRepeatMode({ mode: 'three', count: 3 })}
+            className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
+              repeatState.mode === 'three'
+                ? 'bg-indigo-950/80 border-indigo-500 text-indigo-300 font-bold'
+                : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
+            }`}
+          >
+            Repeat 3x
+          </button>
+
+          <button
+            disabled={!currentCue}
+            onClick={() => onSetRepeatMode({ mode: 'loop', count: Infinity })}
+            className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
+              repeatState.mode === 'loop'
+                ? 'bg-indigo-950/80 border-indigo-500 text-indigo-300 font-bold animate-pulse'
+                : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
+            }`}
+          >
+            Looping
+          </button>
+
+          {repeatState.mode !== 'off' && (
+            <button
+              onClick={() => onSetRepeatMode({ mode: 'off', count: 0 })}
+              className="px-2.5 py-1.5 bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 rounded-xl text-xs font-medium transition cursor-pointer"
+            >
+              Stop
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Prev / Next & Slow Speed Controls */}
       <div className="flex flex-wrap items-center gap-2">

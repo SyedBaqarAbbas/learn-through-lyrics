@@ -89,4 +89,40 @@ describe('Learning Store (Zustand)', () => {
     expect(state.correctAnswers).toBe(1);
     expect(state.completedCueIds.has('c2')).toBe(false);
   });
+
+  it('counts every blank without prematurely completing the question', () => {
+    const store = useLearningStore.getState();
+    store.setProject(dummyProject);
+    const partial = { cueId: 'c1', activeBlankIndex: 1, disabledOptions: [2] };
+    store.recordCorrectBlank();
+    store.setPartialAnswer(partial);
+    store.recordAnswer('c1', false);
+    store.setMode('karaoke');
+    store.setMode('multiple-choice');
+    expect(useLearningStore.getState()).toMatchObject({
+      partialAnswer: partial, totalAttempts: 2, correctAnswers: 1, score: 0, completedCueIds: new Set(),
+    });
+
+    store.recordAnswer('c1', true);
+    expect(useLearningStore.getState()).toMatchObject({
+      partialAnswer: null, totalAttempts: 3, correctAnswers: 2, score: 10, completedCueIds: new Set(['c1']),
+    });
+  });
+
+  it('resets partial blanks and mistakes on restart or a new project', () => {
+    const store = useLearningStore.getState();
+    const partial = { cueId: 'c1', activeBlankIndex: 1, disabledOptions: [2] };
+    store.setPartialAnswer(partial);
+    store.recordMistake('rain', 'rain falls', 'cloud');
+    store.recordMistake('rain', 'rain falls', 'cloud');
+    expect(useLearningStore.getState().mistakes[0].incorrectOptions).toEqual(['cloud', 'cloud']);
+    store.resetProgress();
+    expect(useLearningStore.getState()).toMatchObject({ partialAnswer: null, mistakes: [] });
+    store.setPartialAnswer(partial);
+    store.setDifficulty('expert');
+    expect(useLearningStore.getState().partialAnswer).toBeNull();
+    store.setPartialAnswer(partial);
+    store.setProject(dummyProject);
+    expect(useLearningStore.getState().partialAnswer).toBeNull();
+  });
 });

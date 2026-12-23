@@ -39,9 +39,8 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
   onRestartGame,
   onSwitchMode,
 }) => {
-  const [activeBlankIndex, setActiveBlankIndex] = useState(0);
-  const [solvedBlankIndices, setSolvedBlankIndices] = useState<Set<number>>(new Set());
-  const [disabledOptions, setDisabledOptions] = useState<Set<number>>(new Set());
+  const partialAnswer = useLearningStore((state) => state.partialAnswer);
+  const setPartialAnswer = useLearningStore((state) => state.setPartialAnswer);
   const [announcement, setAnnouncement] = useState('');
 
   const currentTimeMs = useLearningStore((state) => state.currentTimeMs);
@@ -55,15 +54,17 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
   const isAnswered = !!currentCue && completedCueIds.has(currentCue.id);
   const isGameComplete = allCues.length > 0 && completedCueIds.size >= allCues.length;
 
-  // A one-question game can restart without changing the cue ID.
+  const partial = partialAnswer && partialAnswer.cueId === currentCue?.id && question?.items[partialAnswer.activeBlankIndex]
+    ? partialAnswer : null;
+  const activeBlankIndex = isAnswered && question ? question.items.length - 1 : partial?.activeBlankIndex ?? 0;
+  const activeItem = question?.items[activeBlankIndex];
+  const disabledOptions = new Set(partial?.disabledOptions);
+  // Never block the answer if a project came from a backup with different choices.
+  if (activeItem) disabledOptions.delete(activeItem.correctOptionIndex);
+
   useEffect(() => {
-    setActiveBlankIndex(0);
-    setSolvedBlankIndices(new Set());
-    setDisabledOptions(new Set());
     setAnnouncement('');
   }, [currentCue?.id, difficulty, isGameComplete]);
-
-  const activeItem = question?.items?.[activeBlankIndex] || null;
 
   const handleSelectOption = (index: number) => {
     if (isAnswered || disabledOptions.has(index) || !question || !activeItem || !currentCue) return;
@@ -72,13 +73,9 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
     const correct = normalizeText(chosen) === normalizeText(activeItem.targetWord);
 
     if (correct) {
-      const nextSolved = new Set(solvedBlankIndices);
-      nextSolved.add(activeItem.wordIndex);
-      setSolvedBlankIndices(nextSolved);
-      setDisabledOptions(new Set());
-
       if (activeBlankIndex + 1 < question.items.length) {
-        setActiveBlankIndex((prev) => prev + 1);
+        useLearningStore.getState().recordCorrectBlank();
+        setPartialAnswer({ cueId: currentCue.id, activeBlankIndex: activeBlankIndex + 1, disabledOptions: [] });
         setAnnouncement(`Correct! Solve blank ${activeBlankIndex + 2} of ${question.items.length}.`);
       } else {
         setAnnouncement('Correct! You completed the sentence.');
@@ -86,11 +83,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
       }
     } else {
       useLearningStore.getState().recordMistake(activeItem.targetWord, currentCue.text, chosen);
-      setDisabledOptions((prev) => {
-        const next = new Set(prev);
-        next.add(index);
-        return next;
-      });
+      setPartialAnswer({ cueId: currentCue.id, activeBlankIndex, disabledOptions: [...disabledOptions, index] });
       setAnnouncement('Incorrect option! Try another choice.');
       onAnswerSubmit(false);
     }
@@ -185,7 +178,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
         <p className="text-xl sm:text-3xl font-extrabold text-slate-100 leading-relaxed tracking-wide">
           {words.map((word, idx) => {
             const isTarget = question.targetIndices.has(idx);
-            const isSolved = isAnswered || solvedBlankIndices.has(idx);
+            const isSolved = isAnswered || idx < activeItem.wordIndex;
             const isActiveBlank = activeItem.wordIndex === idx;
             const isActivePlaying = idx === activeWordIndex;
 

@@ -1,6 +1,6 @@
 import { openDB } from 'idb';
 import type { DBSchema, IDBPDatabase } from 'idb';
-import type { MistakeRecord } from '../../stores/useLearningStore';
+import type { MistakeRecord, PartialAnswer } from '../../stores/useLearningStore';
 import { subtitleTrackSchema, type VideoProject } from '../../types/transcript';
 import { z } from 'zod';
 
@@ -15,6 +15,8 @@ export interface SavedProjectProgress {
   correctAnswers: number;
   completedCueIds: string[];
   mistakes?: MistakeRecord[];
+  partialAnswer?: PartialAnswer | null;
+  exerciseLockedCueId?: string | null;
   updatedAt: string;
 }
 
@@ -114,7 +116,30 @@ export async function clearAllLocalData(): Promise<void> {
   localStorage.clear();
 }
 
-// Zod Schema for JSON Import/Export Validation
+// Older version 1 exports may have no progress, or just the question totals.
+export const progressSchema = z.object({
+  mode: z.enum(['watch', 'karaoke', 'multiple-choice', 'typing']),
+  difficulty: z.enum(['beginner', 'intermediate', 'advanced', 'expert']),
+  activeCueIndex: z.int().min(-1),
+  currentTimeMs: z.number().nonnegative(),
+  score: z.int().nonnegative(),
+  totalAttempts: z.int().nonnegative(),
+  correctAnswers: z.int().nonnegative(),
+  completedCueIds: z.array(z.string()),
+  mistakes: z.array(z.object({
+    targetWord: z.string(),
+    cueText: z.string(),
+    incorrectOptions: z.array(z.string()),
+  })).optional(),
+  partialAnswer: z.object({
+    cueId: z.string(),
+    activeBlankIndex: z.int().nonnegative(),
+    disabledOptions: z.array(z.int().min(0).max(3)).max(3),
+  }).nullish(),
+  exerciseLockedCueId: z.string().nullish(),
+});
+
+
 export const projectExportSchema = z.object({
   version: z.literal(1),
   exportedAt: z.string(),
@@ -127,16 +152,7 @@ export const projectExportSchema = z.object({
     updatedAt: z.string(),
     tracks: z.array(subtitleTrackSchema),
   }),
-  progress: z.object({
-    mode: z.string(),
-    difficulty: z.string(),
-    activeCueIndex: z.number(),
-    currentTimeMs: z.number(),
-    score: z.number(),
-    totalAttempts: z.number(),
-    correctAnswers: z.number(),
-    completedCueIds: z.array(z.string()),
-  }).optional(),
+  progress: progressSchema.optional(),
 });
 
 /**

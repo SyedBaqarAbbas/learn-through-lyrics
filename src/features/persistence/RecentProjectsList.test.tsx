@@ -31,6 +31,7 @@ describe('RecentProjectsList Component', () => {
         projects={projects}
         onSelectProject={handleSelect}
         onDeleteProject={vi.fn()}
+        onExportProject={vi.fn()}
       />
     );
 

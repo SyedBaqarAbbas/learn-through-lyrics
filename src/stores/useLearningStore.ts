@@ -116,7 +116,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
   },
 
   setActiveTrackId: (trackId) => set({ activeTrackId: trackId }),
-  setMode: (mode) => set({ mode, exerciseLockedCueId: null }),
+  setMode: (mode) => set(state => ({ mode, exerciseLockedCueId: state.partialAnswer?.cueId ?? null })),
   setDifficulty: (difficulty) => set({ difficulty, partialAnswer: null }),
   setSubtitlesVisible: (visible) => set({ subtitlesVisible: visible }),
   setPlaybackSpeed: (speed) => set({ playbackSpeed: speed }),
@@ -228,7 +228,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
       score: 0,
       totalAttempts: 0,
       correctAnswers: 0,
-      activeCueIndex: 0,
+      activeCueIndex: (get().getActiveTrack()?.cues[0]?.startMs ?? 0) > 0 ? -1 : 0,
       exerciseLockedCueId: null,
       currentTimeMs: 0,
       mistakes: [],

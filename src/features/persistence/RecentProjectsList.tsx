@@ -1,12 +1,12 @@
 import React from 'react';
 import type { VideoProject } from '../../types/transcript';
 import { PlayIcon, TrashIcon, DownloadIcon, YoutubeIcon } from '../../components/icons';
-import { exportProjectToJson } from './db';
 
 interface RecentProjectsListProps {
   projects: VideoProject[];
   onSelectProject: (project: VideoProject) => void;
   onDeleteProject: (projectId: string) => void;
+  onExportProject: (project: VideoProject) => void;
   className?: string;
 }
 
@@ -14,22 +14,9 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
   projects,
   onSelectProject,
   onDeleteProject,
+  onExportProject,
   className = '',
 }) => {
-  const handleExportJson = (project: VideoProject, e: React.MouseEvent) => {
-    e.stopPropagation();
-    const jsonStr = exportProjectToJson(project);
-    const blob = new Blob([jsonStr], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `LTL-project-${project.youtubeVideoId}.json`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
-
   if (!projects || projects.length === 0) {
     return null;
   }
@@ -93,7 +80,10 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
 
                   <div className="flex items-center gap-1">
                     <button
-                      onClick={(e) => handleExportJson(proj, e)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onExportProject(proj);
+                      }}
                       className="p-1.5 text-slate-400 hover:text-indigo-300 hover:bg-slate-700/60 rounded-lg transition"
                       title="Export Project JSON"
                     >

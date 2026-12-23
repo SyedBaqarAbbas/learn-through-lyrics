@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { finishClip, mockTvPlayer, openTvLesson } from './tvPlayer';
 
 test.use({ viewport: { width: 960, height: 540 } });
 
@@ -15,7 +16,7 @@ test('opens, plays, moves between lines and returns with the remote', async ({ p
   await press(page, 'Enter');
   await expect(button('Pause')).toBeFocused();
   await expect(page.locator('.now')).toBeVisible();
-  await press(page, 'Enter', 'ArrowRight', 'ArrowRight', 'ArrowRight');
+  await press(page, 'Enter', 'ArrowRight', 'ArrowRight');
   await expect(button('Next line')).toBeFocused();
   await press(page, 'Enter');
   await expect(page.getByText('Line 2 of 6')).toBeVisible();
@@ -24,7 +25,7 @@ test('opens, plays, moves between lines and returns with the remote', async ({ p
   await press(page, 'ArrowRight', 'Enter');
   await expect(page.getByRole('heading', { name: 'Add a lesson' })).toBeVisible();
   await press(page, 'Escape', 'Enter');
-  await expect(page.getByText('Line 1 of 6')).toBeVisible();
+  await expect(page.getByText('Line 2 of 6')).toBeVisible();
 });
 
 test('waits on a quiz line, allows retries and completes the offline lesson', async ({ page }) => {
@@ -42,8 +43,10 @@ test('waits on a quiz line, allows retries and completes the offline lesson', as
   await press(page, 'Enter');
   await expect(page.getByText(/Try again/)).toBeVisible();
   await page.getByRole('button', { name: 'train', exact: true }).click();
-  await expect(page.getByText('10 pts')).toBeVisible();
-  for (const word of ['pink', 'put', 'spread', 'mile', 'slowly']) {
+  await expect(page.getByText('8 pts')).toBeVisible();
+  test.setTimeout(45000);
+  for (const [i, word] of ['pink', 'put', 'spread', 'mile', 'slowly'].entries()) {
+    await expect(page.locator('.exercise')).toContainText('Question ' + (i + 2) + '/6');
     await page.getByRole('button', { name: word, exact: true }).click();
   }
   await expect(page.getByText('Lesson complete')).toBeVisible();
@@ -59,27 +62,13 @@ test('waits on a quiz line, allows retries and completes the offline lesson', as
 });
 
 async function importLesson(page: Page, text: string) {
-  await page.route('https://www.youtube.com/iframe_api', route => route.abort());
-  await page.goto('/tv.html');
-  await expect(page.getByRole('button', { name: 'Open lesson' })).toBeFocused();
-  await page.evaluate(text => {
-    const { port1, port2 } = new MessageChannel();
-    port1.onmessage = ({ data }) => {
-      if (data !== 'start') return;
-      const upload = JSON.stringify({ url: 'abcdefghijk', filename: 'Example.csv', title: 'My video', text });
-      port1.postMessage(JSON.stringify({ upload }));
-    };
-    window.dispatchEvent(new MessageEvent('message', { data: 'ltl', ports: [port2] }));
-  }, text);
-  await press(page, 'ArrowRight', 'Enter');
-  await expect(page.getByRole('button', { name: 'Save and open' })).toBeFocused();
-  await press(page, 'Enter');
-  await expect(page.getByText('Could not connect to YouTube.')).toBeVisible();
+  await mockTvPlayer(page);
+  await openTvLesson(page, text);
 }
 
 test('accepts an incoming project, reopens it from storage and removes it', async ({ page }) => {
   await importLesson(page, 'Start,Duration,Text\n0,3,First line\n3,4,Second line');
-  await press(page, 'ArrowRight', 'ArrowRight', 'ArrowRight', 'Enter');
+  await press(page, 'ArrowRight', 'ArrowRight', 'Enter');
   await expect(page.getByText('Line 2 of 2')).toBeVisible();
   await page.reload();
   const lesson = page.getByRole('button', { name: 'My video 2 lines' });
@@ -99,7 +88,8 @@ test('keeps mistakes from both sides of a mid-quiz reload and after completion',
   const choices = page.locator('.choices button');
   await choices.filter({ hasNotText: /^rain$/ }).first().click();
   await page.getByRole('button', { name: 'rain', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'clouds', exact: true })).toBeVisible();
+  await finishClip(page);
+  await expect(page.locator('.exercise')).toContainText('Question 2/2');
 
   async function reopen() {
     await page.reload();
@@ -108,6 +98,7 @@ test('keeps mistakes from both sides of a mid-quiz reload and after completion',
   await reopen();
   await choices.filter({ hasNotText: /^clouds$/ }).first().click();
   await page.getByRole('button', { name: 'clouds', exact: true }).click();
+  await finishClip(page);
   await expect(page.getByText('Lesson complete')).toBeVisible();
   await reopen();
   await expect(page.locator('.summary')).toContainText('rain');
@@ -115,7 +106,10 @@ test('keeps mistakes from both sides of a mid-quiz reload and after completion',
   await page.getByRole('button', { name: 'Practice again' }).click();
   await expect(page.getByText('0 pts')).toBeVisible();
   await page.getByRole('button', { name: 'rain', exact: true }).click();
+  await finishClip(page);
+  await expect(page.locator('.exercise')).toContainText('Question 2/2');
   await page.getByRole('button', { name: 'clouds', exact: true }).click();
+  await finishClip(page);
   await expect(page.getByText('Flawless Victory!')).toBeVisible();
   await expect(page.locator('.summary')).not.toContainText('rain');
   await expect(page.locator('.summary')).not.toContainText('clouds');
@@ -134,12 +128,13 @@ test('groups wrong guesses by word and scrolls the full review with the D-pad', 
   for (const word of words) {
     await submit('second guess');
     await submit(word);
+    await finishClip(page);
   }
   const review = page.getByRole('region', { name: 'Missed words' });
   await expect(review).toBeFocused();
   await expect(review.getByRole('article')).toHaveCount(5);
   await expect(review.getByRole('article').first().locator('s')).toHaveText(['first guess', 'second guess']);
-  await expect(page.locator('.result dd')).toHaveText(['42', '45%', '5 / 5', '6']);
+  await expect(page.locator('.result dd')).toHaveText(['38', '45%', '5 / 5', '6']);
   await expect(review.getByText('red', { exact: true }).first()).not.toBeInViewport();
   await press(page, 'ArrowDown', 'ArrowDown', 'ArrowDown');
   await expect(review.getByText('red', { exact: true }).first()).toBeInViewport({ ratio: 1 });

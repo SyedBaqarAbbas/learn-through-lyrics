@@ -1,0 +1,156 @@
+import { expect, test, type Page } from '@playwright/test';
+import { finishClip, mockTvPlayer, openTvLesson } from './tvPlayer';
+
+test.use({ viewport: { width: 960, height: 540 } });
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const question = (page: Page) => page.locator('.exercise .eyebrow').first();
+const level = (page: Page) => page.locator('.controls button').last();
+const lyrics = 'Start,Duration,Text\n0,6,alpha beta gamma delta\n6,6,clouds';
+
+async function quiz(page: Page, text?: string) {
+  await mockTvPlayer(page);
+  await openTvLesson(page, text);
+  await button(page, 'Quiz').click();
+  await expect(page.locator('.choices button').first()).toBeFocused();
+}
+
+async function advanceRemote(page: Page) {
+  await page.evaluate(() => { window.tvMedia?.('next'); window.tvMedia?.('previous'); });
+}
+
+test('every blank is locked during playback, after a miss and at the automatic pause', async ({ page }) => {
+  await quiz(page, lyrics);
+  for (let i = 0; i < 3; i++) await level(page).click();
+  await expect(button(page, 'Next line')).toBeDisabled();
+  await expect(button(page, 'Previous line')).toBeDisabled();
+  await advanceRemote(page);
+  await expect(question(page)).toHaveText('Question 1/2 · Blank 1/4');
+  await button(page, 'beta').click();
+  await advanceRemote(page);
+  await expect(button(page, 'beta')).toBeDisabled();
+  await expect(page.locator('.choices button:focus')).toBeEnabled();
+  await button(page, 'Replay').click();
+  await expect(button(page, 'beta')).toBeDisabled();
+  await button(page, 'alpha').click();
+  await expect(button(page, 'Pause')).toBeVisible();
+  await advanceRemote(page);
+  await expect(question(page)).toHaveText('Question 1/2 · Blank 2/4');
+  await finishClip(page);
+  await expect(button(page, 'Play')).toBeVisible();
+  await advanceRemote(page);
+  await expect(question(page)).toHaveText('Question 1/2 · Blank 2/4');
+  for (const w of ['beta', 'gamma', 'delta']) await button(page, w).click();
+  await expect(question(page)).toHaveText('Question 2/2 · Blank 1/1');
+  await advanceRemote(page);
+  await expect(question(page)).toHaveText('Question 2/2 · Blank 1/1');
+  await expect(page.getByText('38 pts')).toBeVisible();
+});
+
+test('rapid OK cannot submit another answer or restart a completed round', async ({ page }) => {
+  await quiz(page);
+  for (const [i, word] of ['rain', 'clouds'].entries()) {
+    await expect(question(page)).toContainText('Question ' + (i + 1) + '/2');
+    await button(page, word).focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('status')).toHaveText('Correct!');
+    await page.waitForTimeout(550);
+    await expect(question(page)).toContainText('Question ' + (i + 1) + '/2');
+    await finishClip(page);
+  }
+  await expect(page.locator('.summary dd')).toHaveText(['20', '100%', '2 / 2', '0']);
+  await expect(button(page, 'Practice again')).toBeFocused();
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(question(page)).toContainText('Question 1/2');
+});
+
+test('returning from other modes or a reload restores the exact question and rejected answers', async ({ page }) => {
+  await quiz(page, lyrics);
+  for (let i = 0; i < 3; i++) await level(page).click();
+  await button(page, 'alpha').click();
+  await button(page, 'gamma').click();
+  await button(page, 'Watch').click();
+  await button(page, 'Next line').click();
+  await expect(page.getByText('Line 2 of 2')).toBeVisible();
+  await button(page, 'Type').click();
+  await expect(question(page)).toHaveText('Question 1/2 · Blank 1/1');
+  await expect(page.getByText('0 pts')).toBeVisible();
+  await button(page, 'Quiz').click();
+  for (let i = 0; i < 2; i++) {
+    await expect(question(page)).toHaveText('Question 1/2 · Blank 2/4');
+    await expect(button(page, 'gamma')).toBeDisabled();
+    await expect(page.getByText('8 pts')).toBeVisible();
+    if (i === 0) {
+      await page.reload();
+      await page.locator('.project').click();
+    }
+  }
+  await button(page, 'beta').click();
+  await expect(page.getByText('18 pts')).toBeVisible();
+});
+
+test('finishing Type never completes Quiz, even after closing the lesson', async ({ page }) => {
+  await quiz(page, 'Start,Duration,Text\n0,6,rain');
+  await button(page, 'Type').click();
+  await finishClip(page);
+  const input = page.getByPlaceholder('Missing word');
+  await input.fill('rain');
+  await input.press('Enter');
+  await expect(page.locator('.summary')).toBeVisible();
+  await button(page, 'Done').click();
+  await page.locator('.project').click();
+  await expect(page.locator('.summary')).toBeVisible();
+  await button(page, 'Quiz').click();
+  await expect(button(page, 'rain')).toBeEnabled();
+  await expect(page.getByText('0 pts')).toBeVisible();
+  await button(page, 'Type').click();
+  await expect(page.locator('.summary')).toBeVisible();
+});
+
+test('difficulty changes require confirmation after an attempt, Back and Cancel keep progress', async ({ page }) => {
+  await quiz(page);
+  await button(page, 'rain').click();
+  await finishClip(page);
+  await expect(question(page)).toContainText('Question 2/2');
+  for (const key of ['Escape', 'Enter']) {
+    await level(page).click();
+    await expect(button(page, 'Cancel')).toBeFocused();
+    await page.keyboard.press(key);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(level(page)).toBeFocused();
+    await expect(question(page)).toContainText('Question 2/2');
+    await expect(page.getByText('10 pts')).toBeVisible();
+  }
+  await level(page).click();
+  await page.keyboard.press('ArrowRight');
+  await expect(button(page, 'Restart round')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(level(page)).toHaveText('intermediate');
+  await expect(question(page)).toContainText('Question 1/2');
+  await expect(page.getByText('0 pts')).toBeVisible();
+});
+
+test('early video end replays the current question instead of returning to zero', async ({ page }) => {
+  await quiz(page);
+  await button(page, 'rain').click();
+  await finishClip(page);
+  await expect(question(page)).toContainText('Question 2/2');
+  await page.evaluate(() => { window.tvPlayer.duration = 10; window.tvPlayer.time = 10; window.tvPlayer.signal(0); });
+  await button(page, 'Play').click();
+  await expect.poll(() => page.evaluate(() => window.tvPlayer.time)).toBe(6);
+  await expect(question(page)).toContainText('Question 2/2');
+});
+
+test('simultaneous cues start in order and resume on the correct unfinished ID', async ({ page }) => {
+  await quiz(page, 'Start,Duration,Text\n0,6,rain\n0,6,clouds');
+  await expect(question(page)).toContainText('Question 1/2');
+  await button(page, 'rain').click();
+  await finishClip(page);
+  await expect(question(page)).toContainText('Question 2/2');
+  await page.reload();
+  await page.locator('.project').click();
+  await expect(question(page)).toContainText('Question 2/2');
+  await expect(page.getByText('10 pts')).toBeVisible();
+});

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeText } from '../transcripts/subtitleParser';
-import { cleanTargetWord, generateMultipleChoiceQuestion } from './exerciseGenerator';
+import { cleanTargetWord, generateMultipleChoiceQuestion, prepareQuizCues } from './exerciseGenerator';
 
 function exercise(text: string) {
   const cue = { id: 'test', index: 0, startMs: 0, endMs: 6000, text, normalizedText: normalizeText(text) };
@@ -40,5 +40,46 @@ describe('quiz vocabulary', () => {
     const [item] = exercise('բարեւ');
     expect(new Set(item.options).size).toBe(4);
     expect(item.options.every(word => /^\p{Script=Armenian}+$/u.test(word))).toBe(true);
+  });
+});
+
+describe('web quiz opening', () => {
+  function lesson(lines: string[]) {
+    const cues = lines.map((text, index) => ({
+      id: String(index), index, text, normalizedText: normalizeText(text),
+      startMs: index * 6000, endMs: (index + 1) * 6000,
+    }));
+    return prepareQuizCues(cues, 'Mi canción — Luna Norte');
+  }
+
+  it('starts with Spanish vocabulary after a mixed-language intro', () => {
+    const cues = lesson(['¡Ay!', 'Oh-oh, oh, oh', 'Yeah!', 'Go!', 'Luna Norte', 'Oh oh DJ Sol yeah',
+      'Ay, Luna Norte, la noche empieza aquí contigo']);
+    for (const seed of [1, 12345, 98765]) {
+      const question = generateMultipleChoiceQuestion(cues[0], cues, 'intermediate', seed)!;
+      expect(question.items.map(item => item.targetWord)).toEqual(
+        [expect.stringMatching(/^(noche|empieza|aquí|contigo)$/), expect.stringMatching(/^(noche|empieza|aquí|contigo)$/)]
+      );
+      expect(question.maskedText).toContain('la ');
+      expect(cues[0].startMs).toBe(36000);
+    }
+  });
+
+  it('keeps meaningful short opening lines in the saved question sequence', () => {
+    expect(lesson(['rain', 'clouds gather']).map(cue => cue.id)).toEqual(['0', '1']);
+    expect(lesson(['Oh', 'rain', 'clouds gather']).map(cue => cue.id)).toEqual(['1', '2']);
+  });
+
+  it('includes scarce vocabulary even when the line needs more blanks', () => {
+    const cues = lesson(['Oh oh oh oh oh oh mi corazón']);
+    const question = generateMultipleChoiceQuestion(cues[0], cues, 'intermediate', 1)!;
+    expect(question.items).toHaveLength(2);
+    expect(question.targetIndices.has(7)).toBe(true);
+  });
+
+  it('keeps short cues playable when there is no richer line', () => {
+    const cues = lesson(['Ay', 'Oh', 'Go']);
+    expect(cues).toHaveLength(3);
+    expect(generateMultipleChoiceQuestion(cues[0], cues, 'intermediate')?.targetWord).toBe('Ay');
   });
 });

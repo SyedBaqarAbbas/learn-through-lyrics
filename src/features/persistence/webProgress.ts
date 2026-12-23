@@ -1,22 +1,20 @@
-import { useLearningStore } from '../../stores/useLearningStore';
-import type { VideoProject } from '../../types/transcript';
-import { generateMultipleChoiceQuestion } from '../exercises/exerciseGenerator';
+import { useLearningStore, type DifficultyLevel } from '../../stores/useLearningStore';
+import type { SubtitleCue, VideoProject } from '../../types/transcript';
+import { generateMultipleChoiceQuestion, prepareQuizCues } from '../exercises/exerciseGenerator';
 import { mergeShortCues } from '../exercises/mergeShortCues';
 import { exerciseStatus } from './home';
 import { progressSchema, type SavedProjectProgress } from './db';
 
 function exercisePosition(project: VideoProject, progress: ReturnType<typeof progressSchema.parse>) {
-  const { completedCueIds, partialAnswer, difficulty } = progress;
-  const cues = mergeShortCues(project.tracks[0]?.cues ?? []);
+  const { completedCueIds, difficulty } = progress;
+  const cues = prepareQuizCues(project.tracks[0]?.cues ?? [], project.title, project.tracks[0]?.languageCode);
   const ids = new Set(cues.map(cue => cue.id));
   const completed = new Set(completedCueIds.filter(id => ids.has(id)));
   const index = cues.findIndex(cue => !completed.has(cue.id));
   const pending = cues[index];
   // Match the merged question and blank, independent of the playback clock.
   // A stale backup should never leave the learner on a nonexistent blank.
-  const partial = pending && partialAnswer?.cueId === pending.id &&
-    generateMultipleChoiceQuestion(pending, cues, difficulty, useLearningStore.getState().exerciseSeed, project.tracks[0]?.languageCode)?.items[partialAnswer.activeBlankIndex]
-    ? partialAnswer : null;
+  const partial = restorePartialAnswer(progress, project, cues, pending, difficulty);
 
   return { completed, pending, partial, index, total: cues.length };
 }
@@ -28,6 +26,42 @@ export function webExercise(project: VideoProject, saved: SavedProjectProgress) 
   const { index, total, partial } = exercisePosition(project, progress.data);
   return exerciseStatus(saved.mode === 'multiple-choice' ? 'Multiple Choice' : 'Typing',
     index, total, partial?.activeBlankIndex ?? 0, saved.mistakes?.length ?? 0);
+}
+
+// Unversioned saves used every merged cue and sampled all words equally.
+const QUIZ_VERSION = 2;
+
+function restorePartialAnswer(
+  progress: ReturnType<typeof progressSchema.parse>,
+  project: VideoProject,
+  cues: SubtitleCue[],
+  pending: SubtitleCue | undefined,
+  difficulty: DifficultyLevel,
+) {
+  const { partialAnswer, quizVersion } = progress;
+  if (!pending || partialAnswer?.cueId !== pending.id) return null;
+
+  const { activeBlankIndex, disabledOptions } = partialAnswer;
+  const seed = useLearningStore.getState().exerciseSeed;
+  const items = generateMultipleChoiceQuestion(pending, cues, difficulty, seed, project.tracks[0]?.languageCode)?.items;
+  if (!items?.[activeBlankIndex]) return null;
+  if (quizVersion === QUIZ_VERSION) return partialAnswer;
+  if (quizVersion !== undefined) return null;
+
+  // A matching cue ID doesn't imply that the learner solved the same words.
+  const legacyCues = mergeShortCues(project.tracks[0]?.cues ?? []);
+  const legacyCue = legacyCues.find(cue => cue.id === pending.id);
+  const previous = legacyCue && generateMultipleChoiceQuestion(legacyCue, legacyCues, difficulty, seed)?.items;
+  if (!previous?.[activeBlankIndex]) return null;
+  for (let i = 0; i <= activeBlankIndex; i++) {
+    if (previous[i].wordIndex !== items[i].wordIndex || previous[i].targetWord !== items[i].targetWord) return null;
+  }
+
+  // Skipping an intro can change the distractors even if the blanks match.
+  const active = items[activeBlankIndex];
+  const rejected = disabledOptions.map(index => active.options.indexOf(previous[activeBlankIndex].options[index]))
+    .filter(index => index >= 0 && index !== active.correctOptionIndex);
+  return { ...partialAnswer, disabledOptions: rejected };
 }
 
 export function captureProgress(): SavedProjectProgress | undefined {
@@ -45,6 +79,7 @@ export function captureProgress(): SavedProjectProgress | undefined {
     correctAnswers: state.correctAnswers,
     completedCueIds: [...state.completedCueIds],
     mistakes: state.mistakes,
+    quizVersion: QUIZ_VERSION,
     partialAnswer: state.partialAnswer,
     exerciseLockedCueId: state.exerciseLockedCueId,
     updatedAt: new Date().toISOString(),

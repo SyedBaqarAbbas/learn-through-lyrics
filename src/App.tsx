@@ -12,7 +12,7 @@ import { KaraokeMode } from './features/exercises/KaraokeMode';
 import { MultipleChoiceMode } from './features/exercises/MultipleChoiceMode';
 import { TypingMode } from './features/exercises/TypingMode';
 import { LineRepeatControls, CUE_REPLAY_LEAD_IN_MS } from './features/exercises/LineRepeatControls';
-import { mergeShortCues } from './features/exercises/mergeShortCues';
+import { prepareQuizCues } from './features/exercises/exerciseGenerator';
 import { RestoreDialog, type Snapshot } from './features/persistence/RestoreDialog';
 import { RecentProjectsList } from './features/persistence/RecentProjectsList';
 import type { VideoPlayerAdapter } from './types/player';
@@ -223,7 +223,7 @@ export function App() {
   const activeTrack = getActiveTrack();
   const { currentCue, previousCue, nextCue } = getActiveCueState();
   const exercise = mode === 'multiple-choice' || mode === 'typing';
-  const mergedCues = useMemo(() => mergeShortCues(activeTrack?.cues ?? []), [activeTrack]);
+  const mergedCues = useMemo(() => prepareQuizCues(activeTrack?.cues ?? [], project?.title, activeTrack?.languageCode), [activeTrack, project?.title]);
 
   // Only a completed answer can move the stop point. Clock jumps, replay
   // lead-in and switching out of Watch must never replace an open question.

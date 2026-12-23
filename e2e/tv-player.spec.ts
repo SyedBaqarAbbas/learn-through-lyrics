@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { mockTvPlayer, openTvLesson } from './tvPlayer';
+import { finishClip, mockTvPlayer, openTvLesson } from './tvPlayer';
 
 test.use({ viewport: { width: 960, height: 540 } });
 
@@ -11,7 +11,8 @@ test('retry creates a new player after an embedding error', async ({ page }) => 
   await page.evaluate(() => window.tvPlayer.fail(150));
   await expect(page.getByText(/disabled embedding/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Text only' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Retry' }).click();
+  await expect(page.getByRole('button', { name: 'Retry' })).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.getByText(/disabled embedding/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.tvPlayer.getPlayerState())).toBe(1);
@@ -38,4 +39,66 @@ test('retry refetches the API after both a timeout and a connection error', asyn
   await retry.click();
   await expect.poll(() => requests).toBe(3);
   await expect(retry).toBeEnabled();
+});
+
+test('a failed quiz requires explicit text practice and labels the result', async ({ page }) => {
+  await page.route('https://www.youtube.com/iframe_api', route => route.abort());
+  await openTvLesson(page);
+  await page.getByRole('button', { name: 'Quiz', exact: true }).click();
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await expect(button('Retry')).toBeFocused();
+  await expect(button('rain')).toBeDisabled();
+  await expect(page.locator('.choices button:enabled')).toHaveCount(0);
+  await page.keyboard.press('ArrowRight');
+  await expect(button('Text only')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await button('rain').click();
+  await button('clouds').click();
+  await expect(page.locator('.summary .eyebrow')).toContainText(/text only/i);
+});
+
+test('retry resumes an interrupted quiz at the same unanswered lyric', async ({ page }) => {
+  await mockTvPlayer(page);
+  await openTvLesson(page);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Quiz').click();
+  await button('rain').click();
+  await finishClip(page);
+  await expect(button('clouds')).toBeEnabled();
+  await page.evaluate(() => window.tvPlayer.fail(5));
+  await expect(button('Retry')).toBeFocused();
+  await expect(button('clouds')).toBeDisabled();
+  await page.keyboard.press('Enter');
+  await expect(button('clouds')).toBeEnabled();
+  await expect(button('Pause')).toBeVisible();
+  expect(await page.evaluate(() => window.tvPlayer.time)).toBe(6);
+  await button('clouds').click();
+  await finishClip(page);
+  await expect(page.locator('.summary .eyebrow')).toContainText(/lesson complete/i);
+  await expect(page.locator('.summary .eyebrow')).not.toContainText(/text only/i);
+});
+
+test('late iframe callbacks cannot bypass the timeout or an Android pause during retry', async ({ page }) => {
+  await page.clock.install();
+  await mockTvPlayer(page, false);
+  await openTvLesson(page);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Quiz').click();
+  await page.clock.fastForward(16000);
+  await expect(button('Retry')).toBeFocused();
+  await page.evaluate(() => {
+    window.tvPlayer.ready();
+    window.tvPlayer.signal(1);
+  });
+  await expect(button('rain')).toBeDisabled();
+  await button('Retry').click();
+  await expect.poll(() => page.evaluate(() => window.tvPlayer.calls)).toEqual([]);
+  await page.evaluate(() => {
+    window.tvMedia?.('pause');
+    window.tvPlayer.ready();
+  });
+  await expect.poll(() => page.evaluate(() => window.tvPlayer.calls)).toEqual(['pause']);
+  await expect(button('rain')).toBeDisabled();
+  await button('Play').click();
+  await expect(button('rain')).toBeEnabled();
 });

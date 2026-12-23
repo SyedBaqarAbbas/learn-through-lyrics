@@ -69,7 +69,7 @@ export function Media({ videoId, ready, state, onTextOnly }: Props) {
 
   const canPractice = !!onTextOnly;
   useEffect(() => {
-    if (failure && canPractice) retry.current?.focus();
+    if (failure) retry.current?.focus();
   }, [failure, canPractice]);
 
   if (failure) return <div className="failure">

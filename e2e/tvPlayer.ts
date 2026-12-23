@@ -8,6 +8,7 @@ declare global {
       duration: number;
       rate: number;
       calls: (string | number)[];
+      ready(): void;
       signal(state: number): void;
       fail(code: number): void;
     };
@@ -16,8 +17,8 @@ declare global {
 
 // Run the real iframe adapter without network access. Tests control playback
 // time explicitly so the cue boundary never races the remote key presses.
-export async function mockTvPlayer(page: Page) {
-  await page.addInitScript(() => {
+export async function mockTvPlayer(page: Page, autoReady = true) {
+  await page.addInitScript(autoReady => {
     const PlayerState = { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 };
     class Player implements YTPlayer {
       time = 0;
@@ -29,8 +30,9 @@ export async function mockTvPlayer(page: Page) {
       constructor(_element: unknown, options: YTPlayerOptions) {
         this.events = options.events;
         window.tvPlayer = this;
-        queueMicrotask(() => this.events?.onReady?.({ target: this }));
+        if (autoReady) queueMicrotask(() => this.ready());
       }
+      ready() { this.events?.onReady?.({ target: this }); }
       signal(data: number) {
         this.state = data;
         this.events?.onStateChange?.({ target: this, data });
@@ -49,7 +51,7 @@ export async function mockTvPlayer(page: Page) {
       destroy() { this.calls.push('destroy'); }
     }
     window.YT = { PlayerState, Player };
-  });
+  }, autoReady);
 }
 
 export async function finishClip(page: Page) {

@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { song } from './musicFixture';
+import { song, track } from './musicFixture';
+import { mockTvPlayer } from './tvPlayer';
 
 test.beforeEach(async ({ page }) => {
-  await page.route('https://www.youtube.com/iframe_api', route => route.abort());
+  await mockTvPlayer(page);
   await page.route('https://*.ytimg.com/**', route => route.abort());
   await page.route('https://img.youtube.com/**', route => route.abort());
   await page.goto('/');
@@ -48,4 +49,76 @@ test('keyboard users can return Home and open saved lessons independently of exp
   await expect(open).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByText('Synchronized Subtitles')).toBeVisible();
+});
+
+test('Cancel and browser Back restore the selected result, filter, query, scroll and focus', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 680 });
+  let searches = 0;
+  const songs = Array.from({ length: 8 }, (_, index) => ({
+    ...song, videoId: 'abcdefghij' + index, title: 'Version ' + index,
+  }));
+  await page.route('**/api/music/search?*', route => {
+    searches++;
+    return route.fulfill({ json: songs });
+  });
+  await page.route('**/api/music/lyrics?*', route => route.fulfill({ json: null }));
+  const videos = page.getByRole('button', { name: 'Videos' });
+  await videos.click();
+  const input = page.getByRole('searchbox');
+  await input.fill('Example');
+  await input.press('Enter');
+  await page.getByRole('button', { name: /Version 7/ }).click();
+  const manual = page.getByRole('button', { name: 'Import subtitles for this video' });
+  await manual.focus();
+  await manual.scrollIntoViewIfNeeded();
+  const top = await page.evaluate(() => window.scrollY);
+  expect(top).toBeGreaterThan(0);
+  for (const method of ['cancel', 'back']) {
+    await manual.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Import Subtitles for Learning' })).toBeInViewport();
+    if (method === 'cancel') await page.getByRole('button', { name: 'Cancel' }).click();
+    else await page.goBack();
+    await expect(videos).toHaveAttribute('aria-pressed', 'true');
+    await expect(input).toHaveValue('Example');
+    await expect(manual).toBeFocused();
+    await expect(manual).toBeInViewport();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(top);
+  }
+  expect(searches).toBe(1);
+});
+
+test('Back returns from nested imports and focus mode without leaving the site', async ({ page }) => {
+  await page.getByRole('searchbox').fill('https://youtu.be/' + song.videoId);
+  await page.getByRole('button', { name: 'Start Learning' }).click();
+  await page.locator('input[accept*=".csv"]').setInputFiles({
+    name: 'weather.csv', mimeType: 'text/csv', buffer: Buffer.from('Start,Duration,Text\n0,6,rain falls'),
+  });
+  const lesson = page.getByText('Synchronized Subtitles');
+  await expect(lesson).toBeVisible();
+  await page.getByRole('button', { name: 'Import Subtitles' }).click();
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
+  await page.goBack();
+  await expect(lesson).toBeVisible();
+  await page.getByRole('button', { name: 'Focus Mode', exact: true }).click();
+  await expect(page.getByRole('button', { name: /Exit Focus Mode/ })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: /Master Any Language/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Home' })).toBeEnabled();
+  await page.goForward();
+  await expect(lesson).toBeVisible();
+});
+
+test('returning to results after opening a lesson leaves the original song usable', async ({ page }) => {
+  await page.route('**/api/music/search?*', route => route.fulfill({ json: [song] }));
+  await page.route('**/api/music/lyrics?*', route => route.fulfill({ json: track }));
+  const input = page.getByRole('searchbox');
+  await input.fill('Test Song');
+  await input.press('Enter');
+  const result = page.getByRole('button', { name: /^Test Song/ });
+  await result.click();
+  await expect(page.getByText('Synchronized Subtitles')).toBeVisible();
+  await page.goBack();
+  await expect(result).toBeEnabled();
+  await expect(page.getByText('Finding synced lyrics…')).toHaveCount(0);
+  await expect(input).toHaveValue('Test Song');
 });

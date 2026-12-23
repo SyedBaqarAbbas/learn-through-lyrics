@@ -22,7 +22,14 @@ export function MusicSearch({ apiUrl, onImportLink, onSelect }: MusicSearchProps
   const isLink = /^(?:[a-z]+:\/\/|www\.|(?:m\.)?(?:youtube(?:-nocookie)?\.com|youtu\.be)(?:[/?#]|$))/i.test(query.trim());
   const request = useRef<AbortController | null>(null);
 
-  useEffect(() => () => request.current?.abort(), []);
+  useEffect(() => {
+    // Returning to a preserved search must not leave a canceled lookup spinning.
+    if (request.current?.signal.aborted) {
+      setSearching(false);
+      setSelection(previous => previous?.error ? previous : null);
+    }
+    return () => request.current?.abort();
+  }, []);
 
   function startRequest() {
     request.current?.abort();

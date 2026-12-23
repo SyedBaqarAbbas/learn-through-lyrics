@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState, useCallback, useMemo } from 'react';
+import { Activity, useEffect, useEffectEvent, useRef, useState, useCallback, useMemo } from 'react';
 import { PRODUCT_NAME, PRODUCT_FULL_NAME } from './config/branding';
 import { useLearningStore } from './stores/useLearningStore';
 import type { LearningMode, DifficultyLevel } from './stores/useLearningStore';
@@ -38,11 +38,9 @@ import {
   AlertTriangleIcon,
   ExternalLinkIcon,
 } from './components/icons';
-
-type ViewMode = 'home' | 'import' | 'workspace';
+import { useLessonNavigation } from './useLessonNavigation';
 
 export function App() {
-  const [view, setView] = useState<ViewMode>('home');
   const [pendingVideo, setPendingVideo] = useState<ProjectVideo | null>(null);
   const [recentProjects, setRecentProjects] = useState<VideoProject[]>([]);
   const [isFocusMode, setIsFocusMode] = useState<boolean>(false);
@@ -82,6 +80,7 @@ export function App() {
     getActiveCueState,
     setExerciseLockedCueId,
   } = useLearningStore();
+  const [view, setView] = useLessonNavigation(Boolean(project));
 
   // Load saved projects on initial render
   const refreshProjects = useCallback(async () => {
@@ -97,9 +96,14 @@ export function App() {
     refreshProjects();
   }, [refreshProjects]);
 
-  // Opening a result further down the list should still reveal the player.
+  // Browser navigation can leave a lesson with an overlay open.
   useEffect(() => {
-    window.scrollTo(0, 0);
+    if (view !== 'workspace') {
+      setIsFocusMode(false);
+      setShowDifficultyConfirmModal(false);
+      setPendingDifficulty(null);
+    }
+    setIsCopyrightModalOpen(false);
   }, [view]);
 
   const startImport = (video: ProjectVideo) => {
@@ -506,8 +510,8 @@ export function App() {
 
       {/* Main Content Area */}
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
-        {/* VIEW 1: HOME */}
-        {view === 'home' && (
+        {/* Keep the search form and results ready for Cancel and browser Back. */}
+        <Activity mode={view === 'home' ? 'visible' : 'hidden'}>
           <div className="space-y-12 py-8">
             <div className="text-center space-y-4 max-w-3xl mx-auto">
               <h1 className="text-3xl sm:text-5xl font-black text-slate-100 tracking-tight leading-tight">
@@ -522,12 +526,12 @@ export function App() {
 
             {/* Recent Projects Section */}
             <RecentProjectsList
-              projects={recentProjects}
+              projects={view === 'home' ? recentProjects : []}
               onSelectProject={handleSelectRecentProject}
               onDeleteProject={handleDeleteProject}
             />
           </div>
-        )}
+        </Activity>
 
         {/* VIEW 2: IMPORT SUBTITLES */}
         {view === 'import' && pendingVideo && (
@@ -535,7 +539,7 @@ export function App() {
             <SubtitleImportPanel
               youtubeUrl={pendingVideo.youtubeUrl}
               onTrackImported={track => createProject(pendingVideo, track)}
-              onCancel={() => setView(pendingVideo === project ? 'workspace' : 'home')}
+              onCancel={() => window.history.back()}
             />
 
             <LegalDisclaimerBanner onOpenNoticeModal={() => setIsCopyrightModalOpen(true)} compact />

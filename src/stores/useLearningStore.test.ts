@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useLearningStore } from './useLearningStore';
-import { VideoProject } from '../types/transcript';
+import type { VideoProject } from '../types/transcript';
 
 describe('Learning Store (Zustand)', () => {
   const dummyProject: VideoProject = {
@@ -43,6 +43,22 @@ describe('Learning Store (Zustand)', () => {
     expect(state.project?.id).toBe('proj-1');
     expect(state.activeTrackId).toBe('track-1');
     expect(state.getActiveTrack()?.languageName).toBe('English');
+  });
+
+  it('starts each project before its first timestamp without carrying over playback or an exercise lock', () => {
+    const store = useLearningStore.getState();
+    store.setExerciseLockedCueId('previous-song');
+    store.setRepeatMode({ mode: 'once', count: 1 });
+    store.setPlayerState('playing');
+    store.setProject(dummyProject);
+
+    const fresh = useLearningStore.getState();
+    expect(fresh.playerState).toBe('unstarted');
+    expect(fresh.repeatMode.mode).toBe('off');
+    expect(fresh.exerciseLockedCueId).toBeNull();
+    expect(fresh.getActiveCueState().currentCue).toBeNull();
+    fresh.setCurrentTimeMs(1000);
+    expect(fresh.getActiveCueState().currentCue?.id).toBe('c1');
   });
 
   it('updates active cue index based on current time', () => {

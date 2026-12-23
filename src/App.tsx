@@ -790,7 +790,7 @@ export function App() {
                       <span>Synchronized Subtitles</span>
                     </h3>
                     <span className="text-xs text-slate-400 font-mono">
-                      {activeCueIndex >= 0 ? `${activeCueIndex + 1} / ${activeTrack?.cues.length}` : '0 / 0'}
+                      {activeCueIndex + 1} / {activeTrack?.cues.length ?? 0}
                     </span>
                   </div>
 

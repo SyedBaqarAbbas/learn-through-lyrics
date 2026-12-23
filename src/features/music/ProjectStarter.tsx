@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Link2, Search } from 'lucide-react';
-import { PRODUCT_TAGLINE } from '../../config/branding';
 import type { SubtitleTrack, VideoProject } from '../../types/transcript';
 import { YouTubeUrlForm } from '../video/YouTubeUrlForm';
 import { MusicSearch } from './MusicSearch';
@@ -15,30 +14,31 @@ interface ProjectStarterProps {
 }
 
 export function ProjectStarter({ onImport, onCreate }: ProjectStarterProps) {
-  const [searching, setSearching] = useState(false);
+  const [searching, setSearching] = useState(Boolean(apiUrl));
+  const importLink = (youtubeVideoId: string, youtubeUrl: string) => onImport({ youtubeVideoId, youtubeUrl });
+
   return (
     <>
-      <p className="text-base sm:text-lg text-slate-400 max-w-2xl mx-auto">
-        {PRODUCT_TAGLINE} {apiUrl
-          ? 'Search for a song or paste a YouTube link and add your own subtitles.'
-          : <>Paste a YouTube URL, import CSV subtitles from <strong className="text-indigo-300 font-semibold">vidscript.co</strong> <span className="text-amber-300 font-mono text-xs">(Start, Duration, Text)</span>, and practice listening through interactive synchronized exercises.</>}
+      <p className="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto">
+        {searching
+          ? 'Find a song and fill in the missing words. Songs with synced lyrics need no file.'
+          : 'Paste a YouTube link, then upload a CSV, SRT or VTT subtitle file to practice.'}
       </p>
       {apiUrl && (
         <div className="inline-flex gap-1 rounded-xl bg-slate-900 border border-slate-800 p-1 text-sm font-medium text-slate-400">
-          <button type="button" aria-pressed={!searching} onClick={() => setSearching(false)}
-            className="flex items-center gap-2 p-2 sm:px-4 rounded-lg aria-pressed:bg-slate-700 aria-pressed:text-white hover:text-white cursor-pointer">
-            <Link2 className="hidden sm:block w-4 h-4" /> Paste link
-          </button>
           <button type="button" aria-pressed={searching} onClick={() => setSearching(true)}
             className="flex items-center gap-2 p-2 sm:px-4 rounded-lg aria-pressed:bg-slate-700 aria-pressed:text-white hover:text-white cursor-pointer">
-            <Search className="hidden sm:block w-4 h-4" /> Search music
-            <span className="text-[10px] text-indigo-200 bg-indigo-500/20 rounded-md px-1.5 py-0.5">Experimental</span>
+            <Search className="w-4 h-4" /> Search music
+          </button>
+          <button type="button" aria-pressed={!searching} onClick={() => setSearching(false)}
+            className="flex items-center gap-2 p-2 sm:px-4 rounded-lg aria-pressed:bg-slate-700 aria-pressed:text-white hover:text-white cursor-pointer">
+            <Link2 className="w-4 h-4" /> Paste link
           </button>
         </div>
       )}
       <div className="pt-2">
         {searching ? (
-          <MusicSearch apiUrl={apiUrl} onSelect={async (item, track) => {
+          <MusicSearch apiUrl={apiUrl} onImportLink={importLink} onSelect={async (item, track) => {
             const video = {
               youtubeVideoId: item.videoId,
               youtubeUrl: `https://www.youtube.com/watch?v=${item.videoId}`,
@@ -48,7 +48,7 @@ export function ProjectStarter({ onImport, onCreate }: ProjectStarterProps) {
             else onImport(video);
           }} />
         ) : (
-          <YouTubeUrlForm onSubmit={(youtubeVideoId, youtubeUrl) => onImport({ youtubeVideoId, youtubeUrl })} />
+          <YouTubeUrlForm onSubmit={importLink} />
         )}
       </div>
     </>

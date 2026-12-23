@@ -1,20 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronRight, LoaderCircle, Search } from 'lucide-react';
 import { subtitleTrackSchema, type SubtitleTrack } from '../../types/transcript';
+import { extractYouTubeVideoId } from '../video/youtubeUrl';
 import { resultSchema, searchQuery, type MusicResult, type SearchKind } from './api';
 
 interface MusicSearchProps {
   apiUrl: string;
+  onImportLink: (videoId: string, url: string) => void;
   onSelect: (result: MusicResult, track?: SubtitleTrack) => Promise<void>;
 }
 
-export function MusicSearch({ apiUrl, onSelect }: MusicSearchProps) {
+export function MusicSearch({ apiUrl, onImportLink, onSelect }: MusicSearchProps) {
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<SearchKind>('songs');
   const [results, setResults] = useState<MusicResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [message, setMessage] = useState('');
   const [selection, setSelection] = useState<{ id: string; error?: string } | null>(null);
+  // Song titles can look like an eleven-character video ID. Only route links
+  // to the importer here. The dedicated paste form also accepts raw IDs.
+  const isLink = /^(?:[a-z]+:\/\/|www\.|(?:m\.)?(?:youtube(?:-nocookie)?\.com|youtu\.be)(?:[/?#]|$))/i.test(query.trim());
   const request = useRef<AbortController | null>(null);
 
   useEffect(() => () => request.current?.abort(), []);
@@ -36,11 +41,17 @@ export function MusicSearch({ apiUrl, onSelect }: MusicSearchProps) {
 
   async function search(filter: SearchKind) {
     const signal = startRequest();
-    const input = searchQuery.safeParse(query);
     setSelection(null);
     setResults([]);
+    if (isLink) {
+      const video = extractYouTubeVideoId(query);
+      if (video) onImportLink(video.videoId, video.normalizedUrl);
+      else setMessage('Enter a public YouTube video link, a song title or an artist.');
+      return;
+    }
+    const input = searchQuery.safeParse(query);
     if (!input.success) {
-      setMessage('Enter a song title or artist.');
+      setMessage(query.trim() ? 'Use up to 120 characters for music search.' : 'Enter a song title or artist.');
       return;
     }
     setSearching(true);
@@ -89,10 +100,8 @@ export function MusicSearch({ apiUrl, onSelect }: MusicSearchProps) {
         <Search className="w-5 h-5 text-slate-400 shrink-0 ml-2" />
         <input
           type="search"
-          autoFocus
           aria-label="Song title or artist"
-          placeholder="Song title or artist"
-          maxLength={searchQuery.maxLength ?? undefined}
+          placeholder="Song title, artist or paste a public YouTube video URL"
           value={query}
           onChange={event => {
             request.current?.abort();
@@ -106,11 +115,11 @@ export function MusicSearch({ apiUrl, onSelect }: MusicSearchProps) {
         />
         <button type="submit" disabled={searching}
           className="bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl py-3 px-4 sm:px-6 text-sm font-medium cursor-pointer disabled:opacity-60">
-          Search
+          {isLink ? 'Start Learning' : 'Search'}
         </button>
       </form>
 
-      <div className="flex items-center gap-2 text-sm">
+      {!isLink && <div className="flex items-center gap-2 text-sm">
         {(['songs', 'videos'] as const).map(filter => (
           <button key={filter} type="button" aria-pressed={kind === filter}
             onClick={() => {
@@ -124,10 +133,12 @@ export function MusicSearch({ apiUrl, onSelect }: MusicSearchProps) {
           </button>
         ))}
         <span className="ml-auto text-xs text-slate-400">YouTube Music</span>
-      </div>
+      </div>}
 
       <p role="status" className="text-sm text-slate-400">
-        {searching ? 'Searching YouTube Music…' : message || (kind === 'songs'
+        {searching ? 'Searching YouTube Music…' : message || (isLink
+          ? 'For a video link, you’ll need a CSV, SRT or VTT subtitle file.'
+          : kind === 'songs'
           ? 'Choose a song. We’ll look for synced lyrics on LRCLIB.'
           : 'Videos may have longer intros. Try Songs for a closer match on LRCLIB.')}
       </p>

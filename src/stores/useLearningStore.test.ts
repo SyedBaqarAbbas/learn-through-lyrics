@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useLearningStore } from './useLearningStore';
-import { VideoProject } from '../types/transcript';
+import type { VideoProject } from '../types/transcript';
 
 describe('Learning Store (Zustand)', () => {
   const dummyProject: VideoProject = {

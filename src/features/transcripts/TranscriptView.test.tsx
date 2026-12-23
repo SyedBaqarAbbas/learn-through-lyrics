@@ -1,7 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { TranscriptView } from './TranscriptView';
-import { SubtitleCue } from '../../types/transcript';
+import type { SubtitleCue } from '../../types/transcript';
 
 describe('TranscriptView Component', () => {
   const cues: SubtitleCue[] = [

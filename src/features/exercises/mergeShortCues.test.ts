@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mergeShortCues, findMergedCueIndex, MIN_CUE_DURATION_MS } from './mergeShortCues';
+import { mergeShortCues, findMergedCueIndex } from './mergeShortCues';
 import type { SubtitleCue } from '../../types/transcript';
 
 function makeCue(id: string, index: number, startMs: number, endMs: number, text: string): SubtitleCue {

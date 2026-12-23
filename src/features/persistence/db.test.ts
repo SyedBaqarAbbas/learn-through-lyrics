@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { exportProjectToJson, importProjectFromJson } from './db';
-import { VideoProject } from '../../types/transcript';
+import type { VideoProject } from '../../types/transcript';
 
 describe('Project Persistence & JSON Export/Import', () => {
   const dummyProject: VideoProject = {

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import type { SubtitleCue } from '../../types/transcript';
-import type { DifficultyLevel } from '../../stores/useLearningStore';
+import { useLearningStore, type DifficultyLevel } from '../../stores/useLearningStore';
+import { GameCompletionSummary } from './GameCompletionSummary';
 import { generateMultipleChoiceQuestion } from './exerciseGenerator';
 import { normalizeText } from '../transcripts/subtitleParser';
 import { RotateCcwIcon, CheckIcon, AlertCircleIcon, ArrowRightIcon } from '../../components/icons';
@@ -15,6 +16,8 @@ interface TypingModeProps {
   correctAnswers: number;
   onAnswerSubmit: (isCorrect: boolean) => void;
   onReplayLine: () => void;
+  onRestartGame?: () => void;
+  onSwitchMode?: (mode: 'watch' | 'karaoke') => void;
 }
 
 export const TypingMode: React.FC<TypingModeProps> = ({
@@ -27,62 +30,45 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   correctAnswers,
   onAnswerSubmit,
   onReplayLine,
+  onRestartGame,
+  onSwitchMode,
 }) => {
   const [typedInput, setTypedInput] = useState('');
   const [attempts, setAttempts] = useState(0);
-  const [showHint, setShowHint] = useState(false);
-  const [showReveal, setShowReveal] = useState(false);
-  const [isAnswered, setIsAnswered] = useState(false);
-  const [isCorrect, setIsCorrect] = useState(false);
-  const [announcement, setAnnouncement] = useState('');
+  const [revealed, setRevealed] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-
+  const completedCueIds = useLearningStore(state => state.completedCueIds);
+  const partialAnswer = useLearningStore(state => state.partialAnswer);
   const question = React.useMemo(() => {
     if (!currentCue) return null;
     return generateMultipleChoiceQuestion(currentCue, allCues, difficulty, seed);
   }, [currentCue, allCues, difficulty, seed]);
 
-  // Reset state when cue changes & auto-focus input
+  // Both quiz modes use the same ordered blanks and completion record.
+  const isAnswered = !!currentCue && completedCueIds.has(currentCue.id);
+  const partial = partialAnswer && partialAnswer.cueId === currentCue?.id && question?.items[partialAnswer.activeBlankIndex]
+    ? partialAnswer : null;
+  const activeBlankIndex = partial?.activeBlankIndex ?? 0;
+  const activeItem = question?.items[activeBlankIndex];
+
   useEffect(() => {
     setTypedInput('');
     setAttempts(0);
-    setShowHint(difficulty === 'beginner');
-    setShowReveal(false);
-    setIsAnswered(false);
-    setIsCorrect(false);
-    setAnnouncement('');
-    setTimeout(() => inputRef.current?.focus(), 100);
-  }, [currentCue?.id, difficulty]);
+    setRevealed(false);
+    if (!isAnswered) inputRef.current?.focus();
+  }, [currentCue?.id, difficulty, activeBlankIndex, isAnswered]);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (isAnswered || !question || !typedInput.trim()) return;
+  if (allCues.length > 0 && completedCueIds.size >= allCues.length) {
+    return (
+      <GameCompletionSummary
+        totalCues={allCues.length}
+        onRestartGame={onRestartGame ?? useLearningStore.getState().resetProgress}
+        onSwitchMode={onSwitchMode}
+      />
+    );
+  }
 
-    const normTyped = normalizeText(typedInput);
-    const normTarget = normalizeText(question.targetWord);
-    const correct = normTyped === normTarget;
-
-    const nextAttempts = attempts + 1;
-    setAttempts(nextAttempts);
-
-    if (correct) {
-      setIsAnswered(true);
-      setIsCorrect(true);
-      setAnnouncement('Correct answer! Resume video.');
-      onAnswerSubmit(true);
-    } else {
-      if (difficulty !== 'expert') {
-        setShowHint(true);
-      }
-      setAnnouncement(`Incorrect attempt. Hint available.`);
-      if (nextAttempts >= 2 && difficulty !== 'expert') {
-        setShowReveal(true);
-      }
-      onAnswerSubmit(false);
-    }
-  };
-
-  if (!currentCue || !question) {
+  if (!currentCue || !question || !activeItem) {
     return (
       <div className="p-8 text-center bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl space-y-4">
         <p className="text-slate-400">Waiting for a subtitle line to practice typing...</p>
@@ -97,16 +83,39 @@ export const TypingMode: React.FC<TypingModeProps> = ({
     );
   }
 
-  const accuracy = totalAttempts > 0 ? Math.round((correctAnswers / totalAttempts) * 100) : 0;
-  const targetWord = question.targetWord;
+  const { targetWord } = activeItem;
+  const showHint = !isAnswered && difficulty !== 'expert' && (difficulty === 'beginner' || attempts > 0);
+  const progress = question.items.length > 1
+    ? `Blank ${activeBlankIndex + 1} of ${question.items.length}`
+    : 'Type the missing word';
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const answer = typedInput.trim();
+    if (isAnswered || !answer) return;
+
+    const store = useLearningStore.getState();
+    const target = normalizeText(targetWord);
+    const correct = target ? normalizeText(answer) === target : answer === targetWord;
+    if (!correct) {
+      setAttempts(count => count + 1);
+      if (!partial) store.setPartialAnswer({ cueId: currentCue.id, activeBlankIndex, disabledOptions: [] });
+      store.recordMistake(targetWord, currentCue.text, answer);
+      onAnswerSubmit(false);
+      inputRef.current?.select();
+      return;
+    }
+
+    if (activeBlankIndex + 1 < question.items.length) {
+      store.recordCorrectBlank();
+      store.setPartialAnswer({ cueId: currentCue.id, activeBlankIndex: activeBlankIndex + 1, disabledOptions: [] });
+    } else {
+      onAnswerSubmit(true);
+    }
+  };
 
   return (
     <div className="w-full space-y-3">
-      {/* Accessibility Announcement */}
-      <div className="sr-only" role="status" aria-live="polite">
-        {announcement}
-      </div>
-
       {/* Sentence Box */}
       <div className="p-4 bg-slate-900/90 border border-slate-800 rounded-3xl shadow-2xl flex flex-col items-center justify-center text-center gap-3">
         <div className="flex flex-wrap items-center justify-between w-full text-xs text-slate-400 pb-2 border-b border-slate-800/80 gap-2">
@@ -122,31 +131,37 @@ export const TypingMode: React.FC<TypingModeProps> = ({
             }`}>
               {difficulty} mode
             </span>
-            <span className="text-slate-400">Type the missing word</span>
+            <span className="text-slate-400" role="status">{isAnswered ? 'Complete' : progress}</span>
           </span>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <span className="font-mono">Score: <strong className="text-indigo-400">{score}</strong></span>
-            <span className="font-mono">Accuracy: <strong className="text-emerald-400">{accuracy}%</strong></span>
+            <span className="font-mono">Accuracy: <strong className="text-emerald-400">
+              {totalAttempts ? `${Math.round(correctAnswers / totalAttempts * 100)}% (${correctAnswers}/${totalAttempts})` : '—'}
+            </strong></span>
           </div>
         </div>
 
         <p className="w-full wrap-anywhere text-xl sm:text-2xl font-extrabold text-slate-100 leading-relaxed tracking-wide">
-          {question.maskedText.split('____').map((part, i, arr) => (
-            <React.Fragment key={i}>
-              <span>{part}</span>
-              {i < arr.length - 1 && (
-                <span className={`mx-1 px-3 py-0.5 rounded-lg border font-mono underline underline-offset-4 decoration-2 ${
-                  isAnswered
-                    ? isCorrect
+          {currentCue.text.trim().split(/\s+/).map((word, index) => {
+            const solved = isAnswered || index < activeItem.wordIndex;
+            const active = index === activeItem.wordIndex;
+            return (
+              <React.Fragment key={index}>
+                {index > 0 && ' '}
+                {question.targetIndices.has(index) ? (
+                  <span className={`inline-block max-w-full px-2 py-0.5 rounded-lg border font-mono underline underline-offset-4 decoration-2 ${
+                    solved
                       ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50 decoration-emerald-400'
-                      : 'bg-red-500/20 text-red-300 border-red-500/50 decoration-red-400'
-                    : 'bg-indigo-950 text-indigo-300 border-indigo-500/50 decoration-indigo-400'
-                }`}>
-                  {isAnswered ? targetWord : '____'}
-                </span>
-              )}
-            </React.Fragment>
-          ))}
+                      : active
+                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/70 decoration-amber-400'
+                      : 'bg-slate-950 text-slate-500 border-slate-700 decoration-slate-700'
+                  }`}>
+                    {solved ? word : '____'}
+                  </span>
+                ) : word}
+              </React.Fragment>
+            );
+          })}
         </p>
       </div>
 
@@ -156,12 +171,16 @@ export const TypingMode: React.FC<TypingModeProps> = ({
           <input
             ref={inputRef}
             type="text"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
             value={typedInput}
             onChange={(e) => setTypedInput(e.target.value)}
             disabled={isAnswered}
             placeholder="Type your answer here"
             className="min-w-0 flex-1 bg-transparent px-2 py-2 text-base sm:text-lg font-medium text-slate-100 placeholder-slate-500 focus:outline-none"
             aria-label="Type missing word"
+            aria-describedby="typing-feedback"
           />
           <button
             type="submit"
@@ -175,33 +194,39 @@ export const TypingMode: React.FC<TypingModeProps> = ({
 
         {/* Feedback / Hints */}
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            {showHint && !isAnswered && (
-              <div className="p-2.5 bg-amber-500/10 border border-amber-500/20 text-amber-300 rounded-xl flex items-center gap-2">
-                <AlertCircleIcon className="w-4 h-4 shrink-0" />
-                <span>
-                  <strong>Hint:</strong> Starts with &apos;<strong>{targetWord[0]}</strong>&apos; ({targetWord.length} letters)
-                </span>
-              </div>
-            )}
-
-            {isAnswered && isCorrect && (
-              <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 rounded-xl flex items-center gap-2 font-semibold">
+          <div id="typing-feedback" className="flex flex-wrap items-center gap-2" aria-live="polite">
+            {isAnswered ? (
+              <span className="text-emerald-300 inline-flex items-center gap-2 font-semibold">
                 <CheckIcon className="w-4 h-4 shrink-0" />
-                <span>Excellent! Correct answer.</span>
-              </div>
+                Correct answer!
+              </span>
+            ) : (
+              <>
+                {attempts > 0 && (
+                  <span className="inline-flex items-center gap-2 text-rose-300">
+                    <AlertCircleIcon className="w-4 h-4 shrink-0" />
+                    Try again.
+                  </span>
+                )}
+                {showHint && (
+                  <span className="text-amber-300 wrap-anywhere">
+                    {revealed
+                      ? <>Type <strong>{targetWord}</strong> to continue.</>
+                      : <>Starts with <strong>{targetWord[0]}</strong> ({targetWord.length} letters)</>}
+                  </span>
+                )}
+              </>
             )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {showReveal && !isAnswered && (
+            {showHint && attempts >= 2 && !revealed && (
               <button
                 type="button"
                 onClick={() => {
-                  setTypedInput(targetWord);
-                  setIsAnswered(true);
-                  setIsCorrect(false);
-                  onAnswerSubmit(false);
+                  setTypedInput('');
+                  setRevealed(true);
+                  inputRef.current?.focus();
                 }}
                 className="text-xs text-indigo-400 hover:text-indigo-300 underline cursor-pointer"
               >

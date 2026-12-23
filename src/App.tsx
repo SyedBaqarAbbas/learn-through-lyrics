@@ -716,6 +716,8 @@ export function App() {
                       correctAnswers={correctAnswers}
                       onAnswerSubmit={handleAnswerSubmit}
                       onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+                      onRestartGame={handleRestartGame}
+                      onSwitchMode={(m) => setMode(m)}
                     />
                   )}
                 </div>

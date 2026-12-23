@@ -1,52 +1,96 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { useLearningStore, type DifficultyLevel } from '../../stores/useLearningStore';
 import { TypingMode } from './TypingMode';
 
-describe('TypingMode Component', () => {
-  const allCues = [
-    { id: 'c1', index: 0, startMs: 1000, endMs: 3000, text: 'Listening through lyrics app', normalizedText: 'listening through lyrics app' },
-  ];
+function renderExercise(text = 'Rain, rain falls!', difficulty: DifficultyLevel = 'expert') {
+  const cue = { id: 'c1', index: 0, startMs: 1000, endMs: 7000, text, normalizedText: text.toLowerCase() };
+  const submit = vi.fn((correct: boolean) => useLearningStore.getState().recordAnswer(cue.id, correct));
+  render(
+    <TypingMode
+      currentCue={cue}
+      allCues={[cue]}
+      difficulty={difficulty}
+      seed={12345}
+      score={0}
+      totalAttempts={0}
+      correctAnswers={0}
+      onAnswerSubmit={submit}
+      onReplayLine={vi.fn()}
+    />
+  );
+  return submit;
+}
 
-  it('renders input box and masked question text', () => {
-    render(
-      <TypingMode
-        currentCue={allCues[0]}
-        allCues={allCues}
-        difficulty="intermediate"
-        seed={12345}
-        score={0}
-        totalAttempts={0}
-        correctAnswers={0}
-        onAnswerSubmit={vi.fn()}
-        onReplayLine={vi.fn()}
-      />
-    );
+const input = () => screen.getByRole('textbox', { name: /type missing word/i });
+const submit = () => screen.getByRole('button', { name: /submit/i });
+function answer(value: string) {
+  fireEvent.change(input(), { target: { value } });
+  fireEvent.click(submit());
+}
 
+describe('TypingMode', () => {
+  beforeEach(() => useLearningStore.getState().resetProgress());
+
+  it('prevents empty submissions and accepts case and punctuation variants', () => {
+    const onSubmit = renderExercise('Listening through lyrics app', 'intermediate');
     expect(screen.getByPlaceholderText(/type your answer here/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /submit/i })).toBeInTheDocument();
+    expect(submit()).toBeDisabled();
+    answer('   ');
+    expect(onSubmit).not.toHaveBeenCalled();
+    answer('LISTENING!');
+    expect(onSubmit).toHaveBeenCalledWith(true);
   });
 
-  it('submits typed answer and checks correctness', () => {
-    const handleAnswer = vi.fn();
-    render(
-      <TypingMode
-        currentCue={allCues[0]}
-        allCues={allCues}
-        difficulty="intermediate"
-        seed={12345}
-        score={0}
-        totalAttempts={0}
-        correctAnswers={0}
-        onAnswerSubmit={handleAnswer}
-        onReplayLine={vi.fn()}
-      />
-    );
+  it('solves repeated words in order, preserves original punctuation and awards the line only once', () => {
+    const onSubmit = renderExercise();
+    answer('rain');
+    expect(screen.getByText('Rain,')).toBeVisible();
+    expect(screen.getAllByText('____')).toHaveLength(2);
+    expect(input()).toHaveValue('');
+    expect(screen.getByText('Blank 2 of 3')).toBeVisible();
+    answer('rain');
+    expect(screen.getByText('rain')).toBeVisible();
+    expect(screen.getAllByText('____')).toHaveLength(1);
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(useLearningStore.getState()).toMatchObject({ correctAnswers: 2, totalAttempts: 2, score: 0 });
+    answer('rain');
+    expect(onSubmit).toHaveBeenCalledWith(false);
+    expect(screen.getByText('Blank 3 of 3')).toBeVisible();
+    expect(screen.queryByText(/Reveal Answer/i)).toBeNull();
+    answer('falls');
+    expect(onSubmit.mock.calls).toEqual([[false], [true]]);
+    expect(useLearningStore.getState()).toMatchObject({
+      totalAttempts: 4, correctAnswers: 3, score: 10, partialAnswer: null,
+      mistakes: [{ targetWord: 'falls', incorrectOptions: ['rain'] }],
+    });
+    expect(screen.getByRole('button', { name: /play again/i })).toBeVisible();
+  });
 
-    const input = screen.getByPlaceholderText(/type your answer here/i);
-    fireEvent.change(input, { target: { value: 'lyrics' } });
-    const submitBtn = screen.getByRole('button', { name: /submit/i });
-    fireEvent.click(submitBtn);
+  it('reveals only the active word without finishing a blank or charging another mistake', () => {
+    const onSubmit = renderExercise('rain clouds birds wind', 'advanced');
+    answer('no');
+    answer('no');
+    fireEvent.click(screen.getByRole('button', { name: /reveal answer/i }));
+    expect(input()).toBeEnabled();
+    expect(input()).toHaveValue('');
+    expect(screen.getByText('rain')).toBeVisible();
+    expect(onSubmit.mock.calls).toEqual([[false], [false]]);
+    answer('rain');
+    expect(screen.getByText('Blank 2 of 2')).toBeVisible();
+    expect(screen.queryByText(/Reveal Answer/i)).toBeNull();
+    expect(screen.queryByText(/hint/i)).toBeNull();
+    expect(onSubmit).toHaveBeenCalledTimes(2);
+  });
 
-    expect(handleAnswer).toHaveBeenCalledTimes(1);
+  it('resumes at the shared current blank without clearing rejected choices on a wrong answer', () => {
+    const partial = { cueId: 'c1', activeBlankIndex: 1, disabledOptions: [2] };
+    useLearningStore.getState().setPartialAnswer(partial);
+    renderExercise('one two three');
+    expect(screen.getByText('one')).toBeVisible();
+    answer('one');
+    expect(useLearningStore.getState().partialAnswer).toEqual(partial);
+    answer('two');
+    expect(useLearningStore.getState().partialAnswer).toEqual({ ...partial, activeBlankIndex: 2, disabledOptions: [] });
   });
 });

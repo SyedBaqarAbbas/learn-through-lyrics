@@ -1,0 +1,105 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLearningStore } from '../stores/useLearningStore';
+import type { PlayerState, VideoPlayerAdapter } from '../types/player';
+import type { SubtitleCue } from '../types/transcript';
+
+export function usePlayback(cue: SubtitleCue, practice: boolean, repeat: boolean, inactive: boolean) {
+  const { currentTimeMs, setCurrentTimeMs, playerState, setPlayerState } = useLearningStore();
+  const player = useRef<VideoPlayerAdapter | null>(null);
+  const pendingPlay = useRef(practice && !inactive);
+  const position = useRef(practice ? cue.startMs : currentTimeMs);
+  const rate = useRef(1);
+  const [duration, setDuration] = useState(0);
+  const [started, setStarted] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const playing = playerState === 'playing' || playerState === 'buffering';
+
+  const ready = useCallback((adapter: VideoPlayerAdapter) => {
+    player.current = adapter;
+    if (position.current > 0) adapter.seekTo(position.current / 1000);
+    setCurrentTimeMs(position.current);
+    setDuration(adapter.getDuration() * 1000);
+    setPlayerState('paused');
+    adapter.setPlaybackRate(rate.current);
+    if (pendingPlay.current) {
+      pendingPlay.current = false;
+      adapter.play();
+    } else adapter.pause();
+  }, [setCurrentTimeMs, setPlayerState]);
+
+  const state = useCallback((status: PlayerState) => {
+    if (status === 'error' || status === 'loading') {
+      player.current = null;
+      pendingPlay.current = status === 'loading' && practice;
+      setStarted(false);
+      setFinished(false);
+    }
+    if (status === 'playing') setStarted(true);
+    if (status === 'ended') setFinished(true);
+    setPlayerState(status);
+  }, [practice, setPlayerState]);
+
+  useEffect(() => {
+    if (!inactive) return;
+    player.current = null;
+    pendingPlay.current = false;
+    setStarted(false);
+    setPlayerState('paused');
+  }, [inactive, setPlayerState]);
+
+  useEffect(() => {
+    const adapter = player.current;
+    if (inactive || playerState !== 'playing' || !adapter) return;
+    const timer = setInterval(() => {
+      const now = Math.round(adapter.getCurrentTime() * 1000);
+      const length = Math.round(adapter.getDuration() * 1000);
+      if (length > 0) setDuration(length);
+      const end = length > 0 ? Math.min(cue.endMs, length) : cue.endMs;
+      if ((practice || repeat) && now >= end - 30) {
+        if (repeat) {
+          adapter.seekTo(cue.startMs / 1000);
+          setCurrentTimeMs(cue.startMs);
+        } else {
+          adapter.pause();
+          setFinished(true);
+          setCurrentTimeMs(end);
+        }
+      } else setCurrentTimeMs(now);
+    }, practice || repeat ? 45 : 90);
+    return () => clearInterval(timer);
+  }, [inactive, playerState, practice, repeat, cue, setCurrentTimeMs]);
+
+  const pause = useCallback(() => {
+    pendingPlay.current = false;
+    player.current?.pause();
+  }, []);
+
+  const start = useCallback((line: SubtitleCue, autoplay = true) => {
+    position.current = line.startMs;
+    setCurrentTimeMs(line.startMs);
+    setStarted(false);
+    setFinished(false);
+    const adapter = player.current;
+    pendingPlay.current = autoplay && !adapter;
+    if (!adapter) return;
+    adapter.seekTo(line.startMs / 1000);
+    if (autoplay) {
+      // A seek within a playing recording does not fire a new play event.
+      if (useLearningStore.getState().playerState === 'playing') setStarted(true);
+      adapter.play();
+    }
+  }, [setCurrentTimeMs]);
+
+  function toggle(first: SubtitleCue) {
+    if (playing || pendingPlay.current) pause();
+    else if (practice && (finished || playerState === 'ended' || currentTimeMs < cue.startMs)) start(cue);
+    else if (playerState === 'ended') start(first);
+    else if (player.current) player.current.play();
+    else pendingPlay.current = true;
+  }
+  function setSpeed(speed: number) {
+    rate.current = speed;
+    player.current?.setPlaybackRate(speed);
+  }
+  return { state, ready, start, toggle, pause, playing, started, finished, duration, setSpeed };
+}

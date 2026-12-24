@@ -132,7 +132,10 @@ test('returning from other modes or a reload restores the exact question and rej
 });
 
 test('finishing Type never completes Quiz, even after closing the lesson', async ({ page }) => {
-  await quiz(page, 'Start,Duration,Text\n0,6,rain');
+  await mockTvPlayer(page);
+  await openTvLesson(page, 'Start,Duration,Text\n0,6,rain');
+  await button(page, 'Quiz').click();
+  await expect(page.getByPlaceholder('Missing word')).toBeFocused();
   await button(page, 'Type').click();
   await finishClip(page);
   const input = page.getByPlaceholder('Missing word');
@@ -143,7 +146,9 @@ test('finishing Type never completes Quiz, even after closing the lesson', async
   await page.locator('.project').click();
   await expect(page.locator('.summary')).toBeVisible();
   await button(page, 'Quiz').click();
-  await expect(button(page, 'rain')).toBeEnabled();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('');
+  await expect(button(page, 'rain')).toHaveCount(0);
   await expect(page.getByText('0 pts')).toBeVisible();
   await button(page, 'Type').click();
   await expect(page.locator('.summary')).toBeVisible();
@@ -309,4 +314,30 @@ test('legacy Expert progress resumes after a caption with a standalone comma', a
   await expect(page.getByRole('heading', { name: 'Review complete' })).toBeVisible();
   await button(page, 'Done').click();
   await expect(project).toContainText('0 to review');
+});
+
+test('offline single-character Quiz requires typing and keeps Check in reach above the keyboard', async ({ page }) => {
+  await page.route('https://**/*', route => route.abort());
+  await mockTvPlayer(page);
+  await openTvLesson(page, 'Start,Duration,Text\n0,1,A');
+  await button(page, 'No video').click();
+  await button(page, 'Quiz').click();
+  const input = page.getByPlaceholder('Missing word');
+  await expect(input).toBeFocused();
+  await expect(button(page, 'Letters')).toBeDisabled();
+  await expect(button(page, 'Hint')).toBeDisabled();
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await page.keyboard.press('1');
+  await expect(input).toHaveValue('1');
+  await expect(page.getByText('0 pts')).toBeVisible();
+  const check = button(page, 'Check');
+  for (const item of [page.locator('.exercise strong'), input, check]) {
+    await expect(item).toBeInViewport({ ratio: 1 });
+  }
+  await input.fill('a');
+  await page.keyboard.press('ArrowRight');
+  await expect(check).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.result dd')).toHaveText(['10', '100%', '1 / 1', '0']);
+  await expect(page.getByText('Typing practice', { exact: true })).toBeVisible();
 });

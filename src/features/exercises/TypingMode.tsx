@@ -1,3 +1,4 @@
+import type { AnswerMethod } from './scoring';
 import React, { useEffect, useRef } from 'react';
 import type { SubtitleCue } from '../../types/transcript';
 import { useLearningStore, type DifficultyLevel } from '../../stores/useLearningStore';
@@ -32,6 +33,7 @@ function spellingMissIndex(target: string, guess: string) {
 }
 
 interface TypingModeProps {
+  recall?: boolean;
   firstPlay?: boolean;
   preparedQuestion?: MultipleChoiceBlank;
   inputRef?: React.RefObject<HTMLInputElement | null>;
@@ -43,7 +45,7 @@ interface TypingModeProps {
   score: number;
   totalAttempts: number;
   correctAnswers: number;
-  onAnswerSubmit: (isCorrect: boolean) => void;
+  onAnswerSubmit: (isCorrect: boolean, method: AnswerMethod) => void;
   textOnly?: boolean;
   onReplayLine: () => void;
   onReplayPhrase?: (cue: SubtitleCue) => void;
@@ -52,6 +54,7 @@ interface TypingModeProps {
 }
 
 export const TypingMode: React.FC<TypingModeProps> = ({
+  recall,
   firstPlay,
   preparedQuestion,
   inputRef: externalInputRef,
@@ -89,12 +92,14 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   const activeBlankIndex = partial?.activeBlankIndex ?? 0;
   const typedInput = isAnswered ? '' : partial?.draft ?? '';
   const attempts = partial?.typingAttempts ?? 0;
-  const revealed = partial?.revealed;
+  const revealed = !recall && partial?.revealed;
   const [previewCueId, setPreviewCueId] = React.useState<string | null>(null);
   const canPreview = !isAnswered && activeBlankIndex === 0 && !attempts && !partial?.disabledOptions.length;
   const previewing = canPreview && previewCueId === currentCue?.id;
   const activeItem = question?.items[activeBlankIndex];
-  const showHint = !isAnswered && difficulty !== 'expert' && (difficulty === 'beginner' || attempts > 0);
+  const characters = splitCharacters(activeItem?.targetWord ?? '');
+  const canHint = !recall || characters.length > 1;
+  const showHint = canHint && !isAnswered && difficulty !== 'expert' && ((!recall && difficulty === 'beginner') || attempts > 0);
 
   // A beginner can see a hint and switch modes before submitting anything.
   useEffect(() => {
@@ -188,9 +193,8 @@ export const TypingMode: React.FC<TypingModeProps> = ({
 
   const displayedWords = promptWords(question.words, isAnswered ? [] : question.items.slice(activeBlankIndex));
   const { targetWord } = activeItem;
-  const characters = splitCharacters(targetWord);
   const spellingMiss = difficulty === 'expert' ? partial?.spellingMiss : undefined;
-  const hintLetter = spellingMiss && spellingMiss.count >= 3
+  const hintLetter = canHint && spellingMiss && spellingMiss.count >= 3
     ? splitCharacters(normalizeText(targetWord))[spellingMiss.index] : undefined;
   const prompt = question.isPhrase
     ? 'Type the whole phrase from the original line'
@@ -213,17 +217,17 @@ export const TypingMode: React.FC<TypingModeProps> = ({
         spellingMiss: index < 0 ? undefined : { index, count: (spellingMiss?.count ?? 0) + 1, shown: false },
       });
       store.recordMistake(targetWord, currentCue.text, answer);
-      onAnswerSubmit(false);
+      onAnswerSubmit(false, 'typing');
       inputRef.current?.focus();
       inputRef.current?.select();
       return;
     }
 
     if (activeBlankIndex + 1 < question.items.length) {
-      store.recordCorrectBlank();
+      store.recordCorrectBlank('typing');
       store.setPartialAnswer({ cueId: currentCue.id, activeBlankIndex: activeBlankIndex + 1, disabledOptions: [] });
     } else {
-      onAnswerSubmit(true);
+      onAnswerSubmit(true, 'typing');
     }
   };
 
@@ -375,7 +379,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
                 Show spelling hint
               </button>
             )}
-            {partial && showHint && attempts >= 2 && !revealed && (
+            {!recall && partial && showHint && attempts >= 2 && !revealed && (
               <button
                 type="button"
                 onClick={() => {

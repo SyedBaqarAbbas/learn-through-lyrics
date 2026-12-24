@@ -251,13 +251,17 @@ test('number keys answer outside the dialog and Next Line releases the pause', a
 test('a single-question replay starts unsolved', async ({ page }) => {
   await lesson(page, '0,6,sun');
   await quiz(page);
-  await option(page, 'sun').click();
-  await expect(page.getByText('Multiple Choice · Word recognition')).toBeVisible();
+  const input = page.getByRole('textbox', { name: /type missing word/i });
+  await expect(option(page, 'sun')).toHaveCount(0);
+  await input.fill('sun');
+  await input.press('Enter');
+  await expect(page.getByText('Typing practice')).toBeVisible();
   await expect(page.getByText(/1 of 1 answers correct/)).toBeVisible();
   await expect(page.getByText(/listening|master listener/i)).toHaveCount(0);
   await page.getByRole('button', { name: /play again/i }).click();
   await page.getByRole('button', { name: 'Confirm & Restart' }).click();
-  await expect(option(page, 'sun')).toBeEnabled();
+  await expect(input).toBeEnabled();
+  await expect(input).toHaveValue('');
 });
 
 test('repeat stays on the selected line across clock jumps and clears on navigation or quiz entry', async ({ page }) => {
@@ -332,14 +336,16 @@ test('phone replay returns from the review to the prompt and the score counts in
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
-test('one short text-only question reports recognition without listening claims', async ({ page }) => {
+test('one short text-only question reports typing without listening claims', async ({ page }) => {
   await lesson(page, '0,6,sun');
   await page.evaluate(() => window.tvPlayer.fail(100));
   await page.getByRole('button', { name: 'Practice text' }).click();
   await expect(page.getByRole('button', { name: /replay/i })).toHaveCount(0);
-  await option(page, 'sun').click();
+  const input = page.getByRole('textbox', { name: 'Type missing word' });
+  await input.fill('sun');
+  await input.press('Enter');
   await expect(page.getByText('All submissions correct')).toBeVisible();
-  await expect(page.getByText('Multiple Choice · Word recognition').locator('..')).toContainText('Text only');
+  await expect(page.getByText('Typing practice').locator('..')).toContainText('Text only');
   await expect(page.getByText(/1 of 1 answers correct/)).toBeVisible();
   await expect(page.getByText('100%', { exact: true })).toBeVisible();
   await expect(page.getByText(/listening|master listener/i)).toHaveCount(0);
@@ -406,6 +412,29 @@ test.describe('phone quiz navigation', () => {
     await expect(page.getByText('Words to Revise (0)')).toBeVisible();
   });
 });
+
+for (const lines of [['Hola'], ['Hola', 'Hola'], ['¡Hola!', 'HOLA.']]) {
+  test('offline recall ignores number shortcuts for ' + lines.join(' / '), async ({ page }) => {
+    await page.route('https://**/*', route => route.abort());
+    await lesson(page, lines.map((word, i) => i + ',1,' + word).join('\n'));
+    await page.getByRole('button', { name: 'No video' }).click();
+    await quiz(page);
+    const input = page.getByRole('textbox', { name: /type missing word/i });
+    for (const i of lines.keys()) {
+      await expect(input).toHaveValue('');
+      await expect(page.getByRole('button', { name: /^[1-4] / })).toHaveCount(0);
+      await input.blur();
+      await page.keyboard.press('1');
+      await expect(page.getByText('Question ' + (i + 1) + ' of ' + lines.length, { exact: true })).toBeVisible();
+      await expect(page.getByText('Score: ' + i * 10, { exact: true })).toBeVisible();
+      await expect(page.getByText(i ? 'Submission Accuracy: 100% (1/1)' : 'Submission Accuracy: —', { exact: true })).toBeVisible();
+      await input.fill('hola');
+      await page.getByRole('button', { name: 'Submit', exact: true }).click();
+    }
+    await expect(page.getByText('Final Score').locator('..')).toHaveText('Final Score' + lines.length * 10);
+    await expect(page.getByText('Typing practice', { exact: true })).toBeVisible();
+  });
+}
 
 test('preloads word blanks in a short mixed-script lesson without a matching tag', async ({ page }) => {
   await lesson(page, '0,0.3,今天，明天！\n0.3,1,Next 今天', false);

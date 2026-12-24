@@ -2,9 +2,11 @@ import { test, expect } from '@playwright/test';
 import { finishClip, mockTvPlayer, openTvLesson } from './tvPlayer';
 
 test('wraps long answer labels and lets the D-pad read even taller choices', async ({ page }) => {
+  // Supply a second lesson word so both cases exercise choice layout, not typed recall.
+  const lesson = (word: string) => 'Start,Duration,Text\n0,6,' + word + '\n6,6,צל';
   const answer = 'אור'.repeat(27);
   await mockTvPlayer(page);
-  await openTvLesson(page, 'Start,Duration,Text\n0,6,' + answer);
+  await openTvLesson(page, lesson(answer));
   await page.getByRole('button', { name: 'Quiz', exact: true }).click();
   await finishClip(page);
   const choice = page.getByRole('button', { name: answer, exact: true });
@@ -24,7 +26,7 @@ test('wraps long answer labels and lets the D-pad read even taller choices', asy
 
   // A choice taller than the panel should scroll before focus moves away.
   const veryLong = answer.repeat(5);
-  await openTvLesson(page, 'Start,Duration,Text\n0,6,' + veryLong);
+  await openTvLesson(page, lesson(veryLong));
   await page.getByRole('button', { name: 'Quiz', exact: true }).click();
   await finishClip(page);
   const tall = page.getByRole('button', { name: veryLong, exact: true });

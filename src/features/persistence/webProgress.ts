@@ -37,7 +37,7 @@ function translateBlank(
   const seed = saved.exerciseSeed ?? LEGACY_EXERCISE_SEED;
   const difficulty = saved.questionDifficulty ?? saved.difficulty;
   const old = generateMultipleChoiceQuestion(group, previous, difficulty, seed,
-    saved.quizVersion ? language : undefined, saved.quizVersion === 3 ? 'current' : 'legacy');
+    saved.quizVersion ? language : undefined, saved.quizVersion === 3 ? 'version3' : 'legacy');
   if (!old?.items[partial.activeBlankIndex]) return null;
 
   // Resume a draft only if the old and new targets agree up to that blank.

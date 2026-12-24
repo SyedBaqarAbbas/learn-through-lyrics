@@ -87,12 +87,11 @@ progress::-webkit-progress-value { background: var(--mint) }
 .exercise { max-height: 100%; overflow-y: auto; margin: -.7vw; padding: .7vw; scroll-padding: .7vw }
 .exercise .eyebrow:first-child { color: var(--muted) }
 .exercise [data-row] { margin-top: 1.2vw; gap: 1.55vw }
-.typing form button { padding-inline: .7em }
 .choices button { flex: 1; min-width: 0; font-size: 1.18rem; line-height: 1.17; overflow-wrap: anywhere; padding: .52em }
 .choices .correct { opacity: 1; background: var(--mint); color: #112233 }
 .choices .wrong { opacity: 1; background: #6e304a; color: #ffc4c4; text-decoration: line-through }
 input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
-.typing form button { padding-inline: .6em }
+.exercise form button { padding-inline: .6em }
 .letter-bank { grid-column: 1 / -1; margin-top: .6vw }
 .letter-bank b { color: white }
 .letter-bank button { flex: 1; padding-inline: .25em; min-width: 0 }
@@ -119,15 +118,16 @@ input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
 
 /* Android shortens the WebView while the TV keyboard is open. */
 @media (min-aspect-ratio: 2/1) {
-  .typing .scoring-rule, .typing + footer .timeline { display: none }
-  .typing .screen { width: auto; height: 100%; max-height: 24vw }
-  .typing .exercise {
+  :is(.typing, .stage:has(form)) .scoring-rule,
+  :is(.typing, .stage:has(form)) + footer .timeline { display: none }
+  :is(.typing, .stage:has(form)) .screen { width: auto; height: 100%; max-height: 24vw }
+  :is(.typing, .stage:has(form)) .exercise {
     display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto minmax(0, auto) auto;
     height: 100%; align-content: center; row-gap: 2.2vh;
   }
-  .typing [role=status] { grid-area: 1 / 2 }
-  .typing .exercise h2, .typing .exercise form, .typing #word-guidance { grid-column: 1 / -1; margin: 0 }
-  .typing h2:not(.long) { font-size: 1.55rem }
+  :is(.typing, .stage:has(form)) [role=status] { grid-area: 1 / 2 }
+  :is(.typing, .stage:has(form)) :is(.exercise h2, .exercise form, #word-guidance) { grid-column: 1 / -1; margin: 0 }
+  :is(.typing, .stage:has(form)) h2:not(.long) { font-size: 1.55rem }
 }
 
 .summary { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1.5vw; padding-top: 1vw }

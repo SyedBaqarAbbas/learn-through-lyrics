@@ -110,6 +110,7 @@ function previewAttempt(project: VideoProject, saved: z.infer<typeof progressSch
 
   const rounds = { typing: newRound(), 'multiple-choice': newRound() };
   rounds[mode] = { ...round, autoSegment, preferUnique, singleGapStart: saved.singleGapStart,
+    submissionMode: saved.submissionMode ?? undefined,
     webLanguage: track.languageCode, activeId: cue.id, blank,
     draft: mode === 'typing' ? partial?.draft : undefined,
     assisted: !!(partial?.hinted || saved.outcomes?.assisted || saved.outcomes?.revealed),

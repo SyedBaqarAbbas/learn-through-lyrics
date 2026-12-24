@@ -380,7 +380,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
           onEdit={(draft, hinted) => updateRound(drill
             ? { ...round, drill: { ...drill, draft, hinted } }
             : { ...round, activeId: cue.id, draft, hinted })}
-          initialBank={mode === 'typing' && typingBank} onBankChange={setTypingBank}
+          initialBank={mode === 'typing' && typingBank} onBankChange={mode === 'typing' ? setTypingBank : undefined}
           onAssist={() => updateRound({ ...round, assisted: true })}
           onReveal={() => updateRound(revealAnswer(round))}
           onAnswer={answer => {

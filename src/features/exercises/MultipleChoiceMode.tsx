@@ -1,3 +1,4 @@
+import type { AnswerMethod } from './scoring';
 import React, { useState, useEffect, useEffectEvent, useMemo } from 'react';
 import type { SubtitleCue } from '../../types/transcript';
 import type { DifficultyLevel } from '../../stores/useLearningStore';
@@ -6,6 +7,7 @@ import { normalizeText } from '../transcripts/subtitleParser';
 import { calculateActiveWordIndex } from '../transcripts/WordHighlighter';
 import { useLearningStore } from '../../stores/useLearningStore';
 import { RotateCcwIcon, AlertCircleIcon, ArrowRightIcon } from '../../components/icons';
+import { TypingMode } from './TypingMode';
 import { QuizStart } from './QuizStart';
 import { QuizScore } from './QuizScore';
 import { GameCompletionSummary } from './GameCompletionSummary';
@@ -13,6 +15,7 @@ import { GameCompletionSummary } from './GameCompletionSummary';
 const readingRetry = 'Incorrect option! Reread the words around the blank and try another choice.';
 
 interface MultipleChoiceModeProps {
+  inputRef?: React.RefObject<HTMLInputElement | null>;
   firstPlay?: boolean;
   preparedQuestion?: MultipleChoiceBlank;
   currentCue: SubtitleCue | null;
@@ -24,7 +27,7 @@ interface MultipleChoiceModeProps {
   totalAttempts: number;
   correctAnswers: number;
   shortcutsDisabled?: boolean;
-  onAnswerSubmit: (isCorrect: boolean) => void;
+  onAnswerSubmit: (isCorrect: boolean, method: AnswerMethod) => void;
   textOnly?: boolean;
   onReplayLine: () => void;
   onNextLine?: () => void;
@@ -33,26 +36,27 @@ interface MultipleChoiceModeProps {
   onSwitchMode?: (mode: 'watch' | 'karaoke') => void;
 }
 
-export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
-  firstPlay,
-  preparedQuestion,
-  currentCue,
-  allCues,
-  languageCode,
-  difficulty,
-  seed,
-  score,
-  totalAttempts,
-  correctAnswers,
-  shortcutsDisabled = false,
-  onAnswerSubmit,
-  onNextLine,
-  textOnly,
-  onReplayLine,
-  onReplayPhrase,
-  onRestartGame,
-  onSwitchMode,
-}) => {
+export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = (props) => {
+  const {
+    firstPlay,
+    preparedQuestion,
+    currentCue,
+    allCues,
+    languageCode,
+    difficulty,
+    seed,
+    score,
+    totalAttempts,
+    correctAnswers,
+    shortcutsDisabled = false,
+    onAnswerSubmit,
+    onNextLine,
+    textOnly,
+    onReplayLine,
+    onReplayPhrase,
+    onRestartGame,
+    onSwitchMode,
+  } = props;
   const partialAnswer = useLearningStore((state) => state.partialAnswer);
   const setPartialAnswer = useLearningStore((state) => state.setPartialAnswer);
   const [announcement, setAnnouncement] = useState('');
@@ -73,6 +77,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
     ? partialAnswer : null;
   const activeBlankIndex = isAnswered && question ? question.items.length - 1 : partial?.activeBlankIndex ?? 0;
   const activeItem = question?.items[activeBlankIndex];
+  const needsRecall = activeItem && activeItem.options.length < 2;
   const disabledOptions = new Set(partial?.disabledOptions);
   // Never block the answer if a project came from a backup with different choices.
   if (activeItem) disabledOptions.delete(activeItem.correctOptionIndex);
@@ -82,25 +87,25 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
   }, [currentCue?.id, difficulty, isGameComplete]);
 
   const handleSelectOption = (index: number) => {
-    if (isAnswered || disabledOptions.has(index) || !question || !activeItem || !currentCue) return;
+    if (needsRecall || isAnswered || disabledOptions.has(index) || !question || !activeItem || !currentCue) return;
 
     const chosen = activeItem.options[index];
     const correct = normalizeText(chosen) === normalizeText(activeItem.targetWord);
 
     if (correct) {
       if (activeBlankIndex + 1 < question.items.length) {
-        useLearningStore.getState().recordCorrectBlank();
+        useLearningStore.getState().recordCorrectBlank('multiple-choice');
         setPartialAnswer({ cueId: currentCue.id, activeBlankIndex: activeBlankIndex + 1, disabledOptions: [] });
         setAnnouncement(`Correct! Solve blank ${activeBlankIndex + 2} of ${question.items.length}.`);
       } else {
         setAnnouncement('Correct! You completed the sentence.');
-        onAnswerSubmit(true);
+        onAnswerSubmit(true, 'multiple-choice');
       }
     } else {
       useLearningStore.getState().recordMistake(activeItem.targetWord, currentCue.text, chosen);
       setPartialAnswer({ ...partial, cueId: currentCue.id, activeBlankIndex, disabledOptions: [...disabledOptions, index] });
       setAnnouncement(textOnly ? readingRetry : 'Incorrect option! Try another choice.');
-      onAnswerSubmit(false);
+      onAnswerSubmit(false, 'multiple-choice');
     }
   };
 
@@ -145,6 +150,10 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
         <QuizStart available={!textOnly && !currentCue && allCues.length > 0} onPlay={onReplayLine} />
       </div>
     );
+  }
+
+  if (needsRecall && !isAnswered) {
+    return <TypingMode recall {...props} preparedQuestion={question} />;
   }
 
   const displayedWords = promptWords(question.words, isAnswered ? [] : question.items.slice(activeBlankIndex));
@@ -255,7 +264,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
 
       {/* Multiple Choice Options Grid */}
       <div className="grid grid-cols-2 gap-2 sm:gap-3">
-        {activeItem.options.map((option, index) => {
+        {!needsRecall && activeItem.options.map((option, index) => {
           const isDisabledOption = disabledOptions.has(index);
           // Match sentence casing for display only. Keep original words for review and scoring.
           let label = option;

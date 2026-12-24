@@ -64,6 +64,7 @@ it.each(['typing', 'multiple-choice'] as const)('masks copies through a saved %s
   view.unmount();
   const saved = structuredClone({ rounds }) as TvProgress;
   const restored = restoreRounds(saved, cues)[mode];
+  expect(restored.submissionMode).toBe(mode);
   render(<Quiz {...props} round={restored}/>);
   expect(screen.getByRole('heading')).not.toHaveTextContent(/étage/i);
   if (mode === 'multiple-choice') expect(screen.getByText(wrong)).toBeDisabled();
@@ -101,13 +102,17 @@ it('hides a previously solved copy until the final Expert blank is answered', ()
   const answer = vi.fn<(answer: Answer) => void>();
   const props = { cues, index: 0, mode: 'multiple-choice' as const, available: true, onReveal: vi.fn(), onAnswer: answer };
   const view = render(<Quiz {...props} round={round}/>);
-  expect(screen.getAllByRole('button')).toHaveLength(1);
-  fireEvent.click(screen.getByRole('button', { name: 'Plan' }));
+  expect(screen.queryByRole('button', { name: /plan/i })).toBeNull();
+  const input = screen.getByRole('textbox');
+  fireEvent.change(input, { target: { value: 'Plan' } });
+  fireEvent.click(screen.getByText('Check'));
   const partial = submit(round, cues, 0, answer.mock.calls[0][0]);
   view.rerender(<Quiz {...props} round={partial}/>);
   expect(screen.getByText(/Blank 2\/2/)).toBeVisible();
   expect(screen.getByRole('heading')).not.toHaveTextContent(/plan/i);
-  fireEvent.click(screen.getByRole('button', { name: 'plan' }));
+  expect(input).toHaveValue('');
+  fireEvent.change(input, { target: { value: 'plan' } });
+  fireEvent.click(screen.getByText('Check'));
   const solved = submit(partial, cues, 0, answer.mock.calls[1][0]);
   view.rerender(<Quiz {...props} round={solved}/>);
   expect(screen.getByRole('heading')).toHaveTextContent('Plan plan!');
@@ -353,6 +358,21 @@ it('moves the missed starter answer once and keeps the quiz result after retry',
   expect(done).toMatchObject({ ...saved, drill: { active: false, index: 1 } });
 });
 
+it.each([['Hola'], ['Hola', 'Hola'], ['¡Hola!', 'HOLA.'], ['안녕', 'Hola'], ['אור'.repeat(27)]])(
+  'focuses recall without a distinct choice for %s', (...lines) => {
+    const onAnswer = vi.fn();
+    render(<Quiz cues={lesson(lines)} index={0} round={newRound()} mode="multiple-choice"
+      available onReveal={vi.fn()} onAnswer={onAnswer}/>);
+    const input = screen.getByRole('textbox');
+    expect(input).toHaveFocus();
+    fireEvent.click(screen.getByText('Check'));
+    expect(onAnswer).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: lines[0] } });
+    fireEvent.click(screen.getByText('Check'));
+    expect(onAnswer).toHaveBeenCalledWith(expect.objectContaining({ correct: true, last: true }));
+  },
+);
+
 it('grades the same untagged TV word after a miss and finds it again for review', () => {
   const cues = lesson(['今天阳光很好！', '好'], 300);
   const round = newRound('expert');
@@ -401,4 +421,59 @@ it('keeps an assisted retry on the repeated untagged word even when a unique wor
   expect(screen.getByRole('heading').textContent).toBe('…，____！明天');
   for (const name of ['Letters', '今', '天', 'Check']) fireEvent.click(screen.getByRole('button', { name }));
   expect(onAnswer).toHaveBeenCalledWith(expect.objectContaining({ wordIndex: 1, correct: true, last: true }));
+});
+
+it.each(['Hola', 'A'])('keeps the full TV recall answer hidden after misses for %s', word => {
+  const round = { ...newRound(), rejected: ['uno', 'dos'] };
+  render(<Quiz cues={lesson([word])} index={0} round={round} mode="multiple-choice"
+    available onAnswer={vi.fn()} onReveal={vi.fn()} />);
+  fireEvent.click(screen.getByText('Hint'));
+  expect(screen.getByRole('heading')).not.toHaveTextContent(word);
+  expect(screen.queryByRole('button', { name: 'Reveal' })).toBeNull();
+});
+
+it('keeps long Hebrew labels selectable when the lesson supplies another Hebrew word', () => {
+  const word = 'אור'.repeat(135);
+  render(<Quiz cues={lesson([word, 'צל'])} index={0} round={newRound()} mode="multiple-choice"
+    available onAnswer={vi.fn()} onReveal={vi.fn()} />);
+  expect(screen.getByRole('button', { name: word })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'צל' })).toBeEnabled();
+});
+
+it('does not offer the whole single-character recall answer as a Letters button', () => {
+  const onAnswer = vi.fn();
+  render(<Quiz cues={lesson(['A'])} index={0} round={newRound()} mode="multiple-choice"
+    available onAnswer={onAnswer} onReveal={vi.fn()} />);
+  expect(screen.getByText('Letters')).toBeDisabled();
+  const input = screen.getByRole('textbox');
+  expect(input).toHaveFocus();
+  fireEvent.keyDown(input, { key: '1' });
+  expect(onAnswer).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { value: 'a' } });
+  fireEvent.click(screen.getByText('Check'));
+  expect(onAnswer).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ correct: true }));
+});
+
+it('keeps typed recall in Quiz history across reload and choice blanks', () => {
+  const cues = lesson(['안녕 Hola Mesa']);
+  const onAnswer = vi.fn<(answer: Answer) => void>();
+  const props = { cues, index: 0, mode: 'multiple-choice' as const, available: true, onAnswer, onReveal: vi.fn() };
+  const round = newRound('expert');
+  const view = render(<Quiz {...props} round={round} />);
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '안녕' } });
+  fireEvent.click(screen.getByText('Check'));
+  const partial = submit(round, cues, 0, onAnswer.mock.calls[0][0]);
+  expect(partial).toMatchObject({ submissionMode: 'typing', blank: 1, score: 0 });
+  const rounds = { 'multiple-choice': partial, typing: newRound() };
+  const resumed = restoreRounds(JSON.parse(JSON.stringify({ rounds })), cues);
+  let current = resumed['multiple-choice'];
+  for (const name of ['Hola', 'Mesa']) {
+    view.rerender(<Quiz {...props} round={current} />);
+    expect(screen.getAllByRole('button')[0]).toHaveFocus();
+    const choice = screen.getByRole('button', { name });
+    fireEvent.click(choice);
+    current = submit(current, cues, 0, onAnswer.mock.calls.at(-1)![0]);
+  }
+  expect(current).toMatchObject({ submissionMode: 'mixed', score: 10, totalAttempts: 3, solved: true });
+  expect(resumed.typing).toEqual(newRound());
 });

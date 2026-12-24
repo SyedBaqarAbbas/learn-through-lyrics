@@ -17,10 +17,10 @@ describe('quiz vocabulary', () => {
     expect(normalizeText('cafe\u0301')).toBe(normalizeText('Café'));
   });
 
-  it('provides four different Korean options even for a single-word track', () => {
+  it('avoids unrelated Korean fillers on a single-word track', () => {
     const item = exercise('안녕하세요')[0];
     expect(item.options[item.correctOptionIndex]).toBe('안녕하세요');
-    expect(new Set(item.options).size).toBe(4);
+    expect(item.options).toEqual(['안녕하세요']);
     expect(item.options.every(word => /^\p{Script=Hangul}+$/u.test(word))).toBe(true);
   });
 
@@ -56,7 +56,7 @@ describe('quiz vocabulary', () => {
 
   it('keeps short lessons in an uncommon script free of English defaults', () => {
     const [item] = exercise('բարեւ');
-    expect(new Set(item.options).size).toBe(4);
+    expect(item.options).toEqual(['բարեւ']);
     expect(item.options.every(word => /^\p{Script=Armenian}+$/u.test(word))).toBe(true);
   });
 });

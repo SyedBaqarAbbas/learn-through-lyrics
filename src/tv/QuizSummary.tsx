@@ -22,6 +22,7 @@ interface Props {
 export function QuizSummary({ isStarter, typing, questions, round, canReplay = !round.textOnly, targets, replay, retry, focusIndex, restart, exit }: Props) {
   const { totalAttempts, correctAnswers, mistakes, drill } = round;
   const textOnly = round.textOnly || round.practicedSilently;
+  const method = round.submissionMode ?? (typing ? 'typing' : 'multiple-choice');
   const pending = pendingReviews(round, targets.length);
   const reviewTitle = pending ? `Words to revise (${pending})`
     : targets.length ? 'Review complete' : 'Review';
@@ -70,7 +71,8 @@ export function QuizSummary({ isStarter, typing, questions, round, canReplay = !
       <div>
         <span className="eyebrow"><Trophy/> Lesson complete{assisted && " · Assisted"}{textOnly && ' · Text only'}</span>
         <h2>{heading}</h2>
-        <p>{typing ? 'Typing practice' : 'Word recognition'}</p>
+        <p>{method === 'mixed' ? 'Mixed practice · Multiple Choice and Typing'
+          : method === 'typing' ? 'Typing practice' : 'Word recognition'}</p>
         <p>{correctAnswers} of {totalAttempts} submissions correct</p>
       </div>
       <dl>

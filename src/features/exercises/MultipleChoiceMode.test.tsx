@@ -61,7 +61,7 @@ describe('Multiple Choice Exercises', () => {
       const button = screen.getByRole('button', { name: new RegExp(word + '$') });
       fireEvent.keyDown(window, { key: String(buttons.indexOf(button) + 1) });
     }
-    expect(submit.mock.calls).toEqual([[false], [false], [true]]);
+    expect(submit.mock.calls).toEqual([[false, 'multiple-choice'], [false, 'multiple-choice'], [true, 'multiple-choice']]);
   });
 
   it('retains partial blanks and rejected options when a question remounts', () => {
@@ -161,7 +161,7 @@ describe('Multiple Choice Exercises', () => {
     const wrongBtn = screen.getByText(`${wrongIndex + 1}`).closest('button') as HTMLButtonElement;
     fireEvent.click(wrongBtn);
 
-    expect(handleAnswer).toHaveBeenCalledWith(false);
+    expect(handleAnswer).toHaveBeenCalledWith(false, 'multiple-choice');
     expect(wrongBtn.disabled).toBe(true);
     expect(screen.getByText(/try another choice or listen to the line again/i)).toBeInTheDocument();
   });
@@ -220,4 +220,35 @@ describe('Multiple Choice Exercises', () => {
     expect(words).toContain("we're");
     expect(words).toContain("don't");
   });
+});
+
+it.each([['Hola'], ['Hola', 'Hola'], ['¡Hola!', 'HOLA.'], ['안녕', 'Hola']])(
+  'requires recall without a distinct choice for %s', (...lines) => {
+    useLearningStore.getState().resetProgress();
+    const cues = prepareQuizCues(parseCsv('Start,Duration,Text\n' + lines.map((text, i) => i + ',1,' + text).join('\n')));
+    const submit = vi.fn();
+    render(<MultipleChoiceMode currentCue={cues[0]} allCues={cues} difficulty="beginner"
+      seed={12345} score={0} totalAttempts={0} correctAnswers={0}
+      onAnswerSubmit={submit} onReplayLine={vi.fn()} />);
+    fireEvent.keyDown(window, { key: '1' });
+    expect(submit).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /^\d/ })).toBeNull();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: lines[0] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(submit).toHaveBeenCalledWith(true, 'typing');
+  },
+);
+
+it.each(['Hola', 'A'])('keeps the full recall answer hidden after misses for %s', word => {
+  useLearningStore.getState().resetProgress();
+  const cues = prepareQuizCues(parseCsv('Start,Duration,Text\n0,1,' + word));
+  render(<MultipleChoiceMode currentCue={cues[0]} allCues={cues} difficulty="beginner"
+    seed={12345} score={0} totalAttempts={0} correctAnswers={0}
+    onAnswerSubmit={vi.fn()} onReplayLine={vi.fn()} />);
+  for (const guess of ['uno', 'dos']) {
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: guess } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  }
+  expect(screen.queryByText(word)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Reveal Answer' })).toBeNull();
 });

@@ -164,3 +164,13 @@ it('counts only pending targets while keeping the entire mistake history', () =>
   fireEvent.click(screen.getByRole('button', { name: 'Repeat review · 2 words' }));
   expect(retry).toHaveBeenCalledOnce();
 });
+
+it.each([
+  ['typing', 'Typing practice'],
+  ['mixed', 'Mixed practice · Multiple Choice and Typing'],
+  ['multiple-choice', 'Word recognition'],
+] as const)('labels Quiz results by submitted answers (%s)', (submissionMode, label) => {
+  render(<QuizSummary questions={1} round={{ ...newRound(), submissionMode, totalAttempts: 2, correctAnswers: 2 }}
+    targets={[]} replay={vi.fn()} retry={vi.fn()} restart={vi.fn()} exit={vi.fn()} />);
+  expect(screen.getByText(label)).toBeVisible();
+});

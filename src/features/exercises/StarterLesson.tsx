@@ -5,14 +5,13 @@ import { generateMultipleChoiceQuestion, retryOptions } from './exerciseGenerato
 
 const { cues } = starter.tracks[0];
 // Choose blanks that can be solved from context without listening.
-const allQuestions = [4, 1, 3, 3].map((wordIndex, index) =>
+const allQuestions = [4, 1, 3, 3, 3, 1].map((wordIndex, index) =>
   generateMultipleChoiceQuestion({ ...cues[index], preferredIndices: [wordIndex] }, cues, 'beginner')!
 );
 
-const starterQuestions = allQuestions.slice(0, 2);
-const practiceQuestions = allQuestions.slice(2);
+const sets = [allQuestions.slice(0, 2), allQuestions.slice(2, 4), allQuestions.slice(4)];
 
-type Mode = 'starter' | 'practice' | 'review';
+type Mode = number | 'review';
 type Result = { missed: string[]; pending: string[] };
 const resultKey = 'web.starter-train.v1';
 
@@ -36,18 +35,18 @@ function readResult(): Result | null {
 export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [result, setResult] = useState(readResult);
-  const [mode, setMode] = useState<Mode>('starter');
+  const [mode, setMode] = useState<Mode>(0);
   const [corrected, setCorrected] = useState<string[]>([]);
   const [reviewIds, setReviewIds] = useState<string[]>([]);
   const pending = result?.pending.length ?? 0;
   const reviewLabel = pending ? `Review missed words (${pending})` : 'Review again';
   const questions = mode === 'review'
     ? allQuestions.filter(q => reviewIds.includes(q.cueId))
-    : mode === 'practice' ? practiceQuestions : starterQuestions;
+    : sets[mode];
   const [index, setIndex] = useState(0);
   const [misses, setMisses] = useState<string[]>([]);
   const question = questions[index];
-  if (hasLessons && !result) return null;
+  const nextSet = mode === 'review' ? undefined : sets[mode + 1];
 
   function start(mode: Mode) {
     if (mode === 'review' && result) {
@@ -95,9 +94,9 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
 
   return (
     <>
-      <button type="button" onClick={() => start('starter')}
-        className="rounded-xl border border-indigo-500/60 bg-indigo-950/70 px-4 py-3 hover:bg-indigo-900 focus-visible:ring-2 focus-visible:ring-indigo-300">
-        <span className="block font-bold text-indigo-200">Try a starter lesson{result && ' again'}</span>
+      <button type="button" onClick={() => start(0)}
+        className={`rounded-xl border border-indigo-500/60 bg-indigo-950/70 px-4 hover:bg-indigo-900 focus-visible:ring-2 focus-visible:ring-indigo-300 ${hasLessons ? 'py-1 text-sm' : 'py-3'}`}>
+        <span className="block font-bold text-indigo-200">Try a starter lesson{result && ' again'} · English</span>
         <span className="block text-sm text-slate-300">
           {result
             ? `Starter complete · ${result.missed.length} corrected · ${pending} pending${result.missed.length && !pending ? ' · Reviewed' : ''}`
@@ -113,7 +112,7 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
       <dialog ref={dialog} aria-labelledby="starter-title"
         className="m-auto w-full max-w-md rounded-2xl bg-slate-900 p-6 text-slate-100 backdrop:bg-slate-950/80">
         <h2 id="starter-title" className="text-xl font-bold">
-          {question === starterQuestions[0] ? 'Starter lesson' : starter.title}
+          {question === allQuestions[0] ? 'Starter lesson' : starter.title}
         </h2>
         <div aria-live="polite" aria-atomic="true" className="my-5">
           {question ? (
@@ -125,7 +124,7 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
           ) : (
             <>
               <p className="font-bold text-emerald-300">
-                {mode === 'review' ? 'Review complete!' : mode === 'practice' ? 'Practice complete!' : 'Starter complete!'}
+                {mode === 'review' ? 'Review complete!' : mode !== 0 ? 'Practice complete!' : 'Starter complete!'}
               </p>
               {mode !== 'review' && (
                 <p className="mb-3 text-indigo-200">
@@ -150,10 +149,10 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
         {question && misses.length > 0 && (
           <StarterClue line={allQuestions.indexOf(question)} wordIndex={question.targetWordIndex} />
         )}
-        {!question && mode === 'starter' && (
-          <button type="button" onClick={() => start('practice')}
+        {!question && mode !== 'review' && (
+          <button type="button" onClick={() => start(nextSet ? mode + 1 : mode)}
             className="w-full rounded-xl bg-indigo-600 p-3 font-semibold hover:bg-indigo-500">
-            Continue English practice · {practiceQuestions.length} more questions
+            {nextSet ? `Continue English practice · ${nextSet.length} more questions` : 'Repeat this set'}
           </button>
         )}
         {!question && !!result?.missed.length && (

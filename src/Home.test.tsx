@@ -247,6 +247,35 @@ test('a practice-only correction survives a perfect starter replay and clears on
   expect(screen.getByText('I put my ____ beside the door.')).toBeVisible();
 });
 
+test('the final English pair keeps the short line separate and supports clues and replay', async () => {
+  mockStarterStorage();
+  const { dialog, start } = await openStarter();
+  const lesson = within(dialog);
+  const click = (name: string | RegExp) => fireEvent.click(lesson.getByRole('button', { name }));
+  click('train');
+  click('sky');
+  click(/Continue English practice/);
+  click('bag');
+  click('map');
+  click(/Continue English practice/);
+  expect(lesson.getByText('We missed our ____ by half a mile.')).toBeVisible();
+  click('stop');
+  expect(lesson.getByText('And ____ back slowly.')).toBeVisible();
+  const options = within(lesson.getByRole('button', { name: 'walked' }).parentElement!).getAllByRole('button');
+  fireEvent.click(options.find(button => button.textContent !== 'walked')!);
+  click('Show clue');
+  expect(lesson.getByRole('note')).toHaveTextContent('travelling on foot');
+  click('walked');
+  expect(lesson.getByText('1 of 2 correct on the first try · 1 corrected')).toBeVisible();
+  expect(lesson.getByText('And walked back slowly.')).toBeVisible();
+  click('Repeat this set');
+  click('stop');
+  click('walked');
+  click('Back to Home');
+  expect(start).toHaveTextContent('0 corrected · 0 pending');
+  expect(saveProgress).not.toHaveBeenCalled();
+});
+
 test('review combines corrections from both sets once in lesson order', async () => {
   mockStarterStorage();
   const { dialog } = await openStarter();
@@ -299,7 +328,7 @@ test('Home prioritizes the last unfinished attempt across tracks of one video', 
   render(<App/>);
   const resume = await screen.findByRole('button', { name: /^Continue/ });
   expect(resume).toHaveTextContent('recent.csv');
-  expect(screen.queryByRole('button', { name: /Try a starter lesson/ })).toBeNull();
+  expect(screen.getByRole('button', { name: /Try a starter lesson.*English.*No audio or files needed/ })).toBeVisible();
   expect(resume).toHaveTextContent('English');
   expect(resume).toHaveTextContent('Typing · Question 2 of 6 · Blank 2');
   expect(resume).toHaveTextContent('1 to review');

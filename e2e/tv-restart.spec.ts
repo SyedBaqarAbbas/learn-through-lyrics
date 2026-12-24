@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mockTvPlayer, openTvLesson } from './tvPlayer';
+import { activeScore, mockTvPlayer, openTvLesson } from './tvPlayer';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const question = (page: Page) => page.locator('.exercise .eyebrow').first();
@@ -29,7 +29,7 @@ test('the remote can cancel or restart from a later question without disturbing 
   await page.evaluate(() => { window.tvPlayer.time = 8.2; });
   await expect(question(page)).toContainText('Question 2/2');
   await button(page, 'rain').click();
-  await expect(page.getByText('8 pts')).toBeVisible();
+  await expect(activeScore(page, 8)).toBeVisible();
 
   for (const width of [960, 1280, 1920]) {
     await page.setViewportSize({ width, height: width * 9 / 16 });
@@ -49,14 +49,14 @@ test('the remote can cancel or restart from a later question without disturbing 
     await expect(button(page, 'Pause')).toBeVisible();
     await expect(question(page)).toContainText('Question 2/2');
     await expect(button(page, 'rain')).toBeDisabled();
-    await expect(page.getByText('8 pts')).toBeVisible();
+    await expect(activeScore(page, 8)).toBeVisible();
   }
   await page.keyboard.press('Enter');
   await confirmRestart(page);
   await page.keyboard.press('Enter'); // a duplicate OK must not submit the first answer
   await expect(question(page)).toContainText('Question 1/2');
   await expect(page.getByRole('status')).toHaveText('Fill the gap');
-  await expect(page.getByText('0 pts')).toBeVisible();
+  await expect(activeScore(page, 0)).toBeVisible();
   await expect(button(page, 'intermediate')).toBeVisible();
   await expect(page.locator('.choices button:enabled')).toHaveCount(4);
   await expect(page.locator('.choices button').first()).toBeFocused();
@@ -65,9 +65,9 @@ test('the remote can cancel or restart from a later question without disturbing 
   await page.reload();
   await page.locator('.project').click();
   await expect(question(page)).toContainText('Question 1/2');
-  await expect(page.getByText('0 pts')).toBeVisible();
+  await expect(activeScore(page, 0)).toBeVisible();
   await button(page, 'Type').click();
-  await expect(page.getByText('10 pts')).toBeVisible();
+  await expect(activeScore(page, 10)).toBeVisible();
 });
 
 test('restarting on the first question clears partial blanks and mistakes and keeps text-only practice', async ({ page }) => {
@@ -104,6 +104,6 @@ test('cancelling a restart while paused does not start playback or advance a sol
   await expect(button(page, 'Play')).toBeVisible();
   await expect(question(page)).toContainText('Question 1/2');
   await expect(page.getByRole('status')).toHaveText('Correct!');
-  await expect(page.getByText('10 pts')).toBeVisible();
+  await expect(activeScore(page, 10)).toBeVisible();
   expect(await page.evaluate(() => window.tvPlayer.time)).toBe(7);
 });

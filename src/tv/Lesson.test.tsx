@@ -41,6 +41,42 @@ function press(key: string) {
   handleRemote(new KeyboardEvent('keydown', { key, cancelable: true }));
 }
 
+it('previews separate attempts before switching and preserves the rejected Quiz choice', async () => {
+  const first = open('mode-preview');
+  const saved = latest();
+  first.unmount();
+  saved.rounds!['multiple-choice'].textOnly = saved.rounds!.typing.textOnly = true;
+  const view = open('mode-preview', saved);
+  fireEvent.click(button('red'));
+  await screen.findByText(/Question 2\/2/);
+  fireEvent.click(button('red'));
+  button('blue').focus();
+  act(() => {
+    press('ArrowUp');
+    press('ArrowRight');
+  });
+  expect(button('Type')).toHaveFocus();
+  expect(button('Quiz')).toHaveAttribute('aria-pressed', 'true');
+  expect(button('Type')).toHaveAccessibleDescription(/Quiz saved · Q2\/2 · 8 pts.*Type new · Q1\/2 · 0 pts.*separately/);
+  fireEvent.click(document.activeElement!);
+  const input = screen.getByPlaceholderText('Missing word');
+  fireEvent.change(input, { target: { value: 'blue' } });
+  fireEvent.click(button('Check'));
+  input.focus();
+  act(() => {
+    press('ArrowUp');
+    press('ArrowLeft');
+  });
+  expect(button('Quiz')).toHaveFocus();
+  expect(button('Type')).toHaveAttribute('aria-pressed', 'true');
+  expect(button('Quiz')).toHaveAccessibleDescription(/Quiz saved · Q2\/2 · 8 pts.*Type saved · Q1\/2 · 0 pts/);
+  fireEvent.click(document.activeElement!);
+  expect(view.container.querySelector('.exercise')).toHaveTextContent('Question 2/2');
+  expect(screen.getByText('8 pts')).toBeVisible();
+  expect(button('red')).toBeDisabled();
+  view.unmount();
+});
+
 it('returns Up from either first-row answer to Quiz without switching modes', () => {
   const view = open('quiz-navigation');
   const progress = latest();

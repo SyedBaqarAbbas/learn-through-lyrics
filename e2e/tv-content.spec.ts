@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { finishClip, mockTvPlayer, openTvLesson } from './tvPlayer';
+import { activeScore, finishClip, mockTvPlayer, openTvLesson } from './tvPlayer';
 
 test.use({ viewport: { width: 960, height: 540 } });
 test.beforeEach(async ({ page }) => { await mockTvPlayer(page); });
@@ -79,12 +79,29 @@ test('the same wrong choice on repeated lyrics appears under both questions', as
   await expect(page.locator('.review s')).toHaveText(['sun', 'sun']);
 });
 
-test('skips music notes and offers Korean choices for Korean lyrics', async ({ page }) => {
+test('skips music notes and requires typing for a single Korean word', async ({ page }) => {
   await openTvLesson(page, 'Start,Duration,Text\n0,6,♪\n6,6,안녕하세요');
   await button(page, 'Quiz').click();
   await playQuestion(page, 1, 1);
+  await expect(page.locator('.choices button')).toHaveCount(0);
+  const input = page.getByPlaceholder('Missing word');
+  await expect(input).toBeFocused();
+  await input.fill('안녕하세요');
+  await input.press('Enter');
+  await expect(page.locator('.summary .result dd')).toHaveText(['10', '100%', '1 / 1', '0']);
+});
+
+test('skips music notes and offers four Korean choices from the lesson', async ({ page }) => {
+  const words = ['오늘은', '하늘이', '아주', '맑아요'];
+  await openTvLesson(page, 'Start,Duration,Text\n0,6,♪\n6,6,' + words.join(' '));
+  await button(page, 'Quiz').click();
+  await playQuestion(page, 1, 1);
   await expect(page.locator('.choices button')).toHaveText(Array(4).fill(/^\p{Script=Hangul}+$/u));
-  await button(page, '안녕하세요').click();
+  expect((await page.locator('.choices button').allTextContents()).sort()).toEqual([...words].sort());
+  const prompt = await page.locator('.exercise h2').innerText();
+  const blank = prompt.split(/\s+/).indexOf('____');
+  expect(blank).toBeGreaterThanOrEqual(0);
+  await button(page, words[blank]).click();
   await expect(page.locator('.summary .result dd')).toHaveText(['10', '100%', '1 / 1', '0']);
 });
 
@@ -113,7 +130,7 @@ test('web progress is opt-in and separate from an existing TV attempt across rel
   await expect(page.locator('.dialog')).toContainText('Type · Question 5 of 6 · Blank 1 · 2 to review · 14 points');
   await button(page, 'Save and resume').click();
   await expect(page.locator('.exercise')).toContainText('Question 5/6');
-  await expect(page.getByText('14 pts')).toBeVisible();
+  await expect(activeScore(page, 14)).toBeVisible();
   await page.keyboard.press('Escape');
   await button(page, 'Add lesson').click();
   await button(page, 'Discard').click();
@@ -128,7 +145,7 @@ test('web progress is opt-in and separate from an existing TV attempt across rel
   await expect(page.locator('.project').filter({ hasText: 'Watch' })).toHaveCount(1);
   await button(page, 'Continue').click();
   await expect(page.locator('.exercise')).toContainText('Question 5/6');
-  await expect(page.getByText('14 pts')).toBeVisible();
+  await expect(activeScore(page, 14)).toBeVisible();
 });
 
 test('720p remote opens meanings only in review and Back keeps the selected card', async ({ page }) => {

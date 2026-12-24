@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mockTvPlayer, openTvLesson } from './tvPlayer';
+import { activeScore, mockTvPlayer, openTvLesson } from './tvPlayer';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const question = (page: Page) => page.locator('.exercise .eyebrow').first();
@@ -138,7 +138,7 @@ for (const rate of [0.75, 1.5]) {
       await expect(question(page)).toContainText('Question 2/2');
       await expect(button(page, 'clouds')).toBeEnabled();
       await expect(button(page, 'rain')).toBeDisabled();
-      await expect(page.getByText('8 pts')).toBeVisible();
+      await expect(activeScore(page, 8)).toBeVisible();
       await expect(button(page, rate + '×')).toBeVisible();
       expect(await page.evaluate(() => window.tvPlayer.rate)).toBe(rate);
     }

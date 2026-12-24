@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { finishClip, mockTvPlayer, openTvLesson } from './tvPlayer';
+import { activeScore, finishClip, mockTvPlayer, openTvLesson } from './tvPlayer';
 
 test.use({ viewport: { width: 960, height: 540 } });
 
@@ -24,7 +24,11 @@ test('opens, plays, moves between lines and returns with the remote', async ({ p
   await expect(button('Open lesson')).toBeFocused();
   await press(page, 'ArrowRight', 'Enter');
   await expect(page.getByRole('heading', { name: 'Add a lesson' })).toBeVisible();
-  await press(page, 'Escape', 'Enter');
+  await press(page, 'Escape');
+  await expect(button('Add lesson')).toBeFocused();
+  await press(page, 'ArrowLeft');
+  await expect(button('Open lesson')).toBeFocused();
+  await press(page, 'Enter');
   await expect(page.getByText('Line 2 of 6')).toBeVisible();
 });
 
@@ -43,7 +47,7 @@ test('waits on a quiz line, allows retries and completes the offline lesson', as
   await press(page, 'Enter');
   await expect(page.getByText(/Try again/)).toBeVisible();
   await page.getByRole('button', { name: 'train', exact: true }).click();
-  await expect(page.getByText('10 pts')).toBeVisible();
+  await expect(activeScore(page, 10)).toBeVisible();
   test.setTimeout(45000);
   for (const [i, word] of ['pink', 'put', 'spread', 'mile', 'slowly'].entries()) {
     await expect(page.locator('.exercise')).toContainText('Question ' + (i + 2) + '/6');
@@ -112,7 +116,7 @@ test('keeps mistakes from both sides of a mid-quiz reload and after completion',
     await page.getByRole('button', { name: /^My video.*Example.csv/ }).click();
   }
   await reopen();
-  await expect(page.getByText('10 pts')).toBeVisible();
+  await expect(activeScore(page, 10)).toBeVisible();
   await choices.filter({ hasNotText: /^clouds$/ }).first().click();
   await page.getByRole('button', { name: 'clouds', exact: true }).click();
   await finishClip(page);
@@ -122,7 +126,7 @@ test('keeps mistakes from both sides of a mid-quiz reload and after completion',
   await expect(page.locator('.summary')).toContainText('rain');
   await expect(page.locator('.summary')).toContainText('clouds');
   await page.getByRole('button', { name: 'Practice again' }).click();
-  await expect(page.getByText('0 pts')).toBeVisible();
+  await expect(activeScore(page, 0)).toBeVisible();
   await page.getByRole('button', { name: 'rain', exact: true }).click();
   await finishClip(page);
   await expect(page.locator('.exercise')).toContainText('Question 2/2');

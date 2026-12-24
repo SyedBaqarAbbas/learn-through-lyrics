@@ -121,6 +121,53 @@ test('desktop review shows the first missed sentence and focused answer below th
   }
 });
 
+test('English practice and final-set review preserve an unfinished Typing lesson', async ({ page }) => {
+  await page.route('https://**', route => route.abort());
+  await openTyping(page, '0,6,clouds gather');
+  await chooseExpert(page);
+  await typeAnswer(page, 'clouds');
+  await page.getByRole('button', { name: 'Home' }).click();
+  const resume = page.getByRole('button', { name: /^Continue/ });
+  await expect(resume).toContainText('Blank 2');
+  await page.reload();
+
+  const starter = page.getByRole('button', { name: /Try a starter lesson.*English/ });
+  await expect(starter).toContainText('No audio or files needed');
+  await starter.click();
+  const lesson = page.getByRole('dialog');
+  const choose = (name: string) => lesson.getByRole('button', { name, exact: true }).click();
+  const more = lesson.getByRole('button', { name: /Continue English practice/ });
+  await choose('train');
+  await choose('sky');
+  await more.click();
+  await choose('bag');
+  await choose('map');
+  await more.click();
+  await expect(lesson).toContainText('We missed our ____ by half a mile.');
+  const stop = lesson.getByRole('button', { name: 'stop', exact: true });
+  await stop.locator('..').getByRole('button').filter({ hasNotText: /^stop$/ }).first().click();
+  await choose('Show clue');
+  await expect(lesson.getByRole('note')).toContainText('passengers');
+  await choose('stop');
+  await expect(lesson).toContainText('And ____ back slowly.');
+  await choose('walked');
+  await expect(lesson).toContainText('1 of 2 correct on the first try · 1 corrected');
+  await expect(lesson.getByRole('button', { name: 'Repeat this set' })).toBeVisible();
+  await choose('Back to Home');
+  await page.reload();
+  await expect(starter).toContainText('1 corrected · 1 pending');
+  await page.getByRole('button', { name: 'Review missed words (1)' }).click();
+  await expect(lesson).toContainText('Question 1 of 1');
+  await choose('stop');
+  await expect(lesson).toContainText('Review complete!');
+  await choose('Choose a song');
+  await expect(starter).toContainText('Reviewed');
+  await expect(resume).toContainText('Blank 2');
+  await resume.click();
+  await typeAnswer(page, 'gather');
+  await expect(page.getByRole('button', { name: /play again/i })).toBeVisible();
+});
+
 test('Continue resumes the latest review then returns to the older unfinished quiz', async ({ page }) => {
   await page.route('https://**', route => route.abort());
   await openTyping(page, '0,6,clouds gather');

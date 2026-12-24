@@ -64,6 +64,7 @@ it.each(['typing', 'multiple-choice'] as const)('masks copies through a saved %s
   view.unmount();
   const saved = structuredClone({ rounds }) as TvProgress;
   const restored = restoreRounds(saved, cues)[mode];
+  expect(restored.submissionMode).toBe(mode);
   render(<Quiz {...props} round={restored}/>);
   expect(screen.getByRole('heading')).not.toHaveTextContent(/étage/i);
   if (mode === 'multiple-choice') expect(screen.getByText(wrong)).toBeDisabled();
@@ -451,4 +452,28 @@ it('does not offer the whole single-character recall answer as a Letters button'
   fireEvent.change(input, { target: { value: 'a' } });
   fireEvent.click(screen.getByText('Check'));
   expect(onAnswer).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ correct: true }));
+});
+
+it('keeps typed recall in Quiz history across reload and choice blanks', () => {
+  const cues = lesson(['안녕 Hola Mesa']);
+  const onAnswer = vi.fn<(answer: Answer) => void>();
+  const props = { cues, index: 0, mode: 'multiple-choice' as const, available: true, onAnswer, onReveal: vi.fn() };
+  const round = newRound('expert');
+  const view = render(<Quiz {...props} round={round} />);
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '안녕' } });
+  fireEvent.click(screen.getByText('Check'));
+  const partial = submit(round, cues, 0, onAnswer.mock.calls[0][0]);
+  expect(partial).toMatchObject({ submissionMode: 'typing', blank: 1, score: 0 });
+  const rounds = { 'multiple-choice': partial, typing: newRound() };
+  const resumed = restoreRounds(JSON.parse(JSON.stringify({ rounds })), cues);
+  let current = resumed['multiple-choice'];
+  for (const name of ['Hola', 'Mesa']) {
+    view.rerender(<Quiz {...props} round={current} />);
+    expect(screen.getAllByRole('button')[0]).toHaveFocus();
+    const choice = screen.getByRole('button', { name });
+    fireEvent.click(choice);
+    current = submit(current, cues, 0, onAnswer.mock.calls.at(-1)![0]);
+  }
+  expect(current).toMatchObject({ submissionMode: 'mixed', score: 10, totalAttempts: 3, solved: true });
+  expect(resumed.typing).toEqual(newRound());
 });

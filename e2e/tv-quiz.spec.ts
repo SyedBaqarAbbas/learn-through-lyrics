@@ -339,4 +339,5 @@ test('offline single-character Quiz requires typing and keeps Check in reach abo
   await expect(check).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('.result dd')).toHaveText(['10', '100%', '1 / 1', '0']);
+  await expect(page.getByText('Typing practice', { exact: true })).toBeVisible();
 });

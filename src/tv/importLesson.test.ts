@@ -107,15 +107,15 @@ it('reopens the imported round under a new ID without changing the other mode', 
 
 it('keeps a partial Quiz blank with web word selection', () => {
   const cueId = ids.slice(4).join('+');
-  const { progress } = transfer({ ...attempt, mode: 'multiple-choice', difficulty: 'expert',
+  const { progress } = transfer({ ...attempt, mode: 'multiple-choice', submissionMode: 'typing', difficulty: 'expert',
     partialAnswer: { cueId, activeBlankIndex: 2, disabledOptions: [] } });
   expect(progress?.rounds?.['multiple-choice']).toMatchObject({ activeId: ids[5], blank: 0, webLanguage: 'es' });
   const cues = practiceLines(spanish.tracks[0].cues);
   const round = restoreRounds(progress, cues)['multiple-choice'];
   const next = submit(round, cues, 5, {
-    value: 'abre', target: 'abre', wordIndex: 0, correct: true, last: false,
+    originalOptionIndex: 0, value: 'abre', target: 'abre', wordIndex: 0, correct: true, last: false,
   });
-  expect(next).toMatchObject({ blank: 1, score: 14 });
+  expect(next).toMatchObject({ blank: 1, score: 14, submissionMode: 'mixed' });
 });
 
 it('opens a current single-line web attempt at its one-word blank', () => {

@@ -1,3 +1,4 @@
+import type { AnswerMethod } from './scoring';
 import React, { useState, useEffect, useEffectEvent, useMemo } from 'react';
 import type { SubtitleCue } from '../../types/transcript';
 import type { DifficultyLevel } from '../../stores/useLearningStore';
@@ -26,7 +27,7 @@ interface MultipleChoiceModeProps {
   totalAttempts: number;
   correctAnswers: number;
   shortcutsDisabled?: boolean;
-  onAnswerSubmit: (isCorrect: boolean) => void;
+  onAnswerSubmit: (isCorrect: boolean, method: AnswerMethod) => void;
   textOnly?: boolean;
   onReplayLine: () => void;
   onNextLine?: () => void;
@@ -93,18 +94,18 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = (props) => 
 
     if (correct) {
       if (activeBlankIndex + 1 < question.items.length) {
-        useLearningStore.getState().recordCorrectBlank();
+        useLearningStore.getState().recordCorrectBlank('multiple-choice');
         setPartialAnswer({ cueId: currentCue.id, activeBlankIndex: activeBlankIndex + 1, disabledOptions: [] });
         setAnnouncement(`Correct! Solve blank ${activeBlankIndex + 2} of ${question.items.length}.`);
       } else {
         setAnnouncement('Correct! You completed the sentence.');
-        onAnswerSubmit(true);
+        onAnswerSubmit(true, 'multiple-choice');
       }
     } else {
       useLearningStore.getState().recordMistake(activeItem.targetWord, currentCue.text, chosen);
       setPartialAnswer({ ...partial, cueId: currentCue.id, activeBlankIndex, disabledOptions: [...disabledOptions, index] });
       setAnnouncement(textOnly ? readingRetry : 'Incorrect option! Try another choice.');
-      onAnswerSubmit(false);
+      onAnswerSubmit(false, 'multiple-choice');
     }
   };
 

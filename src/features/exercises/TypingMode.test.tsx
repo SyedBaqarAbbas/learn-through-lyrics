@@ -118,7 +118,7 @@ describe('TypingMode', () => {
     expect(screen.getByText(/Starts with/)).toHaveTextContent('Starts with V (8 characters)');
 
     answer('Visitors');
-    expect(onSubmit.mock.calls).toEqual([[false], [true]]);
+    expect(onSubmit.mock.calls).toEqual([[false, 'typing'], [true, 'typing']]);
     expect(useLearningStore.getState().outcomes.assisted).toBe(1);
     expect(screen.getByText('50%')).toBeVisible();
   });
@@ -155,7 +155,7 @@ describe('TypingMode', () => {
     expect(onSubmit).toHaveBeenCalledTimes(3);
     answer(guess);
     answer(retry);
-    expect(onSubmit.mock.calls).toEqual([[false], [false], [false], [false], [true]]);
+    expect(onSubmit.mock.calls).toEqual([[false, 'typing'], [false, 'typing'], [false, 'typing'], [false, 'typing'], [true, 'typing']]);
     expect(useLearningStore.getState().outcomes).toEqual({ firstTry: 0, retry: 0, assisted: 1, revealed: 0 });
   });
 
@@ -208,7 +208,7 @@ describe('TypingMode', () => {
     answer('   ');
     expect(onSubmit).not.toHaveBeenCalled();
     answer('LISTENING!');
-    expect(onSubmit).toHaveBeenCalledWith(true);
+    expect(onSubmit).toHaveBeenCalledWith(true, 'typing');
   });
 
   it.each([
@@ -223,7 +223,7 @@ describe('TypingMode', () => {
     answer(mistake);
     expect(screen.getByText(/Starts with/)).toHaveTextContent(`Starts with ${hint}`);
     answer(retry);
-    expect(onSubmit.mock.calls).toEqual([[false], [true]]);
+    expect(onSubmit.mock.calls).toEqual([[false, 'typing'], [true, 'typing']]);
   });
 
   it('solves repeated words in order, preserves original punctuation and awards the line only once', () => {
@@ -237,11 +237,11 @@ describe('TypingMode', () => {
     expect(onSubmit).not.toHaveBeenCalled();
     expect(useLearningStore.getState()).toMatchObject({ correctAnswers: 2, totalAttempts: 2, score: 0 });
     answer('rain');
-    expect(onSubmit).toHaveBeenCalledWith(false);
+    expect(onSubmit).toHaveBeenCalledWith(false, 'typing');
     expect(screen.getByText('Blank 3 of 3')).toBeVisible();
     expect(screen.queryByText(/Reveal Answer/i)).toBeNull();
     answer('falls');
-    expect(onSubmit.mock.calls).toEqual([[false], [true]]);
+    expect(onSubmit.mock.calls).toEqual([[false, 'typing'], [true, 'typing']]);
     expect(useLearningStore.getState()).toMatchObject({
       outcomes: { firstTry: 2, retry: 1, assisted: 0, revealed: 0 },
       totalAttempts: 4, correctAnswers: 3, score: 10, partialAnswer: null,
@@ -258,7 +258,7 @@ describe('TypingMode', () => {
     expect(input()).toBeEnabled();
     expect(input()).toHaveValue('');
     expect(screen.getByText('rain')).toBeVisible();
-    expect(onSubmit.mock.calls).toEqual([[false], [false]]);
+    expect(onSubmit.mock.calls).toEqual([[false, 'typing'], [false, 'typing']]);
     answer('rain');
     expect(screen.getByText('Blank 2 of 2')).toBeVisible();
     expect(screen.queryByText(/Reveal Answer/i)).toBeNull();

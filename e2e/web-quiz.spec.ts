@@ -255,7 +255,7 @@ test('a single-question replay starts unsolved', async ({ page }) => {
   await expect(option(page, 'sun')).toHaveCount(0);
   await input.fill('sun');
   await input.press('Enter');
-  await expect(page.getByText('Multiple Choice · Word recognition')).toBeVisible();
+  await expect(page.getByText('Typing practice')).toBeVisible();
   await expect(page.getByText(/1 of 1 answers correct/)).toBeVisible();
   await expect(page.getByText(/listening|master listener/i)).toHaveCount(0);
   await page.getByRole('button', { name: /play again/i }).click();
@@ -336,7 +336,7 @@ test('phone replay returns from the review to the prompt and the score counts in
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
-test('one short text-only question reports recognition without listening claims', async ({ page }) => {
+test('one short text-only question reports typing without listening claims', async ({ page }) => {
   await lesson(page, '0,6,sun');
   await page.evaluate(() => window.tvPlayer.fail(100));
   await page.getByRole('button', { name: 'Practice text' }).click();
@@ -345,7 +345,7 @@ test('one short text-only question reports recognition without listening claims'
   await input.fill('sun');
   await input.press('Enter');
   await expect(page.getByText('All submissions correct')).toBeVisible();
-  await expect(page.getByText('Multiple Choice · Word recognition').locator('..')).toContainText('Text only');
+  await expect(page.getByText('Typing practice').locator('..')).toContainText('Text only');
   await expect(page.getByText(/1 of 1 answers correct/)).toBeVisible();
   await expect(page.getByText('100%', { exact: true })).toBeVisible();
   await expect(page.getByText(/listening|master listener/i)).toHaveCount(0);
@@ -432,6 +432,7 @@ for (const lines of [['Hola'], ['Hola', 'Hola'], ['¡Hola!', 'HOLA.']]) {
       await page.getByRole('button', { name: 'Submit', exact: true }).click();
     }
     await expect(page.getByText('Final Score').locator('..')).toHaveText('Final Score' + lines.length * 10);
+    await expect(page.getByText('Typing practice', { exact: true })).toBeVisible();
   });
 }
 

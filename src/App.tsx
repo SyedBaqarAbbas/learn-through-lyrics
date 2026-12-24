@@ -2,6 +2,7 @@ import { LineSeek } from './features/video/lineSeek';
 import { Activity, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { PRODUCT_NAME, PRODUCT_FULL_NAME } from './config/branding';
 import { useLearningStore } from './stores/useLearningStore';
+import type { AnswerMethod } from './features/exercises/scoring';
 import type { LearningMode, DifficultyLevel, RepeatModeState } from './stores/useLearningStore';
 import { ProjectStarter, type ProjectVideo } from './features/music/ProjectStarter';
 import { YouTubeUrlForm } from './features/video/YouTubeUrlForm';
@@ -596,9 +597,9 @@ export function App() {
   useEffect(() => () => window.clearTimeout(resumeTimer.current),
     [mode, view, project, playerState, isFocusMode, showRestartModal]);
 
-  const handleAnswerSubmit = (isCorrect: boolean) => {
+  const handleAnswerSubmit = (isCorrect: boolean, method: AnswerMethod) => {
     if (!currentQuestion || currentQuestion !== pendingCue || showRestartModal) return;
-    recordAnswer(currentQuestion.id, isCorrect);
+    recordAnswer(currentQuestion.id, isCorrect, method);
     const next = quizCues[pendingIndex + 1];
     if (!isCorrect || !next) return;
     if (silent) setCurrentTimeMs(next.startMs);

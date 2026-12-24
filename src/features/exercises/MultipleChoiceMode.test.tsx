@@ -61,7 +61,7 @@ describe('Multiple Choice Exercises', () => {
       const button = screen.getByRole('button', { name: new RegExp(word + '$') });
       fireEvent.keyDown(window, { key: String(buttons.indexOf(button) + 1) });
     }
-    expect(submit.mock.calls).toEqual([[false], [false], [true]]);
+    expect(submit.mock.calls).toEqual([[false, 'multiple-choice'], [false, 'multiple-choice'], [true, 'multiple-choice']]);
   });
 
   it('retains partial blanks and rejected options when a question remounts', () => {
@@ -161,7 +161,7 @@ describe('Multiple Choice Exercises', () => {
     const wrongBtn = screen.getByText(`${wrongIndex + 1}`).closest('button') as HTMLButtonElement;
     fireEvent.click(wrongBtn);
 
-    expect(handleAnswer).toHaveBeenCalledWith(false);
+    expect(handleAnswer).toHaveBeenCalledWith(false, 'multiple-choice');
     expect(wrongBtn.disabled).toBe(true);
     expect(screen.getByText(/try another choice or listen to the line again/i)).toBeInTheDocument();
   });
@@ -235,7 +235,7 @@ it.each([['Hola'], ['Hola', 'Hola'], ['¡Hola!', 'HOLA.'], ['안녕', 'Hola']])(
     expect(screen.queryByRole('button', { name: /^\d/ })).toBeNull();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: lines[0] } });
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
-    expect(submit).toHaveBeenCalledWith(true);
+    expect(submit).toHaveBeenCalledWith(true, 'typing');
   },
 );
 

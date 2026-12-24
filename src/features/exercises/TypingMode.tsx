@@ -1,3 +1,4 @@
+import type { AnswerMethod } from './scoring';
 import React, { useEffect, useRef } from 'react';
 import type { SubtitleCue } from '../../types/transcript';
 import { useLearningStore, type DifficultyLevel } from '../../stores/useLearningStore';
@@ -44,7 +45,7 @@ interface TypingModeProps {
   score: number;
   totalAttempts: number;
   correctAnswers: number;
-  onAnswerSubmit: (isCorrect: boolean) => void;
+  onAnswerSubmit: (isCorrect: boolean, method: AnswerMethod) => void;
   textOnly?: boolean;
   onReplayLine: () => void;
   onReplayPhrase?: (cue: SubtitleCue) => void;
@@ -216,17 +217,17 @@ export const TypingMode: React.FC<TypingModeProps> = ({
         spellingMiss: index < 0 ? undefined : { index, count: (spellingMiss?.count ?? 0) + 1, shown: false },
       });
       store.recordMistake(targetWord, currentCue.text, answer);
-      onAnswerSubmit(false);
+      onAnswerSubmit(false, 'typing');
       inputRef.current?.focus();
       inputRef.current?.select();
       return;
     }
 
     if (activeBlankIndex + 1 < question.items.length) {
-      store.recordCorrectBlank();
+      store.recordCorrectBlank('typing');
       store.setPartialAnswer({ cueId: currentCue.id, activeBlankIndex: activeBlankIndex + 1, disabledOptions: [] });
     } else {
-      onAnswerSubmit(true);
+      onAnswerSubmit(true, 'typing');
     }
   };
 

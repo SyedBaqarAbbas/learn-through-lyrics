@@ -290,6 +290,7 @@ it.each([true, false])('labels only mixed offline results after switching modes 
   const mixed = screen.queryByText('Mixed practice · Multiple Choice and Typing');
   if (typed) expect(mixed).toBeVisible();
   else expect(mixed).toBeNull();
+  if (!typed) expect(screen.getByText('Multiple Choice · Word recognition')).toBeVisible();
 });
 
 it('requires a separate recall submission for each identical offline subtitle', async () => {
@@ -308,16 +309,17 @@ it('requires a separate recall submission for each identical offline subtitle', 
   }
   expect(screen.getByText('Final Score').parentElement).toHaveTextContent('20');
   expect(useLearningStore.getState().completedCueIds).toEqual(new Set(['line-0', 'line-1']));
+  expect(screen.getByText('Typing practice')).toBeVisible();
 });
 
-it('reports text recognition for a perfect single-option question', async () => {
+it('reports typing practice for a perfect single-option question', async () => {
   await renderLesson(12000, ['parcel']);
   act(() => media.onError?.('Offline'));
   fireEvent.click(screen.getByRole('button', { name: 'Practice text' }));
   expect(screen.queryByRole('button', { name: /replay/i })).toBeNull();
   fireEvent.change(screen.getByRole('textbox'), { target: { value: 'parcel' } });
   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
-  expect(screen.getByText('Multiple Choice · Word recognition').parentElement).toHaveTextContent('Text only');
+  expect(screen.getByText('Typing practice').parentElement).toHaveTextContent('Text only');
   expect(screen.getByText('100%')).toBeVisible();
   expect(screen.getByText('First try').nextElementSibling).toHaveTextContent('1');
   expect(screen.queryByText(/listen|flawless/i)).toBeNull();
@@ -356,4 +358,24 @@ it.each([0, 300])('replays a short quiz line with a %i ms clock delay', async de
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('resumes typed recall inside a Quiz question and reports mixed results after choice blanks', async () => {
+  await renderLesson(0, ['안녕 Hola Mesa']);
+  act(() => useLearningStore.getState().setDifficulty('expert'));
+  const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+  click('No video');
+  click(/multiple choice/i);
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '안녕' } });
+  click('Submit');
+  const progress = captureProgress()!;
+  expect(progress).toMatchObject({ mode: 'multiple-choice', submissionMode: 'typing', score: 0, totalAttempts: 1 });
+  const project = useLearningStore.getState().project!;
+  cleanup();
+  openLesson(project, progress);
+  await act(async () => { render(<App />); });
+  click(/^\d\s*Hola$/i);
+  click(/^\d\s*Mesa$/i);
+  expect(screen.getByText('Mixed practice · Multiple Choice and Typing')).toBeVisible();
+  expect(useLearningStore.getState()).toMatchObject({ mode: 'multiple-choice', score: 10, totalAttempts: 3 });
 });

@@ -9,6 +9,7 @@ import { TypingMode } from './TypingMode';
 const lines = ['我们喜欢音乐', '天空非常美丽', '明天一起唱歌', '大家一起跳舞', '今天阳光很好'];
 
 for (const Mode of [TypingMode, MultipleChoiceMode]) {
+  const method = Mode === TypingMode ? 'typing' : 'multiple-choice';
   describe(Mode.name, () => {
     beforeEach(() => useLearningStore.getState().resetProgress());
 
@@ -38,7 +39,7 @@ for (const Mode of [TypingMode, MultipleChoiceMode]) {
       solve('Mesa');
       expect(prompt?.textContent).toBe('“____,” azul ____! azul');
       solve('Verde');
-      expect(submit.mock.calls).toEqual([[false], [true]]);
+      expect(submit.mock.calls).toEqual([[false, method], [true, method]]);
     });
 
     it('only restores solved Expert words after their last pending match', () => {
@@ -51,7 +52,7 @@ for (const Mode of [TypingMode, MultipleChoiceMode]) {
       expect(prompt?.textContent).toBe('Verde ____ verde ____');
       expect(submit).not.toHaveBeenCalled();
       solve('azul');
-      expect(submit.mock.calls).toEqual([[true]]);
+      expect(submit.mock.calls).toEqual([[true, method]]);
     });
 
     it.each(['zh', 'und', ''])('keeps word-sized Chinese answers for tag %s', tag => {
@@ -66,7 +67,7 @@ for (const Mode of [TypingMode, MultipleChoiceMode]) {
         for (const option of options) expect(option.textContent).not.toMatch(/\p{Script=Han}{6}/u);
       }
       solve('今天');
-      expect(submit).toHaveBeenCalledWith(true);
+      expect(submit).toHaveBeenCalledWith(true, method);
     });
 
     it('identifies a one-character exercise as a whole phrase', () => {
@@ -77,7 +78,7 @@ for (const Mode of [TypingMode, MultipleChoiceMode]) {
         expect(screen.getByText(/Starts with/)).toHaveTextContent('Starts with 好 (1 character)');
       }
       solve('好', true);
-      expect(submit).toHaveBeenCalledWith(true);
+      expect(submit).toHaveBeenCalledWith(true, 'typing');
     });
 
     it('leaves punctuation outside the gap and preserves line spacing', () => {
@@ -91,7 +92,7 @@ for (const Mode of [TypingMode, MultipleChoiceMode]) {
         const submit = practice(lines, tag);
         expect(screen.getByText(/whole phrase/i)).toBeVisible();
         solve('今天阳光很好');
-        expect(submit).toHaveBeenCalledWith(true);
+        expect(submit).toHaveBeenCalledWith(true, method);
       } finally {
         vi.unstubAllGlobals();
       }
@@ -102,14 +103,14 @@ for (const Mode of [TypingMode, MultipleChoiceMode]) {
       expect(screen.queryByText(/whole phrase/i)).toBeNull();
       expect(screen.getByRole('textbox', { name: 'Type missing word' })).toBeVisible();
       solve('sun', true);
-      expect(submit).toHaveBeenCalledWith(true);
+      expect(submit).toHaveBeenCalledWith(true, 'typing');
     });
 
     it('keeps spaced words and punctuation intact', () => {
       const submit = practice(['We sing together!'], 'en');
       expect(screen.getByText('____').closest('p')?.textContent).toBe('____ sing together!');
       solve('We');
-      expect(submit).toHaveBeenCalledWith(true);
+      expect(submit).toHaveBeenCalledWith(true, method);
     });
   });
 }

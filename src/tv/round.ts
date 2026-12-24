@@ -1,4 +1,4 @@
-import { scoreAfterSubmission } from '../features/exercises/scoring';
+import { nextSubmissionMode, scoreAfterSubmission, type SubmissionMode } from '../features/exercises/scoring';
 import type { SavedProjectProgress } from '../features/persistence/db';
 import { cleanTargetWord, practiceLines, quizWords } from '../features/exercises/exerciseGenerator';
 import type { DifficultyLevel, LearningMode, MistakeRecord } from '../stores/useLearningStore';
@@ -20,6 +20,7 @@ interface Miss extends MistakeRecord {
 }
 
 export interface Round {
+  submissionMode?: SubmissionMode;
   assisted?: boolean;
   practicedSilently?: boolean;
   difficulty: DifficultyLevel;
@@ -157,6 +158,7 @@ export function restoreRounds(saved: TvProgress | undefined, cues: SubtitleCue[]
   }
   round.correctAnswers = saved.correctAnswers;
   round.totalAttempts = saved.totalAttempts;
+  round.submissionMode = saved.submissionMode ?? undefined;
   round.mistakes = saved.mistakes ?? [];
   round.score = saved.score;
   rounds[mode] = round;
@@ -206,6 +208,8 @@ export function submit(round: Round, cues: SubtitleCue[], index: number, answer:
     || index < 0 || questionIndex(round, cues) !== index) return round;
   const cue = cues[index];
   const next = { ...round, assisted: round.assisted || round.hinted, targets: answer.targets, activeId: cue.id, totalAttempts: round.totalAttempts + 1,
+    // Quiz supplies an option index only for recognition answers, including misses.
+    submissionMode: nextSubmissionMode(round.submissionMode, answer.originalOptionIndex === undefined ? 'typing' : 'multiple-choice'),
     score: scoreAfterSubmission(points(round), correct, last) };
   if (correct) {
     return { ...next, previousTarget: target, draft: undefined, hinted: false, correctAnswers: round.correctAnswers + 1, rejected: [],

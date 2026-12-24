@@ -6,8 +6,8 @@ import type { SubtitleCue } from '../types/transcript';
 import { practiceCues } from './practiceCues';
 import { WordHighlighter } from '../features/transcripts/WordHighlighter';
 import { usePlayback } from './usePlayback';
-import { finishQuestion, isPractice, newRound, points, questionIndex, restoreRounds, submit } from './round';
-import type { Round, TvProgress } from './round';
+import { finishQuestion, isPractice, newRound, points, questionIndex, restoreRounds, reviewTargets, submit } from './round';
+import type { ReviewTarget, Round, TvProgress } from './round';
 import { RestartDialog } from './RestartDialog';
 import { Media } from './Media';
 import { Quiz } from './Quiz';
@@ -40,7 +40,11 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   const round = rounds[practice ? mode : 'multiple-choice'];
   const number = useMemo(() => questionIndex(round, questions), [round, questions]);
   const complete = practice && number < 0;
-  const textOnly = practice && round.textOnly;
+  const targets = useMemo(() => complete ? reviewTargets(round, questions) : [], [complete, round, questions]);
+  const [replay, setReplay] = useState<ReviewTarget>();
+  const replayFocus = useRef<number | undefined>(undefined);
+  const summary = complete && !replay;
+  const textOnly = practice && !replay && round.textOnly;
   const [repeat, setRepeat] = useState(false);
   const [loopIndex, setLoopIndex] = useState(0);
   const [speed, setSpeed] = useState(1);
@@ -50,14 +54,14 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   const playButton = useRef<HTMLButtonElement>(null);
   const resumeOnCancel = useRef(false);
   const dialogTrigger = useRef<HTMLButtonElement | null>(null);
-  const index = practice ? (complete ? questions.length - 1 : number)
+  const index = practice ? replay?.questionIndex ?? (complete ? questions.length - 1 : number)
     : repeat ? loopIndex : lineAt(track.cues, currentTimeMs);
   const cue = practice ? questions[index] : track.cues[index];
   const nextRound = useMemo(() => practice && round.solved ? finishQuestion(round, questions) : null,
     [practice, round, questions]);
   const nextCue = useMemo(() => nextRound ? questions[questionIndex(nextRound, questions)] : undefined,
     [nextRound, questions]);
-  const playback = usePlayback(cue, practice, repeat, complete || textOnly,
+  const playback = usePlayback(cue, practice, repeat, summary || textOnly,
     mode === 'multiple-choice' && !textOnly ? nextCue : undefined);
   const { start: playFrom, playing, finished, started, duration, continuous, resumeAfterClip } = playback;
   const start = useCallback((line: SubtitleCue, autoplay = true) => {
@@ -80,6 +84,12 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   useEffect(() => {
     if (!practice) playButton.current?.focus();
   }, [practice]);
+  useEffect(() => {
+    if (!replay) return;
+    const previous = window.tvBack;
+    window.tvBack = () => { setReplay(undefined); return true; };
+    return () => { window.tvBack = previous; };
+  }, [replay]);
   useEffect(() => {
     if (!textOnly && !pending && playerState === 'paused' &&
       (document.activeElement === document.body || (round.solved && !finished))) {
@@ -135,6 +145,8 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   function changeMode(next: LearningMode) {
     if (next === mode) return;
     playback.pause();
+    setReplay(undefined);
+    replayFocus.current = undefined;
     setRepeat(false);
     setMode(next);
     if (isPractice(next)) {
@@ -163,7 +175,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
         playback.pause();
         return;
       }
-      if (complete || textOnly || pending || playerState === 'error') return;
+      if (summary || textOnly || pending || playerState === 'error') return;
       if (action === 'toggle' || (action === 'play' && !playing)) togglePlayback();
       if (action === 'previous') move(-1);
       if (action === 'next') move(1);
@@ -206,10 +218,16 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
       onClick={() => changeMode(key as LearningMode)}>{text}</button>)}
   </header>;
 
-  if (complete) return <main className="lesson">
+  if (summary) return <main className="lesson">
     {header}
     <QuizSummary questions={questions.length} round={round} exit={exit}
-      restart={() => restart(round.difficulty, true)}/>
+      targets={targets} focusIndex={replayFocus.current}
+      replay={target => {
+        replayFocus.current = target.mistakeIndex;
+        setReplay(target);
+        start(questions[target.questionIndex]);
+      }}
+      restart={() => { replayFocus.current = undefined; restart(round.difficulty, true); }}/>
   </main>;
 
   const unavailable = textOnly || playerState === 'error';
@@ -220,18 +238,19 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
       <div className="screen">{textOnly
         ? <div className="failure"><h2>Text only</h2><p>This round continues without audio.</p></div>
         : <Media videoId={project!.youtubeVideoId} ready={playback.ready} state={playback.state}
-          onTextOnly={practice ? () => updateRound({ ...round, textOnly: true }) : undefined}/>}</div>
-      {practice ?
+          onTextOnly={practice && !replay ? () => updateRound({ ...round, textOnly: true }) : undefined}/>}</div>
+      {practice && !replay ?
         <Quiz key={mode + ':' + cue.id + ':' + round.difficulty} mode={mode}
           index={index} cues={questions} round={round} available={textOnly || started}
           onAnswer={answer => updateRound(submit(round, questions, index, answer))}/>
       : <section className="lyrics">
-        <span className="eyebrow">Line {index + 1} of {track.cues.length}</span>
+        <span className="eyebrow">{replay ? 'Replay phrase · Question ' + (index + 1)
+          : 'Line ' + (index + 1) + ' of ' + track.cues.length}</span>
         <h2 ref={words} dir="auto" className={cue.text.length > 65 ? 'long' : ''}>
           <WordHighlighter cue={cue} currentTimeMs={currentTimeMs} wordClassName="future"
             activeWordClassName="now" spokenWordClassName="spoken"/>
         </h2>
-        <p dir="auto">{track.cues[index + 1]?.text}</p>
+        {!replay && <p dir="auto">{track.cues[index + 1]?.text}</p>}
       </section>}
     </div>
     <footer>
@@ -251,7 +270,8 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
           setSpeed(next);
           playback.setSpeed(next);
         }}><Gauge/>{speed}×</button>
-        {practice ? <>
+        {replay ? <button autoFocus onClick={() => setReplay(undefined)}>Back to results</button>
+        : practice ? <>
           {mode === 'multiple-choice' && <button onClick={event => requestRestart('restart', event.currentTarget)}>
             <ListRestart/> Restart quiz
           </button>}

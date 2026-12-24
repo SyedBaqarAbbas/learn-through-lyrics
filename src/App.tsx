@@ -76,6 +76,7 @@ export function App() {
     score,
     completedCueIds,
     mistakes,
+    review,
     partialAnswer,
     totalAttempts,
     correctAnswers,
@@ -336,7 +337,7 @@ export function App() {
   useEffect(() => {
     if (view === 'workspace' && project) saveCurrentProgress();
   }, [project, view, mode, difficulty, playbackSpeed, playbackSecond, activeCueIndex, playerState, score, totalAttempts,
-      correctAnswers, completedCueIds, partialAnswer, mistakes, exerciseLockedCueId, saveCurrentProgress]);
+      correctAnswers, completedCueIds, partialAnswer, mistakes, review, exerciseLockedCueId, saveCurrentProgress]);
 
   useEffect(() => {
     if (view !== 'workspace' || !project) {

@@ -58,7 +58,7 @@ test('Type keeps the prompt and answer together when the TV keyboard resizes the
   await page.keyboard.type(word);
   await expect(input).toHaveValue(word);
   for (const item of [page.locator('.exercise strong'), input, check,
-    page.getByRole('button', { name: 'Hint' }), page.getByRole('button', { name: 'Replay' })]) {
+    page.getByRole('button', { name: 'Hint' }), page.getByRole('button', { name: 'Letters' }), page.getByRole('button', { name: 'Replay' })]) {
     await expect(item).toBeInViewport({ ratio: 1 });
   }
 
@@ -80,4 +80,31 @@ test('Type keeps the prompt and answer together when the TV keyboard resizes the
   await page.setViewportSize(tv);
   await finishClip(page);
   await expect(page.locator('.summary dd')).toHaveText(['20', '100%', '2 / 2', '0']);
+});
+
+test('Type offers assisted remote spelling at 720p and labels the result', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await mockTvPlayer(page);
+  await openTvLesson(page, 'Start,Duration,Text\n0,6,Train');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Type').click();
+  await expect(page.getByPlaceholder('Missing word')).toBeFocused();
+  const press = (key: string) => page.keyboard.press(key);
+  for (const key of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'Enter']) await press(key);
+  await expect(button('a')).toBeFocused();
+  await expect(page.locator('.letter-bank')).toBeInViewport({ ratio: 1 });
+  for (const [letter, ...moves] of [['t', 'Left'], ['r', 'Left'], ['a', 'Right', 'Right'], ['i', 'Right'], ['n', 'Right']]) {
+    for (const move of moves) await press('Arrow' + move);
+    await expect(button(letter)).toBeFocused();
+    await press('Enter');
+  }
+  await expect(page.locator('.letter-bank b')).toHaveText('train');
+  await press('ArrowDown');
+  await expect(button('Check')).toBeFocused();
+  await press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Correct!');
+  await finishClip(page);
+  await expect(page.locator('.summary')).toContainText('Assisted');
+  await expect(page.locator('.summary')).toContainText('1 of 1 answers correct');
+  await expect(button('Quiz')).toBeEnabled();
 });

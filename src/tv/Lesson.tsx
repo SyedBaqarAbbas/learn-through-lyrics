@@ -276,6 +276,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
         <Quiz key={mode + ':' + cue.id + ':' + round.difficulty + ':' + drill?.index} mode={mode}
           index={index} cues={questions} round={round} available={textOnly || started}
           retryWord={review?.wordIndex}
+          onAssist={() => updateRound({ ...round, assisted: true })}
           onAnswer={answer => updateRound(drill ? submitDrill(round, answer) : submit(round, questions, index, answer))}/>
       : <section className="lyrics">
         <span className="eyebrow">{replay ? 'Replay phrase · Question ' + (index + 1)
@@ -314,7 +315,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
             <ListRestart/> Restart quiz
           </button>}
           <button className="level" onClick={event => changeDifficulty(event.currentTarget)}>{round.difficulty}</button>
-          <span>{points(round)} pts</span>
+          <span>{round.assisted && !drill && "Assisted · "}{points(round)} pts</span>
         </> : <button disabled={unavailable} aria-pressed={repeat} onClick={() => {
           setRepeat(!repeat);
           if (!repeat) { setLoopIndex(index); start(cue); }

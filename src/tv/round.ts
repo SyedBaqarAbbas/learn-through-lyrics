@@ -16,6 +16,7 @@ interface Miss extends MistakeRecord {
 }
 
 export interface Round {
+  assisted?: boolean;
   difficulty: DifficultyLevel;
   seed: number;
   activeId?: string;

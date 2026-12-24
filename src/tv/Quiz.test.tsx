@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { handleRemote } from './remote';
 import { practiceCues } from './practiceCues';
 import { Quiz } from './Quiz';
 import { finishQuestion, restoreRounds, submit, type Answer, type TvProgress } from './round';
@@ -110,4 +111,67 @@ it('masks a repeated word in a drill even after finishing an Expert round', () =
   fireEvent.change(screen.getByRole('textbox'), { target: { value: 'bureau' } });
   fireEvent.click(screen.getByText('Check'));
   expect(answer.mock.calls[0][0]).toMatchObject({ correct: true, last: true, wordIndex: 1 });
+});
+
+it('spells Train by remote in fewer than the reported 25 entry and 4 submission presses', () => {
+  const cues = lesson(['Train']);
+  const answer = vi.fn();
+  render(<Quiz cues={cues} index={0} round={restoreRounds(undefined, cues).typing}
+    mode="typing" available onAnswer={answer}/>);
+  let navigation = 0;
+  let selections = 0;
+  function press(key: string) {
+    const event = new KeyboardEvent('keydown', { key, cancelable: true });
+    handleRemote(event);
+    if (key === 'Enter') {
+      selections++;
+      if (!event.defaultPrevented) fireEvent.click(document.activeElement!);
+    } else navigation++;
+  }
+  expect(screen.getByRole('textbox')).toHaveFocus();
+  for (const key of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'Enter']) press(key);
+  expect(screen.getByText(/Assisted/)).toBeVisible();
+  for (const moves of [['Left'], ['Left'], ['Right', 'Right'], ['Right'], ['Right']]) {
+    for (const direction of moves) press('Arrow' + direction);
+    press('Enter');
+  }
+  expect(navigation).toBe(9);
+  expect(selections).toBe(6);
+  expect(screen.getByText('train')).toBeVisible();
+  press('ArrowDown');
+  press('ArrowRight'); // jsdom gives every control the same center, so Down lands on Delete.
+  expect(screen.getByText('Check')).toHaveFocus();
+  press('Enter');
+  expect([navigation, selections]).toEqual([11, 7]);
+  press('Enter');
+  expect(answer).toHaveBeenCalledTimes(1);
+  expect(answer).toHaveBeenCalledWith(expect.objectContaining({ correct: true, target: 'Train' }));
+});
+
+it('keeps corrections and repeated letters across Back and keyboard switches for a longer word', () => {
+  const cues = lesson(['Bookkeeping']);
+  const answer = vi.fn();
+  const assist = vi.fn();
+  render(<Quiz cues={cues} index={0} round={restoreRounds(undefined, cues).typing}
+    mode="typing" available onAnswer={answer} onAssist={assist}/>);
+  const click = (label: string) => fireEvent.click(screen.getByRole('button', { name: label }));
+  click('Letters');
+  expect(assist).toHaveBeenCalledOnce();
+  expect(document.querySelectorAll('.letters')).toHaveLength(2);
+  click('b');
+  click('o');
+  click('o');
+  click('p');
+  click('Delete');
+  act(() => { window.tvBack?.(); });
+  expect(screen.getByRole('textbox')).toHaveFocus();
+  expect(screen.getByRole('textbox')).toHaveValue('boo');
+  click('Letters');
+  click('Keyboard');
+  expect(screen.getByRole('textbox')).toHaveValue('boo');
+  click('Letters');
+  for (const letter of 'kkeeping') click(letter);
+  expect(answer).not.toHaveBeenCalled();
+  click('Check');
+  expect(answer).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ correct: true, value: 'bookkeeping' }));
 });

@@ -4,6 +4,7 @@ import { mockTvPlayer } from './tvPlayer';
 async function lesson(page: Page, csv = '0,6,rain falls\n6,6,clouds gather\n12,6,winds blow') {
   await mockTvPlayer(page);
   await page.goto('/');
+  await page.getByRole('button', { name: /paste link/i }).click();
   await page.getByPlaceholder(/paste a public youtube video url/i).fill('https://www.youtube.com/watch?v=abcdefghijk');
   await page.getByRole('button', { name: /upload subtitles/i }).click();
   await page.locator('input[type=file][accept*=".csv"]').setInputFiles({
@@ -67,6 +68,8 @@ test('a merged question survives a wrong answer, replay, and a jump past several
   await expect(page.getByText('Blank 4 of 4', { exact: true })).toBeVisible();
   expect(await state(page)).toBe(2);
   await option(page, 'delta').click();
+  expect(await state(page)).toBe(2);
+  await page.getByRole('button', { name: 'Next Line', exact: true }).click();
   await expect.poll(() => state(page)).toBe(1);
   await at(page, 6.05);
   await expect(option(page, 'clouds')).toBeEnabled();
@@ -75,7 +78,7 @@ test('a merged question survives a wrong answer, replay, and a jump past several
   await expect(option(page, 'clouds')).toBeEnabled();
 });
 
-test('early answers flow through the gap, then the next question waits for its own answer', async ({ page }) => {
+test('early answers stop at the solved line until Next Line', async ({ page }) => {
   await lesson(page, '0,6,rain\n10,6,clouds\n16,6,sun');
   await quiz(page);
   await play(page);
@@ -83,9 +86,12 @@ test('early answers flow through the gap, then the next question waits for its o
   await option(page, 'rain').click();
   await at(page, 9);
   await expect(page.getByRole('button', { name: 'Next Line', exact: true })).toBeVisible();
-  await at(page, 10);
+  await expect.poll(() => state(page)).toBe(2);
+  expect(await page.evaluate(() => window.tvPlayer.calls)).toEqual(['play', 'pause', 5.95]);
+  await page.getByRole('button', { name: 'Next Line', exact: true }).click();
+  await expect.poll(() => state(page)).toBe(1);
+  expect(await page.evaluate(() => window.tvPlayer.time)).toBe(10);
   await expect(option(page, 'clouds')).toBeEnabled();
-  expect(await page.evaluate(() => window.tvPlayer.calls)).toEqual(['play']);
   await at(page, 16);
   await expect.poll(() => state(page)).toBe(2);
   await expect(option(page, 'clouds')).toBeEnabled();
@@ -145,7 +151,7 @@ test('entering focus mode preserves the unanswered blank and only handles each k
   expect(await state(page)).toBe(2);
 });
 
-test('number keys release the current auto-pause only when answering the quiz', async ({ page }) => {
+test('number keys answer outside the dialog and Next Line releases the pause', async ({ page }) => {
   await lesson(page, '0,6,rain\n6,6,clouds');
   await play(page);
   await quiz(page);
@@ -160,6 +166,8 @@ test('number keys release the current auto-pause only when answering the quiz', 
   await expect(option(page, 'rain')).toBeEnabled();
   expect(await state(page)).toBe(2);
   await page.keyboard.press(key);
+  expect(await state(page)).toBe(2);
+  await page.getByRole('button', { name: 'Next Line', exact: true }).click();
   await expect.poll(() => state(page)).toBe(1);
   await at(page, 6.25);
   await expect(option(page, 'clouds')).toBeEnabled();
@@ -268,4 +276,35 @@ test('narrow text-only questions give reading clues after each mistake', async (
     await correct.click();
   }
   await expect(page.getByText('Question 3 of 3', { exact: true })).toBeVisible();
+});
+
+test.describe('phone quiz navigation', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('two delayed Next Line taps leave both new questions unanswered', async ({ page }) => {
+    await lesson(page, '0,6,rain\n6,6,clouds\n12,6,sun');
+    await quiz(page);
+    await play(page);
+    const next = page.getByRole('button', { name: 'Next Line', exact: true });
+    for (const [index, answer] of ['rain', 'clouds'].entries()) {
+      const count = index + 1;
+      await at(page, count * 6);
+      await expect.poll(() => state(page)).toBe(2);
+      await option(page, answer).tap();
+      await expect(page.getByText('Choose Next Line to continue')).toBeVisible();
+      await next.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(1500); // Outlast the former 1200 ms playback timer.
+      expect(await state(page)).toBe(2);
+      await expect(page.getByText(`Question ${count} of 3`)).toBeVisible();
+      await expect(next).toBeInViewport();
+      await next.tap();
+      await expect(page.getByText(`Question ${count + 1} of 3`)).toBeVisible();
+      await expect(page.getByText('Select an option to proceed')).toBeVisible();
+      await expect(page.getByText(`Score: ${count * 10}`, { exact: true })).toBeVisible();
+      await expect(page.getByText(`100% (${count}/${count})`, { exact: true })).toBeVisible();
+      await expect.poll(() => state(page)).toBe(1);
+    }
+    await option(page, 'sun').tap();
+    await expect(page.getByText('Words to Revise (0)')).toBeVisible();
+  });
 });

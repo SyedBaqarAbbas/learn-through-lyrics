@@ -186,3 +186,27 @@ it.each(['reload', 'backup'])('resumes Typing during correct feedback after each
   }
   expect(screen.getByRole('heading', { name: 'How you solved 4 blanks' })).toBeVisible();
 });
+
+it('holds a solved multiple choice question through feedback and clock jumps until Next Line', async () => {
+  await renderLesson(12000, ['rain', 'clouds', 'sunshine']);
+  act(() => media.onReady?.(player));
+  act(() => useLearningStore.getState().setCurrentTimeMs(12000));
+  fireEvent.click(screen.getByRole('button', { name: /multiple choice/i }));
+  vi.useFakeTimers();
+  try {
+    fireEvent.click(screen.getByRole('button', { name: /^\d\s*rain$/i }));
+    act(() => vi.advanceTimersByTime(1500));
+    expect(player.play).not.toHaveBeenCalled();
+    act(() => useLearningStore.getState().setCurrentTimeMs(24000));
+    expect(screen.getByText('Question 1 of 3')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Next Line' }));
+    expect(player.seekTo).toHaveBeenCalledWith(18);
+    expect(player.play).toHaveBeenCalledOnce();
+    expect(screen.getByText('Question 2 of 3')).toBeVisible();
+    expect(useLearningStore.getState()).toMatchObject({
+      score: 10, totalAttempts: 1, correctAnswers: 1, mistakes: [],
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+});

@@ -1,10 +1,12 @@
 import type { SubtitleCue } from '../../types/transcript';
 
-// Keep short, adjacent lyrics together, but never span a long instrumental break.
-export const MIN_CUE_DURATION_MS = 5000;
+// Only for interpreting saved quizzes created before line-by-line practice.
+// Rebuild the original groups from timing rather than splitting IDs on '+'.
+// An imported ID may already contain a plus sign.
+const MIN_CUE_DURATION_MS = 5000;
 const MAX_GAP_MS = 1000;
 
-export type PracticeCue = SubtitleCue & { sourceCount: number };
+export type PracticeCue = SubtitleCue & { sourceCount: number; sourceIds: string[] };
 
 export function mergeShortCues(cues: SubtitleCue[]): PracticeCue[] {
   const merged: PracticeCue[] = [];
@@ -33,6 +35,7 @@ export function mergeShortCues(cues: SubtitleCue[]): PracticeCue[] {
       id: ids.join('+'),
       index: firstIndex,
       sourceCount: texts.length,
+      sourceIds: ids,
       startMs,
       endMs,
       text: combinedText,
@@ -43,26 +46,4 @@ export function mergeShortCues(cues: SubtitleCue[]): PracticeCue[] {
   }
 
   return merged;
-}
-
-/**
- * Given a current time in ms and an array of (possibly merged) cues,
- * find the index of the cue that contains the given time.
- * Returns -1 if no cue contains the time.
- */
-export function findMergedCueIndex(cues: SubtitleCue[], timeMs: number): number {
-  for (let i = 0; i < cues.length; i++) {
-    if (timeMs >= cues[i].startMs && timeMs <= cues[i].endMs) {
-      return i;
-    }
-  }
-  // Fallback: nearest preceding cue
-  if (cues.length > 0 && timeMs >= cues[0].startMs) {
-    for (let i = cues.length - 1; i >= 0; i--) {
-      if (timeMs >= cues[i].startMs) {
-        return i;
-      }
-    }
-  }
-  return -1;
 }

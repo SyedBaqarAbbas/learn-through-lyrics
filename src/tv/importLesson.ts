@@ -1,9 +1,8 @@
 import { z } from 'zod';
 import { getDB, progressSchema, projectExportSchema } from '../features/persistence/db';
-import { QUIZ_VERSION } from '../features/persistence/webProgress';
+import { migrateWebProgress, QUIZ_VERSION } from '../features/persistence/webProgress';
 import { exerciseStatus } from '../features/persistence/home';
-import { generateMultipleChoiceQuestion, prepareQuizCues } from '../features/exercises/exerciseGenerator';
-import { practiceCues } from './practiceCues';
+import { generateMultipleChoiceQuestion, practiceLines, prepareQuizCues } from '../features/exercises/exerciseGenerator';
 import { newRound, type TvProgress } from './round';
 import { parseSubtitleFile } from '../features/transcripts/subtitleParser';
 import { extractYouTubeVideoId, YOUTUBE_ID_REGEX } from '../features/video/youtubeUrl';
@@ -55,11 +54,11 @@ export function importLesson(data: string): LessonPreview {
   const project = createLesson(videoId, name, tracks);
   if (progress == null) return fresh(project, 'Lesson only.');
   const result = progressSchema.safeParse(progress);
-  // Version 2 differs only in distractors. We never carry disabled options across.
-  if (!result.success || (result.data.quizVersion !== 2 && result.data.quizVersion !== QUIZ_VERSION)) {
+  if (!result.success || ![2, 3, QUIZ_VERSION].includes(result.data.quizVersion ?? 0)) {
     return fresh(project, 'TV cannot read this progress format.');
   }
-  return previewAttempt(project, result.data);
+  const migrated = migrateWebProgress(project, result.data);
+  return migrated ? previewAttempt(project, migrated) : fresh(project, 'The saved questions do not match this TV lesson.');
 }
 
 export function createLesson(videoId: string, name: string, tracks: SubtitleTrack[]): VideoProject {
@@ -82,7 +81,7 @@ function previewAttempt(project: VideoProject, saved: z.infer<typeof progressSch
   }
   const track = project.tracks[0];
   const web = prepareQuizCues(track.cues, project.title, track.languageCode);
-  const tv = practiceCues(track.cues, true);
+  const tv = practiceLines(track.cues);
   const completed = new Set(completedCueIds);
   const ids = new Set(tv.map(c => c.id));
   if (web.length !== tv.length || web.some((c, i) => c.id !== tv[i].id ||
@@ -110,7 +109,7 @@ function previewAttempt(project: VideoProject, saved: z.infer<typeof progressSch
     draft: mode === 'typing' ? partial?.draft : undefined,
     hinted: mode === 'typing' && !!partial?.hinted,
     completedCueIds, mistakes, correctAnswers, totalAttempts, score };
-  const progress = { projectId: project.id, mode, rounds, difficulty, activeCueIndex: index,
+  const progress = { projectId: project.id, mode, rounds, quizVersion: QUIZ_VERSION, difficulty, activeCueIndex: index,
     currentTimeMs: cue.startMs, score, correctAnswers, totalAttempts, mistakes, completedCueIds,
     updatedAt: project.updatedAt };
   const status = exerciseStatus(mode === 'typing' ? 'Type' : 'Quiz', index, tv.length, blank, mistakes.length);

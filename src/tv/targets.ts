@@ -1,4 +1,4 @@
-import { cleanTargetWord, createPRNG, getBlankCount } from '../features/exercises/exerciseGenerator';
+import { cleanTargetWord, createPRNG, generateMultipleChoiceQuestion, getBlankCount } from '../features/exercises/exerciseGenerator';
 import { normalizeText } from '../features/transcripts/subtitleParser';
 import type { SubtitleCue } from '../types/transcript';
 import type { Round } from './round';
@@ -47,4 +47,17 @@ export function preferredTargets(cue: SubtitleCue, round: Round, seed: number) {
     indices.push(chosen.index);
   }
   return indices;
+}
+
+export function tvQuestion(cue: SubtitleCue, cues: SubtitleCue[], round: Round, retryWord?: number) {
+  const { seed } = round;
+  const difficulty = round.questionDifficulty ?? round.difficulty;
+  const web = round.webLanguage !== undefined;
+  if (web && retryWord === undefined) {
+    return generateMultipleChoiceQuestion(cue, cues, difficulty, seed, round.webLanguage);
+  }
+  const questionSeed = web ? seed : seed + cue.startMs * 155;
+  const preferredIndices = retryWord === undefined ? preferredTargets(cue, round, questionSeed) : [retryWord];
+  return generateMultipleChoiceQuestion({ ...cue, preferredIndices }, cues,
+    retryWord === undefined ? difficulty : 'beginner', questionSeed, round.webLanguage);
 }

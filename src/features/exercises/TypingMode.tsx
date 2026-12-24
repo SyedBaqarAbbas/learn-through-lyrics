@@ -4,7 +4,7 @@ import { useLearningStore, type DifficultyLevel } from '../../stores/useLearning
 import { QuizStart } from './QuizStart';
 import { QuizScore } from './QuizScore';
 import { GameCompletionSummary } from './GameCompletionSummary';
-import { generateMultipleChoiceQuestion } from './exerciseGenerator';
+import { generateMultipleChoiceQuestion, type MultipleChoiceBlank } from './exerciseGenerator';
 import { normalizeText } from '../transcripts/subtitleParser';
 import { RotateCcwIcon, CheckIcon, AlertCircleIcon, ArrowRightIcon } from '../../components/icons';
 
@@ -33,6 +33,7 @@ function spellingMissIndex(target: string, guess: string) {
 
 interface TypingModeProps {
   firstPlay?: boolean;
+  preparedQuestion?: MultipleChoiceBlank;
   inputRef?: React.RefObject<HTMLInputElement | null>;
   currentCue: SubtitleCue | null;
   allCues: SubtitleCue[];
@@ -52,6 +53,7 @@ interface TypingModeProps {
 
 export const TypingMode: React.FC<TypingModeProps> = ({
   firstPlay,
+  preparedQuestion,
   inputRef: externalInputRef,
   currentCue,
   allCues,
@@ -76,8 +78,9 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   const partialAnswer = useLearningStore(state => state.partialAnswer);
   const question = React.useMemo(() => {
     if (!currentCue) return null;
+    if (preparedQuestion?.cueId === currentCue.id) return preparedQuestion;
     return generateMultipleChoiceQuestion(currentCue, allCues, difficulty, seed, languageCode);
-  }, [currentCue, allCues, difficulty, seed, languageCode]);
+  }, [currentCue, allCues, difficulty, seed, languageCode, preparedQuestion]);
 
   // Both quiz modes use the same ordered blanks and completion record.
   const isAnswered = !!currentCue && completedCueIds.has(currentCue.id);

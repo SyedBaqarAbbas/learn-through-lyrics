@@ -2,7 +2,8 @@ import { scoreAfterSubmission } from '../features/exercises/scoring';
 import type { SavedProjectProgress } from '../features/persistence/db';
 import { cleanTargetWord, quizWords } from '../features/exercises/exerciseGenerator';
 import type { DifficultyLevel, LearningMode, MistakeRecord } from '../stores/useLearningStore';
-import type { SubtitleCue } from '../types/transcript';
+import type { SubtitleCue, VideoProject } from '../types/transcript';
+import { legacyQuestions, splitRound } from './legacyQuestions';
 
 export type PracticeMode = Extract<LearningMode, 'multiple-choice' | 'typing'>;
 export function isPractice(mode: LearningMode): mode is PracticeMode {
@@ -19,6 +20,7 @@ interface Miss extends MistakeRecord {
 
 export interface Round {
   assisted?: boolean;
+  practicedSilently?: boolean;
   difficulty: DifficultyLevel;
   // Pin the generated blanks until this question ends, including across reloads.
   questionDifficulty?: DifficultyLevel;
@@ -115,7 +117,12 @@ export function beginDrill(round: Round, total: number): Round {
   return { ...round, drill: { index: 0, total, active: true, rejected: [], solved: false, textOnly: round.textOnly } };
 }
 
-export function restoreRounds(saved: TvProgress | undefined, cues: SubtitleCue[]): Rounds {
+export function restoreRounds(saved: TvProgress | undefined, cues: SubtitleCue[], project?: VideoProject): Rounds {
+  if (saved?.rounds && saved.quizVersion === undefined && project?.youtubeVideoId) {
+    const groups = legacyQuestions(project.tracks[0].cues);
+    const restore = (round: Round) => splitRound(finishQuestion(round, groups), groups, cues);
+    return { 'multiple-choice': restore(saved.rounds['multiple-choice']), typing: restore(saved.rounds.typing) };
+  }
   // Leaving during the tail of a solved clip should resume at the next blank.
   if (saved?.rounds) return {
     'multiple-choice': finishQuestion(saved.rounds['multiple-choice'], cues),
@@ -128,8 +135,9 @@ export function restoreRounds(saved: TvProgress | undefined, cues: SubtitleCue[]
   const mode = saved.mode === 'typing' ? 'typing' : 'multiple-choice';
   const round = newRound(saved.difficulty as DifficultyLevel);
   const done = new Set(saved.completedCueIds);
-  const parts = new Set(saved.completedCueIds.flatMap(id => id.split('+')));
-  round.completedCueIds = cues.filter(c => done.has(c.id) || c.id.split('+').every(id => parts.has(id)))
+  const ids = new Set(cues.map(c => c.id));
+  const parts = new Set(saved.completedCueIds.flatMap(id => ids.has(id) ? [] : id.split('+')));
+  round.completedCueIds = cues.filter(c => done.has(c.id) || parts.has(c.id))
     .map(c => c.id);
   if (isPractice(saved.mode as LearningMode)) {
     const previous = cues[saved.activeCueIndex];

@@ -65,6 +65,27 @@ it.each(['multiple choice', 'typing'])('starts paused %s at the first line', asy
   expect(await screen.findByRole('button', { name: /replay/i })).toBeVisible();
 });
 
+it.each(['multiple choice', 'typing'])('preloads %s and accepts an answer before the player is ready', async mode => {
+  await renderLesson(12000, ['rain', 'clouds']);
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(mode, 'i') }));
+  expect(screen.getByText('Question 1 of 2')).toBeVisible();
+  expect(screen.getByText('1 / 2')).toBeVisible();
+  expect(screen.getByText(/loading video/i)).toBeVisible();
+  if (mode === 'typing') {
+    const input = screen.getByRole('textbox', { name: /type missing word/i });
+    fireEvent.change(input, { target: { value: 'rain' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  } else {
+    fireEvent.click(screen.getByRole('button', { name: /^\d\s*rain$/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next Line' }));
+  }
+  expect(screen.getByText('Question 2 of 2')).toBeVisible();
+  act(() => media.onReady?.(player));
+  expect(screen.getByText('Question 2 of 2')).toBeVisible();
+  expect(player.play).not.toHaveBeenCalled();
+  expect(useLearningStore.getState().score).toBe(10);
+});
+
 it('distinguishes loading, a playing intro and an unavailable video', async () => {
   await renderLesson();
   fireEvent.click(screen.getByRole('button', { name: /multiple choice/i }));
@@ -74,7 +95,10 @@ it('distinguishes loading, a playing intro and an unavailable video', async () =
   act(() => media.onStateChange?.('buffering'));
   expect(screen.getByText(/loading video/i)).toBeVisible();
   act(() => media.onStateChange?.('playing'));
-  expect(screen.getByText(/waiting for the first line/i)).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Skip to first line' }));
+  expect(player.seekTo).toHaveBeenCalledWith(12);
+  expect(player.play).toHaveBeenCalledOnce();
+  player.play.mockClear();
   act(() => media.onStateChange?.('paused'));
   expect(start()).toBeEnabled();
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -82,6 +106,22 @@ it('distinguishes loading, a playing intro and an unavailable video', async () =
   log.mockRestore();
   expect(screen.getByText(/video unavailable/i)).toBeVisible();
   expect(start()).toBeNull();
+  expect(player.play).not.toHaveBeenCalled();
+});
+
+it('reads adjacent lines silently from the intro and restores the chosen position', async () => {
+  await renderLesson(12000, ['rain', 'clouds']);
+  act(() => media.onReady?.(player));
+  fireEvent.click(screen.getByRole('button', { name: 'No video' }));
+  expect(screen.getByText('1 / 2')).toBeVisible();
+  fireEvent.click(screen.getByTitle('Next Subtitle (Right Arrow)'));
+  expect(screen.getByText('2 / 2')).toBeVisible();
+  fireEvent.keyDown(document, { key: 'ArrowLeft', code: 'ArrowLeft' });
+  expect(screen.getByText('1 / 2')).toBeVisible();
+  expect(player.play).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Video' }));
+  act(() => media.onReady?.(player));
+  expect(player.seekTo).toHaveBeenCalledWith(12);
   expect(player.play).not.toHaveBeenCalled();
 });
 

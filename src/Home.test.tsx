@@ -1,6 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { mergeShortCues } from './features/exercises/mergeShortCues';
+import { prepareQuizCues } from './features/exercises/exerciseGenerator';
+import { QUIZ_VERSION } from './features/persistence/webProgress';
 import { App } from './App';
 import { TvApp } from './tv/main';
 import { starter } from './tv/starter';
@@ -22,13 +23,13 @@ function library(unreadable = new Set<string>()) {
     ...starter, id, title: 'YouTube Video (abcdefghijk)', youtubeVideoId: 'abcdefghijk',
     tracks: [{ ...starter.tracks[0], filename: id + '.csv' }],
   }));
-  const questions = mergeShortCues(starter.tracks[0].cues);
+  const questions = prepareQuizCues(starter.tracks[0].cues);
   vi.mocked(getAllProjects).mockResolvedValue(projects);
   vi.mocked(getProgress).mockImplementation(async id => {
     if (unreadable.has(id)) throw new Error('Progress read failed');
     if (id === starter.id) return;
     return {
-      projectId: id, mode: 'typing', difficulty: 'expert', currentTimeMs: 0, activeCueIndex: -1,
+      projectId: id, quizVersion: QUIZ_VERSION, mode: 'typing', difficulty: 'expert', currentTimeMs: 0, activeCueIndex: -1,
       score: 0, totalAttempts: 1, correctAnswers: 0,
       mistakes: [{ targetWord: 'train', cueText: 'train', incorrectOptions: ['rain'] }],
       completedCueIds: id === 'done' ? questions.map(c => c.id) : [questions[0].id],
@@ -182,7 +183,7 @@ test('Home prioritizes the last unfinished attempt across tracks of one video', 
   expect(resume).toHaveTextContent('recent.csv');
   expect(screen.queryByRole('button', { name: /Try a starter lesson/ })).toBeNull();
   expect(resume).toHaveTextContent('English');
-  expect(resume).toHaveTextContent('Typing · Question 2 of 3 · Blank 2');
+  expect(resume).toHaveTextContent('Typing · Question 2 of 6 · Blank 2');
   expect(resume).toHaveTextContent('1 to review');
   expect(screen.getByRole('searchbox')).toBeVisible();
   fireEvent.click(resume);
@@ -196,7 +197,7 @@ test('TV focuses Continue and resumes the right track via the remote', async () 
   const resume = await screen.findByRole('button', { name: 'Continue' });
   expect(resume).toHaveFocus();
   expect(screen.getByRole('heading', { name: 'recent.csv' })).toBeVisible();
-  expect(screen.getAllByText(/Type · Question 2 of 3/).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/Type · Question 2 of 6/).length).toBeGreaterThan(0);
   fireEvent.keyDown(window, { key: 'ArrowUp' });
   expect(screen.getByRole('button', { name: 'Search music' })).toHaveFocus();
   fireEvent.keyDown(window, { key: 'ArrowDown' });

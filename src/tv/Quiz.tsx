@@ -1,20 +1,21 @@
 import { StarterClue } from '../features/exercises/StarterClue';
 import { scoringRule } from '../features/exercises/scoring';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { generateMultipleChoiceQuestion } from '../features/exercises/exerciseGenerator';
+import type { MultipleChoiceBlank } from '../features/exercises/exerciseGenerator';
 import { normalizeText } from '../features/transcripts/subtitleParser';
 import type { SubtitleCue } from '../types/transcript';
 import { revealStatus, type Answer, type PracticeMode, type Round } from './round';
-import { preferredTargets, wordKey } from './targets';
+import { tvQuestion, wordKey } from './targets';
 
 interface QuizProps {
   isStarter?: boolean;
   index: number;
-  cues: (SubtitleCue & { sourceCount?: number })[];
+  cues: SubtitleCue[];
   mode: PracticeMode;
   round: Round;
   retryWord?: number;
   available: boolean;
+  preparedQuestion?: MultipleChoiceBlank;
   dialogOpen?: boolean;
   onEdit?: (draft: string, hinted: boolean) => void;
   onAssist?: () => void;
@@ -22,10 +23,9 @@ interface QuizProps {
   onAnswer: (answer: Answer) => void;
 }
 
-export function Quiz({ isStarter, index, cues, mode, round, retryWord, available, dialogOpen, onEdit, onAssist, onReveal, onAnswer }: QuizProps) {
+export function Quiz({ isStarter, index, cues, mode, round, retryWord, available, preparedQuestion, dialogOpen, onEdit, onAssist, onReveal, onAnswer }: QuizProps) {
   const cue = cues[index];
-  const { blank, seed } = round;
-  const difficulty = round.questionDifficulty ?? round.difficulty;
+  const { blank } = round;
   const drill = round.drill?.active ? round.drill : undefined;
   const { rejected, solved } = drill ?? round;
   const [typed, setTyped] = useState((drill ?? round).draft ?? '');
@@ -41,16 +41,8 @@ export function Quiz({ isStarter, index, cues, mode, round, retryWord, available
   const panel = useRef<HTMLElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const gap = useRef<HTMLElement>(null);
-  const question = useMemo(() => {
-    const web = round.webLanguage !== undefined;
-    if (web && retryWord === undefined) {
-      return generateMultipleChoiceQuestion(cue, cues, difficulty, seed, round.webLanguage);
-    }
-    const questionSeed = web ? seed : seed + cue.startMs * 155;
-    const preferredIndices = retryWord === undefined ? preferredTargets(cue, round, questionSeed) : [retryWord];
-    return generateMultipleChoiceQuestion({ ...cue, preferredIndices }, cues,
-      retryWord === undefined ? difficulty : 'beginner', questionSeed, round.webLanguage);
-  }, [cue, cues, difficulty, seed, round, retryWord]);
+  const question = useMemo(() => preparedQuestion ?? tvQuestion(cue, cues, round, retryWord),
+    [preparedQuestion, cue, cues, round, retryWord]);
   const item = retryWord === undefined ? question?.items[blank]
     : question?.items.find(candidate => candidate.wordIndex === retryWord);
 
@@ -102,7 +94,6 @@ export function Quiz({ isStarter, index, cues, mode, round, retryWord, available
   return <section className="exercise" ref={panel}>
     {drill ? <span className="eyebrow">Missed word {drill.index + 1} of {drill.total}</span>
     : <span className="eyebrow">Question {index + 1}/{cues.length}
-      {(cue.sourceCount ?? 1) > 1 && ' · ' + cue.sourceCount + ' lines'}
       {' · Blank ' + (blank + 1) + '/' + question.items.length}</span>}
     <h2 dir="auto" className={cue.text.length > 85 ? 'long' : ''}>
       {question.words.map((word, i) => <span key={i}>

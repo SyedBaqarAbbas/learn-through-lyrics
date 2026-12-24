@@ -1,9 +1,9 @@
+import { practiceLines } from '../features/exercises/exerciseGenerator';
 import { starter } from './starter';
 import { useState } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { handleRemote } from './remote';
-import { practiceCues } from './practiceCues';
 import { Quiz } from './Quiz';
 import { beginDrill, finishQuestion, newRound, reviewTargets, restoreRounds, revealAnswer, selectDifficulty, submit, type Answer, type TvProgress } from './round';
 
@@ -11,10 +11,10 @@ beforeAll(() => { HTMLElement.prototype.scrollIntoView = vi.fn(); });
 afterAll(() => { Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView'); });
 
 function lesson(lines: string[], duration = 6000, lastDuration = duration) {
-  return practiceCues(lines.map((text, index) => ({
+  return practiceLines(lines.map((text, index) => ({
     id: String(index), index, text, normalizedText: '',
     startMs: index * duration, endMs: index * duration + (index === lines.length - 1 ? lastDuration : duration),
-  })), true);
+  })));
 }
 
 it.each(['clouds', 'clouds wind snow'])('offers only lesson words with rain and %s', second => {
@@ -70,20 +70,20 @@ it.each(['typing', 'multiple-choice'] as const)('masks copies through a saved %s
   const hit = guess(miss.target);
   expect(hit).toMatchObject({ correct: true, last: true, wordIndex: miss.wordIndex });
   expect(finishQuestion(submit(restored, cues, 0, hit), cues)).toMatchObject({
-    totalAttempts: 2, correctAnswers: 1, completedCueIds: ['0+1'],
+    totalAttempts: 2, correctAnswers: 1, completedCueIds: ['0'],
   });
 });
 
-it('varies the target across a merged refrain and a long repeat, keeping context visible', () => {
+it('varies the target across short lines and a long repeat, keeping context visible', () => {
   const cues = lesson(['Ding dong jardin', 'DING dong marché', 'Ding dong jardin DING dong marché'], 2500, 6500);
   const rounds = restoreRounds(undefined, cues);
   const answer = vi.fn<(answer: Answer) => void>();
-  for (const index of [0, 1]) {
+  for (const index of [0, 1, 2]) {
     const view = render(<Quiz cues={cues} index={index} round={rounds.typing}
       mode="typing" available onReveal={vi.fn()} onAnswer={answer}/>);
     const prompt = screen.getByRole('heading');
-    expect(prompt).toHaveTextContent(/Ding dong/);
-    const target = prompt.textContent!.includes('jardin') ? 'marché' : 'jardin';
+    expect(prompt).toHaveTextContent(/Ding dong/i);
+    const target = index === 1 ? 'marché' : 'jardin';
     expect(prompt.textContent).not.toContain(target);
     expect(target).not.toBe(rounds.typing.previousTarget);
     fireEvent.change(screen.getByRole('textbox'), { target: { value: target } });
@@ -293,7 +293,7 @@ it('allows an optional reveal without a hint and requires a correct retype for j
 });
 
 it('opens a starter grammar clue by remote without submitting or advancing', () => {
-  const cues = practiceCues(starter.tracks[0].cues, false);
+  const cues = practiceLines(starter.tracks[0].cues);
   const onAnswer = vi.fn<(answer: Answer) => void>();
   const props = { cues, index: 2, mode: 'multiple-choice' as const, available: true,
     isStarter: true, onReveal: vi.fn(), onAnswer };

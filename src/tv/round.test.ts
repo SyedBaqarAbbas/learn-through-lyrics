@@ -211,6 +211,24 @@ describe('TV quiz rounds', () => {
     expect(questionIndex(finishQuestion(submit(r, lines, 3, answer), lines), lines)).toBe(1);
   });
 
+  it('translates old TV completion, Expert drafts and missed words to individual captions once', () => {
+    const lines = ['one', 'two', 'rain', 'snow clouds'].map((text, index) => ({
+      ...cues[index], id: String(index), text, startMs: index * 3000, endMs: (index + 1) * 3000,
+    }));
+    const project = { ...starter, youtubeVideoId: 'abcdefghijk', tracks: [{ ...starter.tracks[0], cues: lines }] };
+    const typing = { ...newRound('expert'), activeId: '2+3', blank: 2, targets: [0, 1, 2],
+      completedCueIds: ['0+1'], draft: 'cl', rejected: ['night'], score: 8, mistakes: [
+        { cueId: '2+3', cueText: 'rain snow clouds', targetWord: 'clouds', wordIndex: 2, incorrectOptions: ['night'] },
+      ] };
+    const quiz = { ...newRound(), activeId: '0+1', solved: true };
+    const rounds = restoreRounds({ ...saved, rounds: { typing, 'multiple-choice': quiz } }, lines, project);
+    expect(rounds.typing).toMatchObject({ score: 8, completedCueIds: ['0', '1', '2'], activeId: '3', blank: 1,
+      draft: 'cl', rejected: ['night'], targets: undefined });
+    expect(reviewTargets(rounds.typing.mistakes, lines)).toEqual([{ mistakeIndex: 0, questionIndex: 3, wordIndex: 1 }]);
+    expect(rounds['multiple-choice']).toMatchObject({ completedCueIds: ['0', '1'], activeId: '2', blank: 0 });
+    expect(restoreRounds({ ...saved, rounds, quizVersion: 4 }, lines, project)).toEqual(rounds);
+  });
+
   it('retains completed pieces of a legacy merged question', () => {
     const old = { ...saved, mode: 'typing', completedCueIds: [cues.slice(0, 2).map(c => c.id).join('+')] };
     const result = restoreRounds(old, cues);

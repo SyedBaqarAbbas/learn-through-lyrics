@@ -16,7 +16,8 @@ interface Props {
 }
 
 export function QuizSummary({ questions, round, targets, replay, retry, focusIndex, restart, exit }: Props) {
-  const { totalAttempts, correctAnswers, mistakes, textOnly, drill } = round;
+  const { totalAttempts, correctAnswers, mistakes, drill } = round;
+  const textOnly = round.textOnly || round.practicedSilently;
   const resume = drill && drill.index < targets.length;
   const count = resume ? targets.length - drill.index : targets.length;
   const { accuracy, title, rating, wrongAnswers } = quizResult(correctAnswers, totalAttempts, mistakes.length);

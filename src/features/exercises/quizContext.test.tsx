@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLearningStore } from '../../stores/useLearningStore';
 import { parseCsv } from '../transcripts/subtitleParser';
-import { mergeShortCues } from './mergeShortCues';
+import { practiceLines } from './exerciseGenerator';
 import { MultipleChoiceMode } from './MultipleChoiceMode';
 import { TypingMode } from './TypingMode';
 
@@ -14,7 +14,7 @@ for (const Mode of [TypingMode, MultipleChoiceMode]) {
 
     function practice(texts: string[], languageCode: string) {
       const rows = texts.map((text, index) => `${index * 6},6,"${text}"`);
-      const cues = mergeShortCues(parseCsv(['Start,Duration,Text', ...rows].join('\n')));
+      const cues = practiceLines(parseCsv(['Start,Duration,Text', ...rows].join('\n')));
       const submit = vi.fn();
       render(<Mode currentCue={cues.at(-1)!} allCues={cues} languageCode={languageCode}
         difficulty="intermediate" seed={12345} score={0} totalAttempts={0} correctAnswers={0}
@@ -57,7 +57,7 @@ for (const Mode of [TypingMode, MultipleChoiceMode]) {
       expect(submit).toHaveBeenCalledWith(true);
     });
 
-    it('leaves punctuation outside the gap and preserves merged spacing', () => {
+    it('leaves punctuation outside the gap and preserves line spacing', () => {
       practice(['「今天，阳光很好！」 明天一起唱歌'], 'zh-Hans');
       expect(screen.getByText('____').closest('p')?.textContent).toBe('「____，阳光很好！」 明天一起唱歌');
     });

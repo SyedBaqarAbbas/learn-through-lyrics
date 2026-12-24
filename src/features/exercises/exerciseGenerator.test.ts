@@ -70,22 +70,40 @@ describe('web quiz opening', () => {
     return prepareQuizCues(cues, 'Mi canción — Luna Norte');
   }
 
-  it('starts with Spanish vocabulary after a mixed-language intro', () => {
+  it('keeps the intro and still prefers Spanish vocabulary within a mixed-language line', () => {
     const cues = lesson(['¡Ay!', 'Oh-oh, oh, oh', 'Yeah!', 'Go!', 'Luna Norte', 'Oh oh DJ Sol yeah',
       'Ay, Luna Norte, la noche empieza aquí contigo']);
+    expect(cues).toHaveLength(7);
+    expect(cues[0].startMs).toBe(0);
     for (const seed of [1, 12345, 98765]) {
-      const question = generateMultipleChoiceQuestion(cues[0], cues, 'intermediate', seed)!;
+      const question = generateMultipleChoiceQuestion(cues[6], cues, 'intermediate', seed)!;
       expect(question.items.map(item => item.targetWord)).toEqual(
         [expect.stringMatching(/^(noche|empieza|aquí|contigo)$/), expect.stringMatching(/^(noche|empieza|aquí|contigo)$/)]
       );
       expect(question.maskedText).toContain('la ');
-      expect(cues[0].startMs).toBe(36000);
+      expect(cues[6].startMs).toBe(36000);
     }
   });
 
   it('keeps meaningful short opening lines in the saved question sequence', () => {
     expect(lesson(['rain', 'clouds gather']).map(cue => cue.id)).toEqual(['0', '1']);
-    expect(lesson(['Oh', 'rain', 'clouds gather']).map(cue => cue.id)).toEqual(['1', '2']);
+    expect(lesson(['Oh', 'rain', 'clouds gather']).map(cue => cue.id)).toEqual(['0', '1', '2']);
+  });
+
+  it('gives very short, overlapping and repeated lines independent questions at every difficulty', () => {
+    const inputs = ['[Music]', 'Oh', 'I', 'Oh', '♪ rain falls ♪'].map((text, index) => ({
+      id: String(index), index, text, normalizedText: '', startMs: index * 100, endMs: index * 100 + 150,
+    }));
+    const cues = prepareQuizCues(inputs);
+    expect(cues.map(cue => [cue.id, cue.startMs, cue.endMs, cue.text])).toEqual([
+      ['1', 100, 250, 'Oh'], ['2', 200, 350, 'I'], ['3', 300, 450, 'Oh'], ['4', 400, 550, 'rain falls'],
+    ]);
+    expect(inputs[4].text).toBe('♪ rain falls ♪');
+    for (const difficulty of ['beginner', 'intermediate', 'advanced', 'expert'] as const) {
+      expect(cues.map(cue => generateMultipleChoiceQuestion(cue, cues, difficulty)?.words)).toEqual([
+        ['Oh'], ['I'], ['Oh'], ['rain', 'falls'],
+      ]);
+    }
   });
 
   it('includes scarce vocabulary even when the line needs more blanks', () => {

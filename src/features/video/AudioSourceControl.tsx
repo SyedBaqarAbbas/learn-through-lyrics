@@ -1,27 +1,38 @@
-import { Headphones, Pause, Play, Video } from 'lucide-react';
+import { Headphones, Pause, Play, Video, VideoOff } from 'lucide-react';
 import type { PlayerState } from '../../types/player';
 import { formatTimeMs } from '../transcripts/TranscriptView';
 import type { useLessonAudio } from './lessonAudio';
+import { PlaybackBars } from './PlaybackBars';
 
-export function AudioSourceControl({ audio }: { audio: ReturnType<typeof useLessonAudio> }) {
-  const Icon = audio.file ? Video : Headphones;
+interface SourceProps {
+  audio: ReturnType<typeof useLessonAudio>;
+  noVideo: boolean;
+  onToggleVideo: () => void;
+}
+
+export function AudioSourceControl({ audio, noVideo, onToggleVideo }: SourceProps) {
+  const Icon = noVideo ? Video : VideoOff;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-      <button type="button" onClick={audio.toggle} disabled={audio.pending}
-        aria-describedby="audio-file-info"
+      <button type="button" onClick={onToggleVideo} disabled={audio.pending}
+        aria-describedby={noVideo ? undefined : 'audio-file-info'}
         className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 font-semibold text-indigo-200 hover:bg-slate-800 focus-visible:outline-indigo-300">
         <Icon aria-hidden="true" size={16}/>
-        {audio.file ? 'Video' : 'Audio only'}
+        {noVideo ? 'Video' : 'No video'}
       </button>
-      {audio.hasFile && (
-        <button type="button" onClick={audio.choose} disabled={audio.pending}
-          className="py-2 text-indigo-300 underline underline-offset-4 hover:text-white">Change audio</button>
+      {noVideo && (
+        <button type="button" onClick={audio.choose} disabled={audio.pending} aria-describedby="audio-file-info"
+          className="inline-flex items-center gap-2 py-2 font-semibold text-indigo-300 underline underline-offset-4 hover:text-white">
+          <Headphones aria-hidden="true" size={16}/>
+          {audio.file ? 'Change audio' : 'Open audio file'}
+        </button>
       )}
       <span id="audio-file-info" className="min-w-32 flex-1 text-left text-xs text-slate-400">
-        {audio.pending ? 'Checking recording…' : audio.hasFile ? 'Local file · This session only'
-          : 'Choose a matching recording from this device.'}
+        {audio.pending ? 'Checking recording…' : audio.file ? 'Local file · This session only'
+          : noVideo ? 'Choose a matching recording. It stays on this device.'
+            : audio.hasFile ? 'Use your recording from this session.' : 'Practice silently or use a local recording.'}
       </span>
-      {audio.error && <p role="alert" className="w-full text-left text-amber-300">{audio.error}</p>}
+      {noVideo && audio.error && <p role="alert" className="w-full text-left text-amber-300">{audio.error}</p>}
     </div>
   );
 }
@@ -34,7 +45,18 @@ interface PanelProps {
   toggle: () => void;
 }
 
-export function AudioPanel({ filename, state, timeMs, durationMs, toggle }: PanelProps) {
+export function AudioPanel(props: PanelProps | { state?: never }) {
+  if (!props.state) return (
+    <div role="status" className="flex items-center gap-4 rounded-2xl border border-slate-700 bg-slate-900 p-4">
+      <PlaybackBars/>
+      <div>
+        <p className="font-semibold text-indigo-300">Video off</p>
+        <p className="mt-1 text-sm text-slate-300">YouTube playback has stopped. You can keep practicing in silence.</p>
+      </div>
+    </div>
+  );
+
+  const { filename, state, timeMs, durationMs, toggle } = props;
   const playing = state === 'playing' || state === 'buffering';
   const Icon = playing ? Pause : Play;
   return (
@@ -45,8 +67,10 @@ export function AudioPanel({ filename, state, timeMs, durationMs, toggle }: Pane
         <Icon aria-hidden="true" size={20} fill="currentColor"/>
       </button>
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap justify-between gap-x-3 text-xs">
-          <span className="font-semibold text-indigo-300">Audio only</span>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 text-xs">
+          <span className="inline-flex items-center gap-2 font-semibold text-indigo-300">
+            <PlaybackBars playing={state === 'playing'}/> Audio only
+          </span>
           <span className="font-mono text-slate-400">{formatTimeMs(timeMs)} / {durationMs ? formatTimeMs(durationMs) : '–:––'}</span>
         </div>
         <p className="mt-1 truncate text-sm font-medium" title={filename}>{filename}</p>

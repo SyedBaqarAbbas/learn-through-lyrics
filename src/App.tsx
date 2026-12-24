@@ -17,7 +17,7 @@ import { MultipleChoiceMode } from './features/exercises/MultipleChoiceMode';
 import { StarterLesson } from './features/exercises/StarterLesson';
 import { TypingMode } from './features/exercises/TypingMode';
 import { LineRepeatControls, CUE_REPLAY_LEAD_IN_MS } from './features/exercises/LineRepeatControls';
-import { prepareQuizCues } from './features/exercises/exerciseGenerator';
+import { generateMultipleChoiceQuestion, prepareQuizCues } from './features/exercises/exerciseGenerator';
 import { RestoreDialog, type Snapshot } from './features/persistence/RestoreDialog';
 import { RecentProjectsList } from './features/persistence/RecentProjectsList';
 import type { PlayerState, VideoPlayerAdapter } from './types/player';
@@ -56,7 +56,8 @@ function playerDurationMs(player: VideoPlayerAdapter | null) {
 }
 
 export function App() {
-  const [textOnly, setTextOnly] = useState(false);
+  const [practiceWithoutAudio, setPracticeWithoutAudio] = useState(false);
+  const [noVideo, setNoVideo] = useState(false);
   const [playerError, setPlayerError] = useState<string | null>(null);
   const [pendingVideo, setPendingVideo] = useState<ProjectVideo | null>(null);
   const [library, setLibrary] = useState<HomeLibrary>();
@@ -118,9 +119,9 @@ export function App() {
     return time !== undefined && Number.isFinite(time) ? Math.round(time * 1000) : currentTimeMs;
   }
 
-  const audio = useLessonAudio(view === 'workspace' ? project?.id : undefined, () => {
+  function beginSourceSwitch() {
     const timeMs = positionMs();
-    const playing = resumeAfterPicker.current || playerState === 'playing' || playerState === 'buffering';
+    const playing = sourceSwitch.current?.playing || resumeAfterPicker.current || playerState === 'playing' || playerState === 'buffering';
     resumeAfterPicker.current = false;
     sourceSwitch.current = { playing, timeMs };
     playerAdapterRef.current?.pause();
@@ -128,14 +129,30 @@ export function App() {
     setCurrentTimeMs(timeMs);
     setPlayerState('loading');
     setPlayerError(null);
-    setTextOnly(false);
-  }, positionMs, () => {
+    setPracticeWithoutAudio(false);
+  }
+
+  const audio = useLessonAudio(view === 'workspace' ? project?.id : undefined, beginSourceSwitch, positionMs, () => {
     if (resumeAfterPicker.current) playerAdapterRef.current?.play();
     resumeAfterPicker.current = false;
   }, () => {
     resumeAfterPicker.current = playerState === 'playing' || playerState === 'buffering';
     if (resumeAfterPicker.current) playerAdapterRef.current?.pause();
   });
+
+  const silent = noVideo && !audio.file;
+  const textOnly = practiceWithoutAudio || silent;
+
+  function toggleVideo() {
+    // The first press always stops the embed. Only the separate file button opens a picker.
+    const reuseFile = audio.file || (!noVideo && audio.hasFile);
+    if (!reuseFile || !audio.toggle()) beginSourceSwitch();
+    setNoVideo(!noVideo);
+  }
+
+  useEffect(() => {
+    if (silent) setPlayerState('paused');
+  }, [silent, setPlayerState]);
 
   function playerReady(adapter: VideoPlayerAdapter) {
     const previous = sourceSwitch.current;
@@ -177,7 +194,8 @@ export function App() {
       setShowRestartModal(false);
     }
     setIsCopyrightModalOpen(false);
-    setTextOnly(false);
+    setNoVideo(false);
+    setPracticeWithoutAudio(false);
     setPlayerError(null);
   }, [view]);
 
@@ -280,34 +298,48 @@ export function App() {
   };
 
   const activeTrack = getActiveTrack();
-  const { currentCue, previousCue, nextCue } = getActiveCueState();
+  const cueState = getActiveCueState();
+  // A silent lesson can be read before the first timestamp.
+  const currentCue = cueState.currentCue ?? (silent ? activeTrack?.cues[0] ?? null : null);
+  const nextCue = silent && !cueState.currentCue ? activeTrack?.cues[1] ?? null : cueState.nextCue;
+  const previousCue = cueState.previousCue;
   const exercise = mode === 'multiple-choice' || mode === 'typing';
-  const mergedCues = useMemo(() => prepareQuizCues(activeTrack?.cues ?? [], project?.title, activeTrack?.languageCode), [activeTrack, project?.title]);
+  const quizCues = useMemo(() => prepareQuizCues(activeTrack?.cues ?? [], project?.title, activeTrack?.languageCode), [activeTrack, project?.title]);
 
   // Only a completed answer can move the stop point. Clock jumps, replay
   // lead-in and switching out of Watch must never replace an open question.
-  const pendingIndex = useMemo(() => mergedCues.findIndex(cue => !completedCueIds.has(cue.id)),
-    [mergedCues, completedCueIds]);
-  const pendingCue = mergedCues[pendingIndex];
+  const pendingIndex = useMemo(() => quizCues.findIndex(cue => !completedCueIds.has(cue.id)),
+    [quizCues, completedCueIds]);
+  const pendingCue = quizCues[pendingIndex];
   // Next Line moves the lock explicitly, even if playback crosses a cue boundary.
-  const waitingForNext = mode === 'multiple-choice' && !textOnly && !!pendingCue
-    && exerciseLockedCueId === mergedCues[pendingIndex - 1]?.id;
-  const showPending = pendingCue && !waitingForNext && (textOnly || currentTimeMs >= pendingCue.startMs || exerciseLockedCueId === pendingCue.id);
+  const waitingForNext = mode === 'multiple-choice' && !textOnly && pendingIndex > 0
+    && exerciseLockedCueId === quizCues[pendingIndex - 1].id;
+  // Question one is available as soon as the subtitles are, even during an intro or network wait.
+  const showPending = pendingCue && !waitingForNext && (pendingIndex === 0 || textOnly ||
+    currentTimeMs >= pendingCue.startMs || exerciseLockedCueId === pendingCue.id);
   // Typing follows the clock while Multiple Choice waits for navigation.
-  const currentMergedCue = showPending ? pendingCue
-    : mergedCues[pendingIndex < 0 ? mergedCues.length - 1 : pendingIndex - 1] ?? null;
-  const transcriptIndex = textOnly && currentMergedCue ? currentMergedCue.index : activeCueIndex;
-  const firstPlay = !textOnly && exercise && pendingIndex === 0 && (!currentMergedCue || (!hasPlayed && currentTimeMs === 0));
+  const currentQuestion = showPending ? pendingCue
+    : quizCues[pendingIndex < 0 ? quizCues.length - 1 : pendingIndex - 1] ?? null;
+  const transcriptIndex = exercise && currentQuestion && (textOnly || activeCueIndex < 0) ? currentQuestion.index
+    : silent && currentCue ? currentCue.index : activeCueIndex;
+  const firstPlay = !textOnly && exercise && pendingIndex === 0 &&
+    (currentTimeMs < pendingCue.startMs || (!hasPlayed && currentTimeMs === 0));
   const currentDifficulty = questionDifficulty ?? difficulty;
-  const canAdvance = !!(pendingCue && currentMergedCue && completedCueIds.has(currentMergedCue.id));
+  // Prepare the same blanks for both tabs while the player is starting.
+  const firstQuestion = useMemo(() => {
+    if (view !== 'workspace' || pendingIndex !== 0) return undefined;
+    return generateMultipleChoiceQuestion(quizCues[0], quizCues, currentDifficulty, exerciseSeed,
+      activeTrack?.languageCode) ?? undefined;
+  }, [view, pendingIndex, quizCues, currentDifficulty, exerciseSeed, activeTrack?.languageCode]);
+  const canAdvance = !!(pendingCue && currentQuestion && completedCueIds.has(currentQuestion.id));
 
   // Keep playback and the question lock on the same line during feedback.
-  const exerciseCue = mode === 'multiple-choice' && canAdvance ? currentMergedCue : pendingCue;
+  const exerciseCue = mode === 'multiple-choice' && canAdvance ? currentQuestion : pendingCue;
   useEffect(() => {
-    if (exercise && exerciseCue && exerciseCue === currentMergedCue && exerciseLockedCueId !== exerciseCue.id) {
+    if (exercise && exerciseCue && exerciseCue === currentQuestion && exerciseLockedCueId !== exerciseCue.id) {
       setExerciseLockedCueId(exerciseCue.id);
     }
-  }, [exercise, exerciseCue, currentMergedCue, exerciseLockedCueId, setExerciseLockedCueId]);
+  }, [exercise, exerciseCue, currentQuestion, exerciseLockedCueId, setExerciseLockedCueId]);
 
   const typingInput = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
@@ -327,7 +359,7 @@ export function App() {
     if (rect.top < top || rect.bottom > window.innerHeight) {
       panel.scrollIntoView({ block: rect.height > window.innerHeight - top ? 'start' : 'nearest' });
     }
-  }, [currentMergedCue?.id, quizComplete, isFocusMode, mode, view, roundNumber]);
+  }, [currentQuestion?.id, quizComplete, isFocusMode, mode, view, roundNumber]);
 
   // Capture the selected line before a clock tick can move the transcript on.
   const repeatTarget = useRef<SubtitleCue | null>(null);
@@ -421,20 +453,25 @@ export function App() {
   }, [view, project, setPlayerState, saveCurrentProgress]);
 
   function retryRecording() {
-    setTextOnly(false);
+    setPracticeWithoutAudio(false);
     setPlayerState('loading');
     setPlayerError(null);
   }
 
   function changeMode(next: LearningMode) {
-    if (textOnly && (next === 'watch' || next === 'karaoke')) retryRecording();
+    if (practiceWithoutAudio && (next === 'watch' || next === 'karaoke')) retryRecording();
     setMode(next);
   }
 
   // Navigation handlers
   const handleSeekToCue = (cue: SubtitleCue) => {
-    if (exercise || !playerAdapterRef.current) return;
+    if (exercise) return;
     changeRepeat({ mode: 'off', count: 0 });
+    if (silent) {
+      setCurrentTimeMs(cue.startMs);
+      return;
+    }
+    if (!playerAdapterRef.current) return;
     playerAdapterRef.current.seekTo(cue.startMs / 1000);
     playerAdapterRef.current.play();
   };
@@ -450,7 +487,7 @@ export function App() {
 
   const handleReplayLine = (leadInMs: number = 0) => {
     typingInput.current?.focus();
-    const cue = exercise ? currentMergedCue ?? pendingCue : repeatTarget.current ?? getActiveCueState().currentCue;
+    const cue = exercise ? currentQuestion ?? pendingCue : repeatTarget.current ?? getActiveCueState().currentCue;
     if (!cue || !playerAdapterRef.current) return;
     if (exercise && (!playerAdapterRef.current.isReady() || playerState === 'error' || playerState === 'buffering')) return;
     const startMs = firstPlay ? cue.startMs : Math.max(0, cue.startMs - leadInMs);
@@ -466,12 +503,13 @@ export function App() {
 
   const handleNextLine = () => {
     if (exercise) {
-      if (!canAdvance || !playerAdapterRef.current) return;
+      if (!canAdvance) return;
       setExerciseLockedCueId(pendingCue.id);
+      if (!playerAdapterRef.current) return;
       playerAdapterRef.current.seekTo(pendingCue.startMs / 1000);
       playerAdapterRef.current.play();
     } else {
-      const next = getActiveCueState().nextCue;
+      const next = nextCue;
       if (next) handleSeekToCue(next);
     }
   };
@@ -518,8 +556,9 @@ export function App() {
     // Clear input drafts even when restarting on the same question.
     setRoundNumber(previous => previous + 1);
     resetProgress();
+    setHasPlayed(false);
     if (playerAdapterRef.current) {
-      playerAdapterRef.current.seekTo(0);
+      playerAdapterRef.current.seekTo((quizCues[0]?.startMs ?? 0) / 1000);
       playerAdapterRef.current.play();
     }
   };
@@ -529,10 +568,16 @@ export function App() {
     [mode, view, project, playerState, isFocusMode, showRestartModal]);
 
   const handleAnswerSubmit = (isCorrect: boolean) => {
-    if (!currentMergedCue || currentMergedCue !== pendingCue || showRestartModal) return;
-    recordAnswer(currentMergedCue.id, isCorrect);
-    // Only Typing resumes automatically after correct feedback.
-    if (mode === 'typing' && !textOnly && isCorrect && playerState !== 'playing' && pendingIndex + 1 < mergedCues.length) {
+    if (!currentQuestion || currentQuestion !== pendingCue || showRestartModal) return;
+    recordAnswer(currentQuestion.id, isCorrect);
+    const next = quizCues[pendingIndex + 1];
+    if (!isCorrect || !next) return;
+    if (silent) setCurrentTimeMs(next.startMs);
+    if (textOnly || mode !== 'typing' || playerState === 'playing') return;
+    // Typing can continue before playback starts without starting the recording.
+    if (!hasPlayed) {
+      setExerciseLockedCueId(next.id);
+    } else {
       window.clearTimeout(resumeTimer.current);
       resumeTimer.current = window.setTimeout(() => {
         playerAdapterRef.current?.play();
@@ -558,7 +603,13 @@ export function App() {
     if (view !== 'workspace' || playerError) return;
     if (isCopyrightModalOpen || (showRestartModal && e.key !== 'Escape')) return;
     const target = e.target;
-    if (textOnly && e.key !== 'Escape') return;
+    if (textOnly && e.key !== 'Escape' && !(silent && !exercise && ['ArrowLeft', 'ArrowRight', 'c', 'C'].includes(e.key))) return;
+    if (mode === 'typing' && firstPlay && target === typingInput.current && e.code === 'Space' &&
+        !typingInput.current?.value && !e.isComposing && playerState === 'paused') {
+      e.preventDefault();
+      if (!e.repeat) handleReplayLine();
+      return;
+    }
     if (mode === 'typing' && e.key === 'F2' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
       e.preventDefault();
       if (!e.repeat) handleReplayLine(CUE_REPLAY_LEAD_IN_MS);
@@ -718,15 +769,15 @@ export function App() {
             <h2 role="alert" className="text-lg font-semibold text-amber-300">{playerError}</h2>
             <div className="flex justify-center gap-3">
               <button className="rounded-xl bg-indigo-600 px-4 py-2" onClick={retryRecording}>Retry</button>
-              {view === 'workspace' && mergedCues.some(cue => practiceText(cue.text)) && (
+              {view === 'workspace' && quizCues.some(cue => practiceText(cue.text)) && (
                 <button className="rounded-xl bg-slate-700 px-4 py-2" onClick={() => {
                   if (!exercise) setMode('multiple-choice');
-                  setTextOnly(true);
+                  setPracticeWithoutAudio(true);
                   setPlayerError(null);
                 }}>Practice text</button>
               )}
             </div>
-            {view === 'workspace' && <AudioSourceControl audio={audio}/>}
+            {view === 'workspace' && <AudioSourceControl audio={audio} noVideo={noVideo} onToggleVideo={toggleVideo}/>}
             <p>Paste a link to a different recording.</p>
             {view === 'workspace' && activeTrack && (
               <p className="text-slate-300">
@@ -807,7 +858,7 @@ export function App() {
                 {(mode === 'multiple-choice' || mode === 'typing') && (
                   <div className="flex flex-wrap items-center gap-1.5 xl:max-w-80">
                     <label htmlFor="quiz-difficulty" className="text-slate-400 font-medium">
-                      {quizComplete || (showPending && pendingIndex === mergedCues.length - 1)
+                      {quizComplete || (showPending && pendingIndex === quizCues.length - 1)
                         ? 'Replay difficulty' : 'Next question difficulty'}
                     </label>
                     <select
@@ -885,7 +936,7 @@ export function App() {
                 )}
                 <div className={`grid items-start lg:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4 lg:gap-6 ${isFocusMode ? 'w-full max-w-7xl mx-auto my-auto' : ''}`}>
                   <div className="min-w-0 space-y-3">
-                    {textOnly ? (
+                    {silent ? <AudioPanel/> : practiceWithoutAudio ? (
                       <div className="rounded-xl bg-slate-900 p-4">
                         <p className="font-semibold">Text only · Practice without audio</p>
                         <button className="mt-2 underline" onClick={retryRecording}>Retry recording</button>
@@ -915,7 +966,7 @@ export function App() {
                         }}
                       />
                     )}
-                    <AudioSourceControl audio={audio}/>
+                    <AudioSourceControl audio={audio} noVideo={noVideo} onToggleVideo={toggleVideo}/>
                   </div>
 
                   {/* Place the active lyric beside the player, leaving speed and replay directly below it. */}
@@ -924,6 +975,7 @@ export function App() {
                       {mode === 'watch' && (
                         <WatchMode
                           currentCue={currentCue}
+                          silent={silent}
                           isPlaying={playerState === 'playing'}
                           subtitlesVisible={subtitlesVisible}
                           onTogglePlay={handleTogglePlay}
@@ -939,6 +991,7 @@ export function App() {
                           currentCue={currentCue}
                           previousCue={previousCue}
                           nextCue={nextCue}
+                          silent={silent}
                           isPlaying={playerState === 'playing'}
                           onTogglePlay={handleTogglePlay}
                           onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
@@ -953,7 +1006,7 @@ export function App() {
                     <div ref={exercisePanel} className={`${typingFirst ? 'max-lg:order-first' : ''} lg:col-start-2 lg:row-start-1 lg:row-span-2 min-w-0 space-y-2 ${isFocusMode ? 'scroll-mt-2' : 'scroll-mt-28'}`}>
                       {!quizComplete && (
                         <p className="text-xs font-semibold text-indigo-300">
-                          Question {Math.max(1, pendingIndex + (showPending ? 1 : 0))} of {mergedCues.length}
+                          Question {Math.max(1, pendingIndex + (showPending ? 1 : 0))} of {quizCues.length}
                         </p>
                       )}
                       {mode === 'multiple-choice' && (
@@ -961,10 +1014,11 @@ export function App() {
                           key={roundNumber}
                           shortcutsDisabled={showRestartModal || isCopyrightModalOpen}
                           firstPlay={firstPlay}
+                          preparedQuestion={firstQuestion}
                           textOnly={textOnly}
-                          currentCue={currentMergedCue}
+                          currentCue={currentQuestion}
                           languageCode={activeTrack?.languageCode}
-                          allCues={mergedCues}
+                          allCues={quizCues}
                           difficulty={currentDifficulty}
                           seed={exerciseSeed}
                           score={score}
@@ -984,10 +1038,11 @@ export function App() {
                           inputRef={typingInput}
                           key={roundNumber}
                           firstPlay={firstPlay}
+                          preparedQuestion={firstQuestion}
                           textOnly={textOnly}
-                          currentCue={currentMergedCue}
+                          currentCue={currentQuestion}
                           languageCode={activeTrack?.languageCode}
-                          allCues={mergedCues}
+                          allCues={quizCues}
                           difficulty={currentDifficulty}
                           seed={exerciseSeed}
                           score={score}

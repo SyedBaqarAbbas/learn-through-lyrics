@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
-import { mergeShortCues } from '../exercises/mergeShortCues';
+import { exercisePosition } from './webProgress';
 import type { VideoProject } from '../../types/transcript';
-import type { SavedProjectProgress } from './db';
+import { progressSchema, type SavedProjectProgress } from './db';
 
 export interface Snapshot {
   project: VideoProject;
@@ -10,12 +10,12 @@ export interface Snapshot {
 
 function describeAttempt({ project, progress }: Snapshot) {
   if (!progress) return 'No saved progress';
-  const { difficulty, mode, partialAnswer, completedCueIds, score } = progress;
-  const cues = mergeShortCues(project.tracks[0]?.cues ?? []);
-  const completed = new Set(completedCueIds);
-  const count = cues.filter(cue => completed.has(cue.id)).length;
-  const status = count && count === cues.length ? 'Complete' : `${count} of ${cues.length} lines done`;
-  const blank = partialAnswer ? ` · Blank ${partialAnswer.activeBlankIndex + 1}` : '';
+  const parsed = progressSchema.safeParse(progress);
+  if (!parsed.success) return 'Unreadable progress';
+  const { difficulty, mode, score } = parsed.data;
+  const { completed, total, partial } = exercisePosition(project, parsed.data);
+  const status = total && completed.size === total ? 'Complete' : `${completed.size} of ${total} lines done`;
+  const blank = partial ? ` · Blank ${partial.activeBlankIndex + 1}` : '';
   return `${difficulty} · ${mode.replace('-', ' ')} · ${status}${blank} · Score ${score}`;
 }
 

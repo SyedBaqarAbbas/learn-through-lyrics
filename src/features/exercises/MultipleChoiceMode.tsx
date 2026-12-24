@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useEffectEvent, useMemo } from 'react';
 import type { SubtitleCue } from '../../types/transcript';
 import type { DifficultyLevel } from '../../stores/useLearningStore';
-import { generateMultipleChoiceQuestion } from './exerciseGenerator';
+import { generateMultipleChoiceQuestion, type MultipleChoiceBlank } from './exerciseGenerator';
 import { normalizeText } from '../transcripts/subtitleParser';
 import { calculateActiveWordIndex } from '../transcripts/WordHighlighter';
 import { useLearningStore } from '../../stores/useLearningStore';
@@ -14,6 +14,7 @@ const readingRetry = 'Incorrect option! Reread the words around the blank and tr
 
 interface MultipleChoiceModeProps {
   firstPlay?: boolean;
+  preparedQuestion?: MultipleChoiceBlank;
   currentCue: SubtitleCue | null;
   allCues: SubtitleCue[];
   languageCode?: string;
@@ -34,6 +35,7 @@ interface MultipleChoiceModeProps {
 
 export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
   firstPlay,
+  preparedQuestion,
   currentCue,
   allCues,
   languageCode,
@@ -60,8 +62,9 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
 
   const question = useMemo(() => {
     if (!currentCue) return null;
+    if (preparedQuestion?.cueId === currentCue.id) return preparedQuestion;
     return generateMultipleChoiceQuestion(currentCue, allCues, difficulty, seed, languageCode);
-  }, [currentCue, allCues, difficulty, seed, languageCode]);
+  }, [currentCue, allCues, difficulty, seed, languageCode, preparedQuestion]);
 
   const isAnswered = !!currentCue && completedCueIds.has(currentCue.id);
   const isGameComplete = allCues.length > 0 && completedCueIds.size >= allCues.length;

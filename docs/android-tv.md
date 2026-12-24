@@ -11,14 +11,16 @@ Choose **Open lesson** under **The Last Train**, then press OK on **Play**. This
 - In **Type**, choose **Hint** for the first letter. After two different wrong guesses, you can keep trying or press Right to reach **Reveal**. Press OK to see the word, then type it to continue. The review marks revealed words and keeps your guesses.
 - In Watch and Karaoke, the controls let you move between lines or loop one. In Quiz and Type, an unanswered question pauses at the end of its clip. Previous, Next, Rewind and Fast Forward cannot change questions. You can replay the clip, pause it or change playback speed.
 - In Quiz, solve every blank and the song keeps playing through the gap. The next question appears when you hear its line. If the song already stopped to wait for an answer, it resumes from that spot. A pause you requested stays in effect until you press **Play**.
-- The question counter and blank counter are separate. Quiz can group several short, adjacent subtitles into one question. A gap longer than one second separates questions. Music-only captions are excluded.
+- Each subtitle with words gets its own question, even if it lasts less than a second. A question can have several blanks. The first question is ready while the player loads. Captions that contain only music cues are skipped.
 - To start over mid-quiz, select **Restart quiz** between playback speed and difficulty. Press Right and OK to confirm. You return to question 1 with the same difficulty and blanks. This clears the current quiz’s answers, mistakes and score. Your Type progress stays intact. Choose **Cancel** or press Back to keep your place.
 - To change difficulty, select the current level in the controls. After your first attempt, the app asks before starting over. Cancel or Back keeps your round.
 - If a video fails, select **Retry** or explicitly choose **Text only** to continue without audio. Text-only results are labeled. Choosing **Practice again** on the results screen retries playback.
 
-## Listen without video
+## Practice without video
 
-In a video lesson, choose **Audio only** and select a recording on your device with the same timing as the video. Your TV needs a file picker that can open audio. The app unloads the video and keeps your place, speed and exercise progress. Choose **Change audio** to replace the recording or **Video** to switch back.
+Choose **No video** to stop YouTube and practice silently. Your place, speed and exercise progress are kept. Choose **Video** to switch back.
+
+For sound, press Down from **Video** and choose **Open audio file**. Select a recording with the same timing as the lesson. The bars move while your recording plays. Choose **Change audio** to replace it. If you turn video off again during this lesson, the app reuses your recording.
 
 The file stays on the device and is available until you leave the lesson. It is excluded from backups. If a file won't open, choose another recording or continue with video.
 

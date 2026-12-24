@@ -12,7 +12,7 @@ async function partialQuiz(page: Page) {
   await page.getByRole('button', { name: /upload subtitles/i }).click();
   await page.locator('input[type=file][accept*=".csv"]').setInputFiles({
     name: 'rain.csv', mimeType: 'text/csv',
-    buffer: Buffer.from('Start,Duration,Text\n0,6,rain\n6,2,clouds\n8,4,gather'),
+    buffer: Buffer.from('Start,Duration,Text\n0,6,rain\n6,6,clouds gather'),
   });
   await page.waitForFunction(() => !!window.tvPlayer);
   await page.getByRole('button', { name: /multiple choice/i }).click();
@@ -56,7 +56,7 @@ test('MCQ keeps the unfinished blank through Karaoke, reload, completion and rev
   await page.reload();
   await page.locator('main h4').first().click();
   await expect(page.getByText(/Words to Revise \(1\)/)).toBeVisible();
-  await expect(page.getByText('gather', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Meaning of gather', exact: true })).toBeVisible();
 });
 
 test('a saved project download restores a partially solved question in a fresh browser', async ({ page, browser }) => {
@@ -153,10 +153,14 @@ test('restoring an older quiz lets learners cancel, keep both or replace local p
   ]);
   const backup = JSON.parse(await readFile(await download.path(), 'utf8'));
   const { project, progress } = backup;
-  const [first, second, third] = project.tracks[0].cues;
+  // Recreate an older file where two short subtitles formed one completed question.
+  const [first, phrase] = project.tracks[0].cues;
+  const second = { ...phrase, text: 'clouds', normalizedText: 'clouds', endMs: 8000 };
+  const third = { ...phrase, id: 'last', index: 2, text: 'gather', normalizedText: 'gather', startMs: 8000 };
+  project.tracks[0].cues = [first, second, third];
   backup.exportedAt = '2020-01-01T00:00:00Z';
   backup.progress = {
-    ...progress, difficulty: 'intermediate', completedCueIds: [first.id, second.id + '+' + third.id],
+    ...progress, quizVersion: 3, difficulty: 'intermediate', completedCueIds: [first.id, second.id + '+' + third.id],
     partialAnswer: null, exerciseLockedCueId: null, mistakes: [], score: 20, totalAttempts: 2, correctAnswers: 2,
   };
   const restore = (lesson = project) => page.locator('input[accept=".json"]').setInputFiles({

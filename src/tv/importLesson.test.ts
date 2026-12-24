@@ -1,5 +1,5 @@
+import { practiceLines } from '../features/exercises/exerciseGenerator';
 import { points, questionIndex, restoreRounds, submit } from './round';
-import { practiceCues } from './practiceCues';
 import { describe, expect, it } from 'vitest';
 import { exportProjectToJson } from '../features/persistence/db';
 import { importLesson } from './importLesson';
@@ -78,23 +78,23 @@ function transfer(progress: unknown) {
   return importLesson(JSON.stringify({ ...upload, filename: 'city.json', text }));
 }
 
-it.each([2, 3])('offers the third merged Type question with points and review words for version %i', quizVersion => {
+it.each([2, 3])('translates the third grouped Type question into its first individual line for version %i', quizVersion => {
   const preview = transfer({ ...attempt, quizVersion });
-  expect(preview.message).toContain('Type · Question 3 of 3 · Blank 1 · 2 to review · 14 points');
+  expect(preview.message).toContain('Type · Question 5 of 6 · Blank 1 · 2 to review · 14 points');
 });
 
 it('reopens the imported round under a new ID without changing the other mode', () => {
   const { project, progress } = transfer(attempt);
   expect(project.id).not.toBe(spanish.id);
   expect(progress).toMatchObject({ projectId: project.id, mode: 'typing', currentTimeMs: 12000 });
-  const cues = practiceCues(project.tracks[0].cues, true);
+  const cues = practiceLines(project.tracks[0].cues);
   const rounds = restoreRounds(JSON.parse(JSON.stringify(progress)), cues);
-  expect(questionIndex(rounds.typing, cues)).toBe(2);
+  expect(questionIndex(rounds.typing, cues)).toBe(4);
   expect(points(rounds.typing)).toBe(14);
   expect(rounds.typing.draft).toBe('mer');
   expect(rounds['multiple-choice'].draft).toBeUndefined();
   expect(rounds.typing.hinted).toBe(true);
-  const solved = submit(rounds.typing, cues, 2, {
+  const solved = submit(rounds.typing, cues, 4, {
     value: 'mercado', target: 'mercado', wordIndex: 1, correct: true, last: true,
   });
   expect(solved.hinted).toBe(false);
@@ -108,13 +108,20 @@ it('keeps a partial Quiz blank with web word selection', () => {
   const cueId = ids.slice(4).join('+');
   const { progress } = transfer({ ...attempt, mode: 'multiple-choice', difficulty: 'expert',
     partialAnswer: { cueId, activeBlankIndex: 2, disabledOptions: [] } });
-  expect(progress?.rounds?.['multiple-choice']).toMatchObject({ activeId: cueId, blank: 2, webLanguage: 'es' });
-  const cues = practiceCues(spanish.tracks[0].cues, true);
+  expect(progress?.rounds?.['multiple-choice']).toMatchObject({ activeId: ids[5], blank: 0, webLanguage: 'es' });
+  const cues = practiceLines(spanish.tracks[0].cues);
   const round = restoreRounds(progress, cues)['multiple-choice'];
-  const next = submit(round, cues, 2, {
-    value: 'abre', target: 'abre', wordIndex: 2, correct: true, last: false,
+  const next = submit(round, cues, 5, {
+    value: 'abre', target: 'abre', wordIndex: 0, correct: true, last: false,
   });
-  expect(next).toMatchObject({ blank: 3, score: 14 });
+  expect(next).toMatchObject({ blank: 1, score: 14 });
+});
+
+it('opens a current single-line web attempt at its one-word blank', () => {
+  const { progress } = transfer({ ...attempt, quizVersion: 4, completedCueIds: ids.slice(0, 4),
+    partialAnswer: { cueId: ids[4], activeBlankIndex: 0, disabledOptions: [], hinted: true, draft: 'mer' } });
+  expect(progress).toMatchObject({ quizVersion: 4, activeCueIndex: 4, currentTimeMs: 12000, score: 14,
+    rounds: { typing: { activeId: ids[4], draft: 'mer', hinted: true } } });
 });
 
 it('describes plain subtitles and projects without progress as fresh copies', () => {

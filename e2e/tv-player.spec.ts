@@ -3,6 +3,54 @@ import { finishClip, mockTvPlayer, openTvLesson } from './tvPlayer';
 
 test.use({ viewport: { width: 960, height: 540 } });
 
+test('the first short line accepts guesses before the player loads and advances one line at a time', async ({ page }) => {
+  await mockTvPlayer(page, false);
+  await openTvLesson(page, 'Start,Duration,Text\n1,0.3,rain\n1.3,0.2,clouds\n1.5,0.1,snow');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const prompt = page.locator('.exercise .eyebrow').first();
+  await button('Quiz').click();
+  await expect(prompt).toHaveText('Question 1/3 · Blank 1/1');
+  await expect(page.locator('.choices button').first()).toBeFocused();
+  await button('clouds').click();
+  await expect(page.getByRole('status')).toHaveText('Try again');
+  expect(await page.evaluate(() => window.tvPlayer.calls)).toEqual([]);
+  await page.evaluate(() => window.tvPlayer.ready());
+  await expect(button('Pause')).toBeVisible();
+  await expect(button('clouds')).toBeDisabled();
+  await button('rain').click();
+  await page.evaluate(() => { window.tvPlayer.time = 1.35; });
+  await expect(prompt).toHaveText('Question 2/3 · Blank 1/1');
+  await button('clouds').click();
+  await page.evaluate(() => { window.tvPlayer.time = 1.55; });
+  await expect(prompt).toHaveText('Question 3/3 · Blank 1/1');
+  await finishClip(page);
+  await button('snow').click();
+  await expect(page.locator('.summary')).toBeVisible();
+});
+
+test('TV can practice silently and switch back to the same line without opening a picker', async ({ page }) => {
+  await mockTvPlayer(page);
+  await openTvLesson(page);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  let pickers = 0;
+  page.on('filechooser', () => { pickers++; });
+  await button('Quiz').click();
+  await button('No video').press('Enter');
+  await expect(button('Video')).toBeFocused();
+  await expect(button('Open audio file')).toHaveAccessibleDescription(/matching.*stays on this device/i);
+  await expect(page.locator('.screen .embed, .screen audio')).toHaveCount(0);
+  await expect(button('Play')).toBeDisabled();
+  await button('rain').click();
+  await expect(page.locator('.exercise')).toContainText('Question 2/2');
+  await button('Video').press('Enter');
+  await expect(button('Pause')).toBeVisible();
+  expect(await page.evaluate(() => window.tvPlayer.time)).toBe(6);
+  await button('No video').press('Enter');
+  await button('clouds').click();
+  await expect(page.locator('.summary .eyebrow')).toContainText(/text only/i);
+  expect(pickers).toBe(0);
+});
+
 test('retry creates a new player after an embedding error', async ({ page }) => {
   await mockTvPlayer(page);
   await openTvLesson(page);

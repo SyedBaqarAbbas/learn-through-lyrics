@@ -68,7 +68,7 @@ export function usePlayback(cue: SubtitleCue, practice: boolean, repeat: boolean
       const length = Math.round(adapter.getDuration() * 1000);
       if (length > 0) setDuration(length);
       const end = length > 0 ? Math.min(cue.endMs, length) : cue.endMs;
-      if ((repeat || (practice && !continuous)) && now >= end - 30) {
+      if ((repeat || (practice && !continuous)) && now >= Math.max(cue.startMs, end - 30)) {
         if (repeat) {
           adapter.seekTo(cue.startMs / 1000);
           setCurrentTimeMs(cue.startMs);
@@ -105,14 +105,15 @@ export function usePlayback(cue: SubtitleCue, practice: boolean, repeat: boolean
     return Number.isFinite(time) ? Math.round(time * 1000) : currentTimeMs;
   }
 
-  function switchSource(resume?: boolean) {
+  function switchSource(resume?: boolean, silent = false) {
     // A source change keeps the current question open, even after a clip has stopped.
     position.current = getCurrentTimeMs();
     const wasPlaying = pause();
     player.current = null;
     pendingPlay.current = resume ?? wasPlaying;
     setCurrentTimeMs(position.current);
-    setPlayerState('loading');
+    setPlayerState(silent ? 'paused' : 'loading');
+    return wasPlaying;
   }
 
   const start = useCallback((line: SubtitleCue, autoplay = true) => {

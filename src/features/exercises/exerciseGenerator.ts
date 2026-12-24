@@ -1,7 +1,7 @@
-import { mergeShortCues } from './mergeShortCues';
+import type { PracticeCue } from './mergeShortCues';
 import type { SubtitleCue } from '../../types/transcript';
 import type { DifficultyLevel } from '../../stores/useLearningStore';
-import { normalizeText } from '../transcripts/subtitleParser';
+import { normalizeText, practiceText } from '../transcripts/subtitleParser';
 
 export interface MultipleChoiceBlankItem {
   wordIndex: number;
@@ -209,29 +209,70 @@ type QuizCue = SubtitleCue & { preferredIndices?: number[] };
 
 const adLib = /^(?:a+h*|a+y+|o+h*|u+h+|wo+a+h*|ye+a+h*|hey+|yo+|go|la+|na+|ha+|mm+|eh+|let's)$/i;
 
-// Web Typing and Multiple Choice share progress, so both need the same cue IDs.
-export function prepareQuizCues(cues: SubtitleCue[], title?: string, languageCode?: string): QuizCue[] {
+// Keep every practice line, including one-word and overlapping captions.
+// Normalize a copy so the transcript retains the original text and timing.
+export function practiceLines(cues: SubtitleCue[]): SubtitleCue[] {
+  const lines: SubtitleCue[] = [];
+  for (const cue of cues) {
+    const text = practiceText(cue.text);
+    if (text) lines.push({ ...cue, text, normalizedText: normalizeText(text) });
+  }
+
+  return assignQuestionIds(lines);
+}
+
+// JSON imports can contain empty or repeated IDs. Assign replacements on a
+// copy of the practice cues, reserving IDs already used by later lines.
+export function assignQuestionIds<T extends SubtitleCue>(lines: T[]): T[] {
+  const reserved = new Set(lines.map(line => line.id));
+  const used = new Set<string>();
+  for (const [index, line] of lines.entries()) {
+    if (!line.id || used.has(line.id)) {
+      let id = 'question-' + index;
+      while (reserved.has(id)) id += '-';
+      line.id = id;
+    }
+    used.add(line.id);
+  }
+  return lines;
+}
+
+function wordPreferences(title?: string, languageCode?: string) {
   const segmenter = wordSegmenter(languageCode);
   // Music search saves the project title as “song — artist”.
   const credit = title?.split(' — ')[1] ?? '';
   const artist = new Set(normalizeText(credit).split(' '));
-  let first = -1;
-  const questions = mergeShortCues(cues).map((cue, index) => {
-    const words = splitCue(cue.text, segmenter).words.map(word => cleanTargetWord(word).toLowerCase());
+  return (cue: SubtitleCue) => {
+    const { words } = splitCue(cue.text, segmenter);
     const vocabulary = new Set<string>();
     const preferredIndices: number[] = [];
-    words.forEach((word, i) => {
+    words.forEach((raw, i) => {
+      const word = cleanTargetWord(raw).toLowerCase();
       if (!/\p{L}/u.test(word) || artist.has(word) || word.split(/[-,]+/).every(part => adLib.test(part))) return;
       if (!vocabulary.has(word) && (word.length >= 3 || !/\p{Script=Latin}/u.test(word))) {
         preferredIndices.push(i);
       }
       vocabulary.add(word);
     });
-    // A name or two inside a repeated chant still gives little context.
-    const meaningful = words.length === 1 || (vocabulary.size >= 2 && vocabulary.size * 2 >= words.length);
-    if (first < 0 && meaningful && preferredIndices.length) {
-      first = index;
-    }
+    return { preferredIndices, wordCount: words.length, unique: vocabulary.size };
+  };
+}
+
+// Web Typing and Multiple Choice share progress and use the same cue IDs.
+export function prepareQuizCues(cues: SubtitleCue[], title?: string, languageCode?: string): QuizCue[] {
+  const preferences = wordPreferences(title, languageCode);
+  return practiceLines(cues).map(cue => ({ ...cue, preferredIndices: preferences(cue).preferredIndices }));
+}
+
+// Versions 2 and 3 skipped some opening groups before generating answer choices.
+// Reconstruct their vocabulary only when translating a previous attempt.
+export function legacyWebQuestions(groups: PracticeCue[], title?: string, languageCode?: string) {
+  const preferences = wordPreferences(title, languageCode);
+  let first = -1;
+  const questions = groups.map((cue, index) => {
+    const { preferredIndices, wordCount, unique } = preferences(cue);
+    const meaningful = wordCount === 1 || (unique >= 2 && unique * 2 >= wordCount);
+    if (first < 0 && meaningful && preferredIndices.length) first = index;
     return { ...cue, preferredIndices };
   });
   return first > 0 ? questions.slice(first) : questions;

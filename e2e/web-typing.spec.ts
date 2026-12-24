@@ -65,6 +65,28 @@ test('Typing waits for every blank and reviews the word the learner actually mis
   await expect(page.getByRole('textbox', { name: /type missing word/i })).toHaveValue('');
 });
 
+test('desktop review shows the first missed sentence and focused answer below the header', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 600 });
+  await openTyping(page, '0,6,rain falls');
+  await chooseExpert(page);
+  for (const answer of ['hail', 'rain', 'fell', 'falls']) await typeAnswer(page, answer);
+
+  const retry = page.getByRole('button', { name: 'Retry missed words' });
+  await retry.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  await expect(retry).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await retry.click();
+
+  const prompt = page.getByText('____ falls', { exact: true });
+  const input = page.getByRole('textbox', { name: 'Type missing word' });
+  await expect(input).toBeFocused();
+  const headerBottom = await page.locator('header').evaluate(el => el.getBoundingClientRect().bottom);
+  for (const element of [prompt, input]) {
+    await expect(element).toBeInViewport({ ratio: 1 });
+    expect((await element.boundingBox())!.y).toBeGreaterThanOrEqual(headerBottom);
+  }
+});
+
 test('missed words resume after reload and stay separate across attempts', async ({ page }) => {
   await openTyping(page, '0,6,rain falls');
   await chooseExpert(page);

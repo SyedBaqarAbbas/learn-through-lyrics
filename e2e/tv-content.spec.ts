@@ -87,3 +87,46 @@ test('skips music notes and offers Korean choices for Korean lyrics', async ({ p
   await button(page, '안녕하세요').click();
   await expect(page.locator('.summary .result dd')).toHaveText(['10', '100%', '1 / 1', '0']);
 });
+
+test('720p remote opens meanings only in review and Back keeps the selected card', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const words = ['quartz', 'hello', 'world'];
+  await openTvLesson(page, 'Start,Duration,Text\n0,6,quartz\n6,6,hello\n12,6,world');
+  await button(page, 'Type').click();
+  const input = page.getByPlaceholder('Missing word');
+  for (const word of words) {
+    await input.fill('guess');
+    await input.press('Enter');
+    await expect(page.getByRole('button', { name: /^Meaning of/ })).toHaveCount(0);
+    await expect(page.getByText('English · a greeting')).toHaveCount(0);
+    await input.fill(word);
+    await input.press('Enter');
+    await finishClip(page);
+  }
+
+  const review = page.getByRole('region', { name: 'Missed words' });
+  await expect(review.getByRole('button', { name: /^Replay phrase for quartz/ })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(button(page, 'Meaning of quartz')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Meaning unavailable in the offline glossary.')).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
+  await expect(button(page, 'Meaning of quartz')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  const hello = button(page, 'Meaning of hello');
+  await expect(hello).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('English · a greeting')).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('English · a greeting')).toHaveCount(0);
+  await expect(hello).toBeFocused();
+  await expect(hello).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.result dd')).toHaveText(['26', '50%', '3 / 3', '3']);
+  await expect(review.getByRole('article')).toHaveCount(3);
+  await page.keyboard.press('ArrowLeft');
+  await expect(review.getByRole('button', { name: /^Replay phrase for hello/ })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(review.getByRole('button', { name: /^Replay phrase for world/ })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(button(page, 'Retry 3 missed words')).toBeFocused();
+});

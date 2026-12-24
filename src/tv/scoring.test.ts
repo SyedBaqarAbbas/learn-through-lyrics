@@ -20,13 +20,15 @@ it.each([
     const { id, text: target } = cues[index];
     const correct = value === target;
     useLearningStore.getState().recordAnswer(id, correct);
-    round = submit(round, cues, index, { value, target, correct, last: true, wordIndex: 0 });
+    round = submit(round, cues, index, { value, target, correct, last: true, wordIndex: 0, targets: [0] });
     const web = useLearningStore.getState();
     expect(web.score).toBe(scores[i]);
     expect(points(round)).toBe(scores[i]);
+    expect(round.targets).toEqual([0]);
     expect(round.totalAttempts).toBe(i + 1);
     expect(round.correctAnswers).toBe(web.correctAnswers);
     round = finishQuestion(round, cues);
+    if (correct) expect(round.targets).toBeUndefined();
     expect(round.completedCueIds).toEqual([...web.completedCueIds]);
   }
 });

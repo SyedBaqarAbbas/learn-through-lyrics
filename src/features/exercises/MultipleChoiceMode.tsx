@@ -22,6 +22,7 @@ interface MultipleChoiceModeProps {
   correctAnswers: number;
   shortcutsDisabled?: boolean;
   onAnswerSubmit: (isCorrect: boolean) => void;
+  textOnly?: boolean;
   onReplayLine: () => void;
   onNextLine?: () => void;
   onReplayPhrase?: (cue: SubtitleCue) => void;
@@ -42,6 +43,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
   shortcutsDisabled = false,
   onAnswerSubmit,
   onNextLine,
+  textOnly,
   onReplayLine,
   onReplayPhrase,
   onRestartGame,
@@ -278,8 +280,9 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
       <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
         {firstPlay ? <QuizStart available onPlay={onReplayLine} /> : (
           <button
+            disabled={textOnly}
             onClick={onReplayLine}
-            className="px-5 py-3 bg-indigo-600/90 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition shadow-lg cursor-pointer"
+            className="disabled:opacity-50 disabled:cursor-not-allowed px-5 py-3 bg-indigo-600/90 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition shadow-lg cursor-pointer"
             title="Listen to this line again"
           >
             <RotateCcwIcon className="w-4 h-4" />

@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { handleRemote } from './remote';
 
 function press(key: string, time: number, repeat = false) {
@@ -62,4 +62,40 @@ it('skips disabled controls and entirely disabled rows in both directions', () =
   focus('#b');
   press('ArrowLeft', 200);
   expect(document.activeElement?.id).toBe('a');
+});
+
+it('moves between replay and meaning and scrolls tall cards before leaving them', () => {
+  document.body.innerHTML = `
+    <header data-row><button>Watch</button><button id="quiz">Quiz</button></header>
+    <div class="review">
+      <article data-row><button id="a">Replay</button><button id="first">Meaning</button></article>
+      <article data-row><button id="b">Replay</button><button id="second">Meaning</button></article>
+    </div>
+    <div data-row><button id="again" data-resume>Retry</button></div>`;
+  const panel = document.querySelector('.review')!;
+  Object.defineProperties(panel, { scrollHeight: { value: 300 }, clientHeight: { value: 100 } });
+  vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 100));
+  vi.spyOn(panel.firstElementChild!, 'getBoundingClientRect')
+    .mockImplementation(() => new DOMRect(0, -panel.scrollTop, 200, 150));
+  for (const id of ['first', 'second']) {
+    vi.spyOn(document.getElementById(id)!, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 10, 50, 20));
+  }
+  vi.spyOn(document.querySelector('#quiz')!, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 0, 50, 20));
+  focus('#a');
+  press('ArrowUp', 50);
+  expect(document.querySelector('#quiz')).toHaveFocus();
+  focus('#a');
+  press('ArrowRight', 100);
+  expect(document.querySelector('#first')).toHaveFocus();
+  press('ArrowDown', 200);
+  expect(panel.scrollTop).toBe(50);
+  expect(document.querySelector('#first')).toHaveFocus();
+  press('ArrowDown', 300);
+  expect(document.querySelector('#second')).toHaveFocus();
+  press('ArrowLeft', 400);
+  expect(document.querySelector('#b')).toHaveFocus();
+  press('ArrowDown', 500);
+  expect(document.querySelector('#again')).toHaveFocus();
+  press('ArrowUp', 600);
+  expect(document.querySelector('#b')).toHaveFocus();
 });

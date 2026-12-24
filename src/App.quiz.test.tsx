@@ -3,6 +3,7 @@ import { expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import type { YouTubePlayer } from './features/video/YouTubePlayer';
 import { openLesson } from './features/persistence/webProgress';
+import { useLearningStore } from './stores/useLearningStore';
 import App from './App';
 
 vi.mock('./useLessonNavigation', () => ({ useLessonNavigation: () => ['workspace'] }));
@@ -24,7 +25,7 @@ const player = {
   getCurrentTime: vi.fn(() => 0), getDuration: () => 60, isReady: () => true,
 };
 
-async function renderLesson(startMs = 12000) {
+async function renderLesson(startMs = 12000, lines = ['Rain falls']) {
   vi.clearAllMocks();
   player.getCurrentTime.mockReturnValue(0);
   HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -33,7 +34,10 @@ async function renderLesson(startMs = 12000) {
     createdAt: '', updatedAt: '',
     tracks: [{
       id: 'track', languageCode: 'en', languageName: 'English', filename: 'weather.csv', format: 'csv',
-      cues: [{ id: 'rain', index: 0, startMs, endMs: 18000, text: 'Rain falls', normalizedText: 'rain falls' }],
+      cues: lines.map((text, index) => ({
+        id: 'line-' + index, index, startMs: startMs + index * 6000, endMs: 18000 + index * 6000,
+        text, normalizedText: text.toLowerCase(),
+      })),
     }],
   });
   await act(async () => { render(<App />); });
@@ -89,4 +93,57 @@ it('keeps the question visible when the first line starts at zero', async () => 
   expect(start()).toBeEnabled();
   act(() => media.onStateChange?.('playing'));
   expect(screen.getByRole('button', { name: /replay/i })).toBeVisible();
+});
+
+it('retries the same recording and can practice without playback after another failure', async () => {
+  await renderLesson();
+  const original = media;
+  act(() => media.onError?.('Connection failed'));
+  expect(screen.getByRole('button', { name: 'Use this recording' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(media).not.toBe(original);
+  expect(media.videoId).toBe(original.videoId);
+  act(() => media.onReady?.(player));
+  fireEvent.click(screen.getByRole('button', { name: /multiple choice/i }));
+  fireEvent.click(start()!);
+  expect(player.play).toHaveBeenCalledOnce();
+  act(() => media.onError?.('Connection failed'));
+  fireEvent.click(screen.getByRole('button', { name: 'Practice text' }));
+  expect(screen.getByText(/text only/i)).toBeVisible();
+  expect(screen.getByText('Select an option to proceed')).toBeVisible();
+  expect(screen.getByRole('button', { name: /replay line/i })).toBeDisabled();
+  expect(start()).toBeNull();
+});
+
+it('continues saved answers from Watch without waiting for the clock', async () => {
+  await renderLesson(12000, ['rain', 'clouds', 'sunshine']);
+  const project = useLearningStore.getState().project!;
+  const track = project.tracks[0];
+  const lesson = { ...project, tracks: [{ ...track, id: 'other', cues: [] }, track] };
+  act(() => {
+    openLesson(lesson);
+    useLearningStore.getState().setActiveTrackId(track.id);
+    useLearningStore.getState().recordAnswer('line-0', true);
+  });
+  act(() => media.onError?.('Offline'));
+  fireEvent.click(screen.getByRole('button', { name: 'Practice text' }));
+  expect(screen.getByText('Question 2 of 3')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /^\d\s*clouds$/i }));
+  expect(screen.getByText('Question 3 of 3')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /typing/i }));
+  expect(screen.getByRole('button', { name: /replay audio/i })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry recording' }));
+  act(() => media.onReady?.(player));
+  expect(useLearningStore.getState().project).toBe(lesson);
+  expect(useLearningStore.getState().activeTrackId).toBe('track');
+  expect(useLearningStore.getState().completedCueIds).toEqual(new Set(['line-0', 'line-1']));
+  expect(player.play).not.toHaveBeenCalled();
+});
+
+it('keeps retry and replacement without offering practice for nonverbal cues', async () => {
+  await renderLesson(12000, ['[applause]', '...']);
+  act(() => media.onError?.('Offline'));
+  expect(screen.queryByRole('button', { name: 'Practice text' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Use this recording' })).toBeVisible();
 });

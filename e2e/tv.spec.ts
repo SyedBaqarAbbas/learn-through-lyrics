@@ -69,15 +69,28 @@ async function importLesson(page: Page, text: string) {
 }
 
 test('accepts an incoming project, reopens it from storage and removes it', async ({ page }) => {
+  const play = page.getByRole('button', { name: 'Play', exact: true });
+  const open = page.getByRole('button', { name: 'Open lesson', exact: true });
   await importLesson(page, 'Start,Duration,Text\n0,3,First line\n3,4,Second line');
+  await expect(play).toBeFocused();
   await press(page, 'ArrowRight', 'ArrowRight', 'Enter');
   await expect(page.getByText('Line 2 of 2')).toBeVisible();
   await page.reload();
   const lesson = page.getByRole('button', { name: /^My video.*Example.csv/ });
   await expect(lesson).toBeVisible();
-  await press(page, 'ArrowDown', 'Enter');
+  await expect(open).toBeFocused();
+  await press(page, 'ArrowDown');
+  await expect(lesson).toBeFocused();
+  await press(page, 'Enter');
   await expect(page.getByText('Line 2 of 2')).toBeVisible();
-  await press(page, 'Escape', 'ArrowDown', 'ArrowRight', 'Enter');
+  await expect(play).toBeFocused();
+  await press(page, 'Escape');
+  await expect(open).toBeFocused();
+  await press(page, 'ArrowDown');
+  await expect(lesson).toBeFocused();
+  await press(page, 'ArrowRight');
+  await expect(page.getByRole('button', { name: 'Remove My video', exact: true })).toBeFocused();
+  await press(page, 'Enter');
   await expect(page.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await press(page, 'ArrowRight', 'Enter');
   await expect(page.getByText(/to send a video/)).toBeVisible();

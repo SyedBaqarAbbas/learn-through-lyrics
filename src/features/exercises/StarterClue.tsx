@@ -24,7 +24,7 @@ const clues = [
   ],
   [
     'The speaker is describing a personal action. Use a singular subject pronoun.',
-    'The speaker moves an object to a new location. Choose an action verb that can take “my bag” as its object.',
+    'Picture yourself setting your bag down beside the door.',
     'The item belongs to the speaker. Use a possessive before the noun.',
     'What could a traveller carry belongings in and set down on arrival?',
     'Choose a preposition meaning next to something.',

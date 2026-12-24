@@ -297,31 +297,38 @@ it('allows an optional reveal without a hint and requires a correct retype for j
   expect(input).toHaveFocus();
 });
 
-it('opens a starter grammar clue by remote without submitting or advancing', () => {
+it('opens the everyday bag clue by remote and preserves the score and rejected choice for retry', () => {
   const cues = practiceLines(starter.tracks[0].cues);
   const onAnswer = vi.fn<(answer: Answer) => void>();
   const props = { cues, index: 2, mode: 'multiple-choice' as const, available: true,
     isStarter: true, onReveal: vi.fn(), onAnswer };
-  const round = { ...newRound(), completedCueIds: cues.slice(0, 2).map(cue => cue.id) };
+  const round = { ...newRound(), score: 20, correctAnswers: 2, totalAttempts: 2, completedCueIds: cues.slice(0, 2).map(cue => cue.id) };
   const view = render(<Quiz {...props} round={round}/>);
   const was = screen.getByRole('button', { name: 'was' });
   fireEvent.click(was);
   const miss = onAnswer.mock.calls[0][0];
   expect(miss).toMatchObject({ correct: false, target: 'put' });
-  view.rerender(<Quiz {...props} round={submit(round, cues, 2, miss)}/>);
+  const missed = submit(round, cues, 2, miss);
+  view.rerender(<Quiz {...props} round={missed}/>);
   const clue = screen.getByRole('button', { name: 'Show clue' });
   for (let i = 0; i < 2; i++) handleRemote(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
   expect(clue).toHaveFocus();
   fireEvent.click(clue);
-  expect(screen.getByText(/action verb/i)).not.toHaveTextContent(/\bput\b/i);
+  const hint = screen.getByRole('note');
+  expect(hint).toBeVisible();
+  expect(hint).toHaveTextContent('Picture yourself setting your bag down beside the door.');
+  expect(hint).not.toHaveTextContent(/\bput\b/i);
   expect(screen.getByRole('heading')).toHaveTextContent('I ____ my bag beside the door.');
+  expect(missed).toMatchObject({ score: 18, totalAttempts: 3, rejected: ['was'] });
   expect(was).toBeDisabled();
   expect(was).toHaveClass('wrong');
   expect(onAnswer).toHaveBeenCalledTimes(1);
   handleRemote(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
   expect(document.activeElement?.matches('.choices button')).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'put' }));
-  expect(onAnswer.mock.calls[1][0].correct).toBe(true);
+  const retry = onAnswer.mock.calls[1][0];
+  expect(retry.correct).toBe(true);
+  expect(submit(missed, cues, 2, retry)).toMatchObject({ score: 28, totalAttempts: 4 });
 });
 
 it('moves the missed starter answer once and keeps the quiz result after retry', () => {

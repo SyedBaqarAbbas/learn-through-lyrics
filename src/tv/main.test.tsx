@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { getProgress, saveProgress } from '../features/persistence/db';
 import { TvApp } from './main';
@@ -14,6 +14,7 @@ vi.mock('../features/persistence/db', async importOriginal => ({
 }));
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
 });
@@ -33,13 +34,18 @@ it('keeps the illustrated starter and resumes question three with 20 points offl
   fireEvent.click(await button('Open lesson'));
   fireEvent.click(await button('Quiz'));
   const audio = container.querySelector('audio')!;
+  vi.useFakeTimers();
   fireEvent.play(audio);
   for (const [answer, time] of [['train', 4.42], ['pink', 8.39]] as const) {
-    await waitFor(() => expect(screen.getByRole('button', { name: answer })).toBeEnabled());
-    fireEvent.click(await button(answer));
+    const choice = screen.getByRole('button', { name: answer });
+    expect(choice).toBeEnabled();
+    fireEvent.click(choice);
+    expect(screen.getByText('Correct!')).toBeVisible();
     audio.currentTime = time;
+    act(() => vi.advanceTimersByTime(100));
   }
-  await screen.findByText(/Question 3\/6/);
+  vi.useRealTimers();
+  expect(screen.getByText(/Question 3\/6/)).toBeVisible();
   fireEvent.keyDown(window, { key: 'Escape' });
   await screen.findByText('Continue learning');
   expect(card()).toHaveTextContent('The Last Train');

@@ -79,6 +79,7 @@ export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(
     seekTo: (seconds: number) => playerRef.current?.seekTo(seconds, true),
     getCurrentTime: () => playerRef.current?.getCurrentTime() ?? 0,
     getDuration: () => playerRef.current?.getDuration() ?? 0,
+    getAvailablePlaybackRates: () => playerRef.current?.getAvailablePlaybackRates?.(),
     setPlaybackRate: (rate: number) => playerRef.current?.setPlaybackRate(rate),
     isReady: () => isReady.current && !!playerRef.current,
   });

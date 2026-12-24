@@ -64,6 +64,23 @@ it('skips disabled controls and entirely disabled rows in both directions', () =
   expect(document.activeElement?.id).toBe('a');
 });
 
+it('allows doubled letters but blocks held OK and a stray OK after checking', () => {
+  document.body.innerHTML = `
+    <section class="exercise"><div class="letter-bank">
+      <div class="letters" data-row><button>o</button></div>
+      <div data-row><button type="submit">Check</button></div>
+    </div></section>`;
+  focus('.letters button');
+  expect(press('Enter', 100)).toBe(false);
+  expect(press('Enter', 180)).toBe(false);
+  expect(press('Enter', 220, true)).toBe(true);
+  press('ArrowDown', 300);
+  expect(press('Enter', 350)).toBe(false);
+  focus('.letters button');
+  expect(press('Enter', 420)).toBe(true);
+  expect(press('Enter', 800)).toBe(false);
+});
+
 it('moves between replay and meaning and scrolls tall cards before leaving them', () => {
   document.body.innerHTML = `
     <header data-row><button>Watch</button><button id="quiz">Quiz</button></header>

@@ -27,13 +27,15 @@ describe('TV quiz rounds', () => {
     const second = submit(restored['multiple-choice'], lines, 0,
       { ...hit, value: 'blue', target: 'blue', wordIndex: 1, last: false });
     expect(second.questionDifficulty).toBe('expert');
+    expect([points(partial), points(wrong), points(second)]).toEqual([0, 0, 0]);
     const solved = submit(second, lines, 0, { ...hit, value: 'green', target: 'green', wordIndex: 2 });
     const next = finishQuestion(solved, lines);
     expect(next.questionDifficulty).toBeUndefined();
     expect(next.targets).toBeUndefined();
     expect(next).toMatchObject({ difficulty: 'intermediate', blank: 0, mistakes: wrong.mistakes });
     expect(questionIndex(next, lines)).toBe(1);
-    expect(points(next)).toBe(28);
+    expect(next).toMatchObject({ correctAnswers: 3, totalAttempts: 4, completedCueIds: [lines[0].id] });
+    expect(points(next)).toBe(10);
   });
 
   it('keeps a revealed Type word and both guesses when continuing in text mode from Watch', () => {
@@ -68,7 +70,7 @@ describe('TV quiz rounds', () => {
     const next = finishQuestion(solved, cues);
     expect(submit(next, cues, 0, miss)).toBe(next);
     expect(finishQuestion(next, cues)).toBe(next);
-    expect(points(next)).toBe(8);
+    expect(points(next)).toBe(10);
   });
 
   it('saves partial blanks, rejected choices and independent Type and Quiz results', () => {
@@ -100,20 +102,20 @@ describe('TV quiz rounds', () => {
     const next = submit(retry, cues, 0, { ...answer, last: false });
     expect(next).toMatchObject({ blank: 1, correctAnswers: 1, totalAttempts: 4,
       mistakes: [{ targetWord: 'train', incorrectOptions: ['car', 'bus', 'bike'], revealed: true }] });
-    expect(points(next)).toBe(4);
+    expect(points(next)).toBe(0);
     expect(revealStatus(next)).toBeUndefined();
     const wrong = submit(next, cues, 0, { ...miss, wordIndex: 5, target: 'to' });
     expect(wrong.mistakes[1].revealed).toBeUndefined();
     expect(revealStatus(wrong)).toBeUndefined();
   });
 
-  it('counts individual blanks and charges each mistake regardless of order', () => {
+  it('counts individual submissions but awards points only for a completed question', () => {
     let r = submit(newRound(), cues, 0, miss);
     for (let i = 0; i < 4; i++) r = submit(r, cues, 0, { ...answer, wordIndex: i, last: i === 3 });
     expect(r).toMatchObject({ correctAnswers: 4, totalAttempts: 5, solved: true });
-    expect(points(r)).toBe(38);
+    expect(points(r)).toBe(10);
     const one = submit(newRound(), cues, 0, { ...answer, last: false });
-    expect(points(submit(one, cues, 0, miss))).toBe(8);
+    expect(points(submit(one, cues, 0, miss))).toBe(0);
   });
 
   it('groups guesses by occurrence even on identical choruses', () => {
@@ -135,7 +137,7 @@ describe('TV quiz rounds', () => {
     }
     const result = finishQuestion(round, lines);
     expect(reviewTargets(result.mistakes, lines).map(t => t.wordIndex)).toEqual([4, 7]);
-    expect(points(result)).toBe(14);
+    expect(points(result)).toBe(10);
     const retry = submitDrill(beginDrill(result, 2), miss);
     expect(submitDrill(retry, miss)).toBe(retry);
     expect(finishQuestion(retry, lines)).toBe(retry);
@@ -146,7 +148,7 @@ describe('TV quiz rounds', () => {
     const finished = finishQuestion(submitDrill(resumed, sea), lines);
     expect(finished.drill).toMatchObject({ index: 2, active: false });
     expect(finished).toMatchObject(result);
-    expect(points(finished)).toBe(14);
+    expect(points(finished)).toBe(10);
     expect(beginDrill(finished, 2).drill?.index).toBe(0);
   });
 
@@ -184,6 +186,21 @@ describe('TV quiz rounds', () => {
     const restored = restoreRounds({ ...saved, mode: 'typing', rounds }, cues);
     expect(questionIndex(restored.typing, cues)).toBe(1);
     expect(questionIndex(restored['multiple-choice'], cues)).toBe(0);
+  });
+
+  it('keeps the original per-mode score and history when continuing an older save', () => {
+    const old = { ...newRound(), score: undefined, correctAnswers: 1, totalAttempts: 2,
+      completedCueIds: [cues[0].id], mistakes: [
+        { cueText: cues[0].text, targetWord: answer.target, incorrectOptions: [miss.value] },
+      ] };
+    const rounds = { 'multiple-choice': old, typing: newRound() };
+    const restored = restoreRounds({ ...saved, rounds }, cues)['multiple-choice'];
+    expect(points(restored)).toBe(8);
+    const next = submit(restored, cues, 1, answer);
+    expect(points(next)).toBe(18);
+    expect(next.mistakes).toEqual(old.mistakes);
+    expect(next.totalAttempts).toBe(3);
+    expect(points(old)).toBe(8);
   });
 
   it('restores old totals and resolves simultaneous timestamps by index', () => {

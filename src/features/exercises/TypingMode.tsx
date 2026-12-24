@@ -71,6 +71,8 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   const [typedInput, setTypedInput] = useState('');
   const localInputRef = useRef<HTMLInputElement>(null);
   const inputRef = externalInputRef ?? localInputRef;
+  const formRef = useRef<HTMLFormElement>(null);
+  const gapRef = useRef<HTMLSpanElement>(null);
   const completedCueIds = useLearningStore(state => state.completedCueIds);
   const partialAnswer = useLearningStore(state => state.partialAnswer);
   const question = React.useMemo(() => {
@@ -101,6 +103,44 @@ export const TypingMode: React.FC<TypingModeProps> = ({
     setTypedInput('');
     if (!isAnswered) inputRef.current?.focus();
   }, [currentCue?.id, difficulty, activeBlankIndex, isAnswered, inputRef]);
+
+  useEffect(() => {
+    const form = formRef.current;
+    const gap = gapRef.current;
+    if (!form || !gap || isAnswered) return;
+
+    const viewport = window.visualViewport;
+    const keepAnswerVisible = (event?: Event) => {
+      if (event && !form.contains(document.activeElement)) return;
+      const sentence = gap.parentElement!;
+      const bounds = sentence.getBoundingClientRect();
+      const word = gap.getBoundingClientRect();
+      if (word.top < bounds.top) sentence.scrollTop += word.top - bounds.top;
+      else if (word.bottom > bounds.bottom) sentence.scrollTop += word.bottom - bounds.bottom;
+
+      const overlay = form.closest<HTMLElement>('[data-focus-mode="true"]');
+      const header = overlay ? null : document.querySelector('header');
+      const offset = viewport?.offsetTop ?? 0;
+      const top = Math.max(offset, header?.getBoundingClientRect().bottom ?? 0) + 8;
+      const bottom = offset + (viewport?.height ?? window.innerHeight) - 8;
+      const answer = form.getBoundingClientRect();
+      if (!answer.height) return;
+
+      // Include the gap and feedback when they fit. On very short screens
+      // keep the input and Submit row in reach first.
+      const gapTop = gap.getBoundingClientRect().top;
+      const start = answer.bottom - gapTop <= bottom - top ? gapTop : answer.top;
+      const delta = Math.min(start - top, Math.max(0, answer.bottom - bottom));
+      if (delta) (overlay ?? window).scrollBy(0, delta);
+    };
+    keepAnswerVisible();
+    window.addEventListener('resize', keepAnswerVisible);
+    viewport?.addEventListener('resize', keepAnswerVisible);
+    return () => {
+      window.removeEventListener('resize', keepAnswerVisible);
+      viewport?.removeEventListener('resize', keepAnswerVisible);
+    };
+  }, [currentCue?.id, activeBlankIndex, isAnswered, attempts, revealed, firstPlay]);
 
   if (allCues.length > 0 && completedCueIds.size >= allCues.length) {
     return (
@@ -165,7 +205,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   return (
     <div className="w-full space-y-3">
       {/* Sentence Box */}
-      <div className="p-4 bg-slate-900/90 border border-slate-800 rounded-3xl shadow-2xl flex flex-col items-center justify-center text-center gap-3">
+      <div className="p-2 sm:p-4 bg-slate-900/90 border border-slate-800 rounded-3xl shadow-2xl flex flex-col items-center justify-center text-center gap-1 sm:gap-3">
         <div className="flex flex-wrap items-center justify-between w-full text-xs text-slate-400 pb-2 border-b border-slate-800/80 gap-2">
           <span className="flex flex-wrap items-center gap-2">
             <span className={`px-2.5 py-0.5 rounded-lg font-bold text-xs capitalize border ${
@@ -184,7 +224,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
           <QuizScore score={score} correctAnswers={correctAnswers} totalAttempts={totalAttempts} />
         </div>
 
-        <p className="w-full wrap-anywhere text-xl sm:text-2xl font-extrabold text-slate-100 leading-relaxed tracking-wide">
+        <p className="w-full max-lg:max-h-24 max-lg:overflow-y-auto wrap-anywhere text-xl sm:text-2xl font-extrabold text-slate-100 leading-relaxed tracking-wide">
           {question.words.map((word, index) => {
             const solved = isAnswered || index < activeItem.wordIndex;
             const active = index === activeItem.wordIndex;
@@ -192,7 +232,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
               <React.Fragment key={index}>
                 {question.separators[index]}
                 {question.targetIndices.has(index) ? (
-                  <span className={`inline-block max-w-full px-2 py-0.5 rounded-lg border font-mono underline underline-offset-4 decoration-2 ${
+                  <span ref={active ? gapRef : undefined} className={`inline-block max-w-full px-2 py-0.5 rounded-lg border font-mono underline underline-offset-4 decoration-2 ${
                     solved
                       ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50 decoration-emerald-400'
                       : active
@@ -210,7 +250,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
       </div>
 
       {/* Typing Form */}
-      <form onSubmit={handleSubmit} className="space-y-3">
+      <form ref={formRef} onSubmit={handleSubmit} className="space-y-3">
         <div className="flex items-center gap-2 p-2 bg-slate-900 border border-slate-800 rounded-2xl focus-within:border-indigo-500/60 focus-within:ring-2 focus-within:ring-indigo-500/20 transition-all shadow-xl">
           <input
             ref={inputRef}

@@ -51,15 +51,15 @@ export function QuizSummary({ questions, round, targets, replay, retry, focusInd
   return <section className="summary">
     <div className="result">
       <div>
-        <span className="eyebrow"><Trophy/> Lesson complete{textOnly && ' · Text only'}</span>
+        <span className="eyebrow"><Trophy/> Lesson complete{round.assisted && " · Assisted"}{textOnly && ' · Text only'}</span>
         <h2>{heading}</h2>
-        <p>{correctAnswers} of {totalAttempts} answers correct</p>
+        <p>{correctAnswers} of {totalAttempts} submissions correct</p>
       </div>
       <dl>
         <div><dt>Score</dt><dd>{points(round)}</dd></div>
-        <div><dt>Accuracy</dt><dd>{accuracy}%</dd></div>
-        <div><dt>Questions</dt><dd>{questions} / {questions}</dd></div>
-        <div><dt>Wrong answers</dt><dd>{wrongAnswers}</dd></div>
+        <div><dt>Submission accuracy</dt><dd>{accuracy}%</dd></div>
+        <div><dt>Questions completed</dt><dd>{questions} / {questions}</dd></div>
+        <div><dt>Wrong submissions</dt><dd>{wrongAnswers}</dd></div>
       </dl>
       {word && <div className="review-meaning" role="status">
         <strong><bdi>{word}</bdi></strong>

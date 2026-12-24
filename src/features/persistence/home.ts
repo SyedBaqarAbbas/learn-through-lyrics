@@ -3,13 +3,35 @@ import { getProgress, type SavedProjectProgress } from './db';
 
 export function lessonIdentity(project: VideoProject) {
   const track = project.tracks[0];
-  const generic = !project.title || project.title === project.youtubeVideoId ||
-    project.title === `YouTube Video (${project.youtubeVideoId})`;
-  const title = generic && track?.filename ? track.filename : project.title || project.youtubeVideoId;
-  const detail = generic ? project.youtubeVideoId : track?.format === 'lrc' ? undefined : track?.filename;
-  const language = track?.format === 'lrc' && track.languageCode === 'und'
-    ? 'Synced lyrics' : track?.languageName || track?.languageCode || 'Language unknown';
+  const supplied = project.title?.trim();
+  const filename = track?.filename?.trim();
+  const generic = !supplied || supplied === project.youtubeVideoId ||
+    supplied === `YouTube Video (${project.youtubeVideoId})`;
+  const title = generic ? filename || project.youtubeVideoId : supplied;
+  const detail = !generic && track?.format !== 'lrc' && filename && filename !== title ? filename : undefined;
+  const name = track?.languageName?.trim();
+  const code = track?.languageCode?.trim();
+  let language = 'Language unknown';
+  if (track?.format === 'lrc' && code === 'und') language = 'Synced lyrics';
+  else if (name && name !== 'Unknown') language = name;
+  else if (code && code !== 'und' && code !== 'other') language = code;
   return { title, detail, language };
+}
+
+// Number copies that would otherwise have identical labels, newest first.
+export function lessonAttempts(projects: VideoProject[]) {
+  const groups = new Map<string, string[]>();
+  for (const project of projects) {
+    const key = JSON.stringify([project.youtubeVideoId, lessonIdentity(project)]);
+    const group = groups.get(key) ?? [];
+    group.push(project.id);
+    groups.set(key, group);
+  }
+  const attempts = new Map<string, string>();
+  for (const ids of groups.values()) {
+    if (ids.length > 1) ids.forEach((id, i) => attempts.set(id, `Attempt ${ids.length - i}`));
+  }
+  return attempts;
 }
 
 export function exerciseStatus(mode: string, index: number, total: number, blank: number, reviews: number) {
@@ -21,6 +43,7 @@ export function exerciseStatus(mode: string, index: number, total: number, blank
 export type HomeStatus = ReturnType<typeof exerciseStatus>;
 export interface HomeLibrary {
   projects: VideoProject[];
+  attempts: Map<string, string>;
   statuses: Map<string, HomeStatus>;
   resume?: VideoProject;
 }
@@ -49,5 +72,5 @@ export async function homeLibrary(projects: VideoProject[],
       text: `${saved.mode === 'karaoke' ? 'Karaoke' : 'Watch'} · Line ${line} of ${project.tracks[0].cues.length}`,
     });
   });
-  return { projects, statuses, resume };
+  return { projects, statuses, resume, attempts: lessonAttempts(projects) };
 }

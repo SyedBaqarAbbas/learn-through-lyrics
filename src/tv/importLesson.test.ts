@@ -3,6 +3,7 @@ import { practiceCues } from './practiceCues';
 import { describe, expect, it } from 'vitest';
 import { exportProjectToJson } from '../features/persistence/db';
 import { importLesson } from './importLesson';
+import { lessonIdentity } from '../features/persistence/home';
 import { starter } from './starter';
 
 const video = 'abcdefghijk';
@@ -14,6 +15,33 @@ describe('TV lesson transfer', () => {
     expect(lesson.title).toBe('Demo');
     expect(lesson.youtubeVideoId).toBe(video);
     expect(lesson.tracks[0].cues[0]).toMatchObject({ text: 'Hello world', endMs: 4000 });
+  });
+
+  it('keeps a named VTT and its language through a project transfer', () => {
+    const text = `WEBVTT
+
+00:00:00.000 --> 00:00:02.000
+El puerto está abierto.
+
+00:00:02.000 --> 00:00:04.000
+Hay dos barcos.
+
+00:00:04.000 --> 00:00:06.000
+La oficina está aquí.`;
+    const { project: lesson } = importLesson(JSON.stringify({ ...upload, filename: 'clip.vtt', text,
+      title: 'Puerto', language: ' Spanish ' }));
+    expect(lesson.tracks[0].cues).toHaveLength(3);
+    expect(lessonIdentity(lesson)).toMatchObject({ title: 'Puerto', language: 'Spanish' });
+    const { project: restored } = importLesson(JSON.stringify({ ...upload, filename: 'backup.json',
+      title: 'Ignored', language: 'French', text: exportProjectToJson(lesson) }));
+    expect(restored.title).toBe('Puerto');
+    expect(restored.tracks).toEqual(lesson.tracks);
+  });
+
+  it('falls back to filename and unknown language for older unnamed tracks', () => {
+    const { project: lesson } = importLesson(JSON.stringify(upload));
+    lesson.title = `YouTube Video (${video})`;
+    expect(lessonIdentity(lesson)).toEqual({ title: 'Demo.csv', language: 'Language unknown' });
   });
 
   it('uses a fresh local ID even when the JSON claims the starter ID', () => {
@@ -79,6 +107,12 @@ it('keeps a partial Quiz blank with web word selection', () => {
   const { progress } = transfer({ ...attempt, mode: 'multiple-choice', difficulty: 'expert',
     partialAnswer: { cueId, activeBlankIndex: 2, disabledOptions: [] } });
   expect(progress?.rounds?.['multiple-choice']).toMatchObject({ activeId: cueId, blank: 2, webLanguage: 'es' });
+  const cues = practiceCues(spanish.tracks[0].cues, true);
+  const round = restoreRounds(progress, cues)['multiple-choice'];
+  const next = submit(round, cues, 2, {
+    value: 'abre', target: 'abre', wordIndex: 2, correct: true, last: false,
+  });
+  expect(next).toMatchObject({ blank: 3, score: 14 });
 });
 
 it('describes plain subtitles and projects without progress as fresh copies', () => {

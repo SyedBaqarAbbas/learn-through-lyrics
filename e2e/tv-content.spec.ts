@@ -57,7 +57,7 @@ test('one miss and four solved Expert blanks count as five attempts', async ({ p
     await expect(page.locator('.exercise')).toContainText('Blank ' + (index + 1) + '/4');
     await button(page, word).click();
   }
-  await expect(page.locator('.summary .result dd')).toHaveText(['38', '80%', '1 / 1', '1']);
+  await expect(page.locator('.summary .result dd')).toHaveText(['10', '80%', '1 / 1', '1']);
   await expect(page.locator('.review h4')).toHaveText('alpha');
   await expect(page.locator('.review s')).toHaveText('beta');
 });
@@ -74,7 +74,7 @@ test('the same wrong choice on repeated lyrics appears under both questions', as
   }
   await playQuestion(page, 3, 3);
   await button(page, 'sun').click();
-  await expect(page.locator('.summary .result dd')).toHaveText(['26', '60%', '3 / 3', '2']);
+  await expect(page.locator('.summary .result dd')).toHaveText(['28', '60%', '3 / 3', '2']);
   await expect(page.locator('.review article small')).toHaveText(['Question 1', 'Question 2']);
   await expect(page.locator('.review s')).toHaveText(['sun', 'sun']);
 });
@@ -164,7 +164,7 @@ test('720p remote opens meanings only in review and Back keeps the selected card
   await expect(page.getByText('English · a greeting')).toHaveCount(0);
   await expect(hello).toBeFocused();
   await expect(hello).toBeInViewport({ ratio: 1 });
-  await expect(page.locator('.result dd')).toHaveText(['24', '50%', '3 / 3', '3']);
+  await expect(page.locator('.result dd')).toHaveText(['26', '50%', '3 / 3', '3']);
   await expect(review.getByRole('article')).toHaveCount(3);
   await page.keyboard.press('ArrowLeft');
   await expect(review.getByRole('button', { name: /^Replay phrase for hello/ })).toBeFocused();

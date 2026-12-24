@@ -60,7 +60,7 @@ test('Type offers a remote reveal, resumes the retype and reviews the original g
   await submit('clouds');
   await page.setViewportSize(tv);
   await finishClip(page);
-  await expect(page.locator('.summary dd')).toHaveText(['16', '50%', '2 / 2', '2']);
+  await expect(page.locator('.summary dd')).toHaveText(['20', '50%', '2 / 2', '2']);
   await expect(page.locator('.review h4')).toHaveText('rain');
   await expect(page.locator('.review')).toContainText('Answer revealed');
   await expect(page.locator('.review s')).toHaveText(['ran', 'rayn']);

@@ -86,6 +86,16 @@ describe('one-time TV sender', () => {
     expect(status.textContent).toMatch(/could not confirm delivery.*new code/i);
   });
 
+  it('sends the supplied language and title with a VTT upload', async () => {
+    const { submit, post, form, name } = sender();
+    name.value = 'Puerto';
+    form.querySelector<HTMLInputElement>('#language')!.value = ' Spanish ';
+    await submit('clip.vtt', 'WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nEl barco llega hoy.');
+    expect(importLesson(String(post.mock.calls[0][1].body)).project).toMatchObject({
+      title: 'Puerto', tracks: [{ languageName: 'Spanish', filename: 'clip.vtt' }],
+    });
+  });
+
   it('sends subtitles with the matching video and title', async () => {
     const { submit, post } = sender();
     await submit('Bus.csv', csv);

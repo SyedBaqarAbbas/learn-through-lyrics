@@ -112,7 +112,7 @@ export function TvApp() {
     <section className={resume ? "feature resume" : "feature"}>
       <span className="eyebrow"><Headphones/> {resume ? 'Continue learning' : 'Starter lesson'}</span>
       <h1>{identity.title}</h1>
-      <p>{resume ? [identity.language, identity.detail].filter(Boolean).join(' · ') : 'English · 6 lines · 22 seconds'}</p>
+      <p>{resume ? [identity.language, library?.attempts.get(featured.id), identity.detail].filter(Boolean).join(' · ') : 'English · 6 lines · 22 seconds'}</p>
       {library?.statuses.get(featured.id) && <p>{library.statuses.get(featured.id)?.text}</p>}
       <div data-row>
         <button data-resume={resume ? true : undefined} onClick={() => open(featured)}><Play/> {resume ? 'Continue' : 'Open lesson'}</button>
@@ -128,7 +128,7 @@ export function TvApp() {
         const { title, detail, language } = lessonIdentity(project);
         return <div data-row key={project.id}>
           <button className="project" onClick={() => open(project)}><Film/>
-            <b>{title}<small>{language} · {detail}</small></b>
+            <b>{title}<small>{[language, library?.attempts.get(project.id), detail].filter(Boolean).join(' · ')}</small></b>
             <span>{library?.statuses.get(project.id)?.text ?? `${project.tracks[0].cues.length} lines`}</span>
           </button>
           <button aria-label={'Remove ' + title} onClick={() => setRemove(project)}><Trash2/></button>

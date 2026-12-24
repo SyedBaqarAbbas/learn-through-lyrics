@@ -73,8 +73,8 @@ progress::-webkit-progress-value { background: var(--mint) }
 .controls { justify-content: center; gap: 1.5vw }
 .controls .level { text-transform: capitalize }
 .controls button:first-child { min-width: 11vw }
-.quiz-controls { gap: 1.15vw }
-.quiz-controls button { padding-inline: .78em }
+.quiz-controls { gap: 1vw }
+.quiz-controls button { padding-inline: .6em }
 .quiz-controls > span { white-space: nowrap }
 .exercise { max-height: 100%; overflow-y: auto; margin: -.7vw; padding: .7vw; scroll-padding: .7vw }
 .exercise .eyebrow:first-child { color: var(--muted) }
@@ -84,6 +84,10 @@ progress::-webkit-progress-value { background: var(--mint) }
 .choices .correct { opacity: 1; background: var(--mint); color: #112233 }
 .choices .wrong { opacity: 1; background: #6e304a; color: #ffc4c4; text-decoration: line-through }
 input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
+.typing form button { padding-inline: .6em }
+.letter-bank { grid-column: 1 / -1; margin-top: .6vw }
+.letter-bank b { color: white }
+.letter-bank button { flex: 1; padding-inline: .25em; min-width: 0 }
 .receive { flex-direction: row; align-items: center; justify-content: space-between }
 .receive > div { flex: 1; max-width: 50vw }
 .receive h1 { font-size: 2.55rem; margin-top: .3em }
@@ -95,11 +99,12 @@ input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
 .exercise h2 { max-height: 15vw; overflow: hidden }
 .exercise h2.long { font-size: 1.22rem }
 .lyrics h2 { max-height: 18vw; overflow: hidden }
+.scoring-rule { display: block; grid-column: 1 / -1; margin-top: .8vw; color: var(--muted) }
 .exercise strong { display: inline-block; max-width: 100%; scroll-margin: 3vw }
 
 /* Android shortens the WebView while the TV keyboard is open. */
 @media (min-aspect-ratio: 2/1) {
-  .typing + footer .timeline { display: none }
+  .typing .scoring-rule, .typing + footer .timeline { display: none }
   .typing .screen { width: auto; height: 100%; max-height: 24vw }
   .typing .exercise {
     display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto minmax(0, auto) auto;
@@ -122,6 +127,7 @@ input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
 .result dl div { display: flex; flex-direction: column-reverse; align-items: center; padding: 0 1.8vw; border-left: 1px solid #ffffff29 }
 .result dl div:last-child { padding-right: 0 }
 .result dt, .review-title span, .review article > div + div > span { color: var(--muted); font-size: .94rem }
+.result dt { text-align: center }
 .result dd { margin: 0; font-size: 1.62rem; font-weight: 700; font-variant-numeric: tabular-nums }
 .result dl div:nth-child(2) dd { color: var(--mint) }
 .summary h3, .review h4 { margin: 0; font-size: 1.23rem }

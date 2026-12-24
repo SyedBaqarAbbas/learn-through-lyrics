@@ -32,6 +32,9 @@
       <label>Lesson name (optional)
         <input id="name" type="text" maxlength="100" placeholder="Use file name">
       </label>
+      <label>Subtitle language (optional)
+        <input id="language" type="text" maxlength="64" placeholder="Spanish">
+      </label>
     </div>
     <button>Send to TV</button>
     <p>Use a trusted network. This one-time link sends text directly to the TV over local HTTP. Saves are separate and never sync.</p>
@@ -113,7 +116,7 @@
         const response = await fetch(location.pathname, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ filename: selected.name, text,
-            title: find('#name').value.trim(), url: video.value.trim() })
+            language: find('#language').value.trim(), title: find('#name').value.trim(), url: video.value.trim() })
         });
         if (!response.ok) throw new Error('Could not send. Scan a fresh code on your TV.');
         form.hidden = true;

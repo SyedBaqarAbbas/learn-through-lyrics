@@ -70,6 +70,8 @@ it('resumes a partial typing quiz from search and keeps attempts and languages s
   await home();
   expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(3);
   expect(screen.getByText('French')).toBeVisible();
+  expect(screen.getAllByText(/^Attempt /)).toHaveLength(2);
+  expect(screen.queryByText('Attempt 3')).toBeNull();
 }, 15000);
 
 it('lets the same search result retry when saved progress fails to load', async () => {

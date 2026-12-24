@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLearningStore } from '../stores/useLearningStore';
-import type { PlayerState, VideoPlayerAdapter } from '../types/player';
+import { PLAYBACK_SPEEDS, type PlayerState, type VideoPlayerAdapter } from '../types/player';
 import type { SubtitleCue } from '../types/transcript';
 
 export function usePlayback(cue: SubtitleCue, practice: boolean, repeat: boolean, inactive: boolean,
-  follow?: SubtitleCue) {
+  savedSpeed?: number, follow?: SubtitleCue) {
   const { currentTimeMs, setCurrentTimeMs, playerState, setPlayerState } = useLearningStore();
   const player = useRef<VideoPlayerAdapter | null>(null);
   const pendingPlay = useRef(practice && !inactive);
   const position = useRef(practice ? cue.startMs : currentTimeMs);
-  const rate = useRef(1);
+  const [speed, setSpeed] = useState<number>(() => PLAYBACK_SPEEDS.find(rate => rate === savedSpeed) ?? 1);
+  const [speeds, setSpeeds] = useState<readonly number[]>(PLAYBACK_SPEEDS);
   const [duration, setDuration] = useState(0);
   const [started, setStarted] = useState(false);
   const [finished, setFinished] = useState(false);
@@ -30,12 +31,17 @@ export function usePlayback(cue: SubtitleCue, practice: boolean, repeat: boolean
     setCurrentTimeMs(position.current);
     setDuration(adapter.getDuration() * 1000);
     setPlayerState('paused');
-    adapter.setPlaybackRate(rate.current);
+    const available = adapter.getAvailablePlaybackRates?.();
+    const supported = PLAYBACK_SPEEDS.filter(rate => rate === 1 || !available || available.includes(rate));
+    setSpeeds(supported);
+    const rate = supported.find(value => value === speed) ?? 1;
+    adapter.setPlaybackRate(rate);
+    setSpeed(rate);
     if (pendingPlay.current) {
       pendingPlay.current = false;
       adapter.play();
     } else adapter.pause();
-  }, [setCurrentTimeMs, setPlayerState]);
+  }, [setCurrentTimeMs, setPlayerState, speed]);
 
   const state = useCallback((status: PlayerState) => {
     if (status === 'error' || status === 'loading') {
@@ -112,9 +118,10 @@ export function usePlayback(cue: SubtitleCue, practice: boolean, repeat: boolean
     else if (player.current) player.current.play();
     else pendingPlay.current = true;
   }
-  function setSpeed(speed: number) {
-    rate.current = speed;
-    player.current?.setPlaybackRate(speed);
+  function changeSpeed(direction: -1 | 1) {
+    const next = speeds[(speeds.indexOf(speed) + direction + speeds.length) % speeds.length];
+    player.current?.setPlaybackRate(next);
+    setSpeed(next);
   }
-  return { state, ready, start, toggle, pause, playing, started, finished, duration, setSpeed, continuous, resumeAfterClip };
+  return { state, ready, start, toggle, pause, playing, started, finished, duration, speed, canSlow: speed > speeds[0], changeSpeed, continuous, resumeAfterClip };
 }

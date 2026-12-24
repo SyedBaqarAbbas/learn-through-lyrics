@@ -152,8 +152,15 @@ export function webExercise(project: VideoProject, saved: SavedProjectProgress) 
   const progress = progressSchema.safeParse(saved);
   if (!progress.success) return;
   const { index, total, partial, review, misses } = exercisePosition(project, progress.data);
-  return exerciseStatus(saved.mode === 'multiple-choice' ? 'Multiple Choice' : 'Typing',
-    index, total, partial?.activeBlankIndex ?? 0, misses - (review?.completed ?? 0));
+  const mode = saved.mode === 'multiple-choice' ? 'Multiple Choice' : 'Typing';
+  const remaining = misses - (review?.completed ?? 0);
+  if (review?.active && remaining > 0) {
+    return {
+      unfinished: true,
+      text: `${mode} · Review · Missed word ${review.completed + 1} of ${misses} · ${remaining} to review`,
+    };
+  }
+  return exerciseStatus(mode, index, total, partial?.activeBlankIndex ?? 0, remaining);
 }
 
 export function captureProgress(): SavedProjectProgress | undefined {

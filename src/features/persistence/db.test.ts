@@ -147,6 +147,13 @@ describe('Project Persistence & JSON Export/Import', () => {
     store.recordAnswer('c1', true);
     const original = captureProgress()!;
     expect(webExercise(project, original)?.text).toContain('2 to review');
+    expect(webExercise(project, original)?.unfinished).toBe(false);
+    const status = (completed: number, active: boolean) =>
+      webExercise(project, { ...original, review: { completed, active } });
+    expect(status(0, true)?.unfinished).toBe(true);
+    expect(status(1, false)?.unfinished).toBe(false);
+    expect(status(2, true)?.unfinished).toBe(false);
+    expect(status(3, true)?.unfinished).toBe(false);
     const stale = { ...original, review: { completed: 3, active: true } };
     expect(webExercise(project, stale)?.text).toContain('2 to review');
     openLesson(project, stale);
@@ -154,7 +161,9 @@ describe('Project Persistence & JSON Export/Import', () => {
 
     store.setReview({ completed: 1, active: true });
     const backup = importProjectFromJson(exportProjectToJson(project, captureProgress()));
-    expect(webExercise(project, backup.progress!)?.text).toContain('1 to review');
+    expect(webExercise(project, backup.progress!)).toEqual({
+      unfinished: true, text: 'Typing · Review · Missed word 2 of 2 · 1 to review',
+    });
     openLesson(project, backup.progress);
     expect(useLearningStore.getState().review).toEqual({ completed: 1, active: true });
     store.setReview({ completed: 2, active: false });
@@ -299,6 +308,9 @@ describe('Project Persistence & JSON Export/Import', () => {
         { targetWord: 'stops', cueText: 'rain falls Rain stops.', incorrectOptions: ['starts', 'stopped'] },
       ],
     };
+    expect(webExercise(project, saved)).toEqual({
+      unfinished: true, text: 'Typing · Review · Missed word 2 of 2 · 1 to review',
+    });
     openLesson(project, saved);
     expect(captureProgress()).toMatchObject({
       mistakes: [saved.mistakes[0], { ...saved.mistakes[1], cueText: 'Rain stops.' }],

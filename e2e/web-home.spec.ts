@@ -41,7 +41,7 @@ test('Starter review survives reload and opens only the missed question', async 
   await choose('sky');
   await expect(lesson).toContainText('Review complete!');
   await choose('Choose a song');
-  await expect(page.getByRole('button', { name: 'Review again' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Review again · 1 previously missed word' })).toBeFocused();
   await page.reload();
   await expect(starter).toContainText('Reviewed');
 });
@@ -163,7 +163,7 @@ test('a perfect starter followed by a bag correction offers review immediately a
   await choose('Back to Home');
   await page.reload();
   await expect(page.getByRole('button', { name: /Try a starter lesson/ })).toContainText('1 corrected · 0 words to review');
-  await page.getByRole('button', { name: 'Review again' }).click();
+  await page.getByRole('button', { name: 'Review again · 1 previously missed word' }).click();
   await expect(bag).toBeVisible();
 });
 
@@ -209,5 +209,5 @@ test('offline keyboard answers confirm in context through practice and review', 
   await button('sea').press('Enter');
   await confirm('sky', 'The sky was pink above the trees.', true);
   await expect(lesson).toContainText('Review complete!');
-  await expect(button('Review again')).toBeFocused();
+  await expect(button('Review again · 1 previously missed word')).toBeFocused();
 });

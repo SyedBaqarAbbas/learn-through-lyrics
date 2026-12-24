@@ -113,6 +113,10 @@ export function reviewTargets(mistakes: Miss[], cues: SubtitleCue[], languageCod
   return targets;
 }
 
+export function pendingReviews(round: Round, total: number) {
+  return Math.max(0, total - (round.drill?.index ?? 0));
+}
+
 export function beginDrill(round: Round, total: number): Round {
   if (!total) return round;
   const drill = round.drill;

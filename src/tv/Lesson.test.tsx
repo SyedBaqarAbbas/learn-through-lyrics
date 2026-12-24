@@ -261,7 +261,7 @@ it('keeps Letters across Type questions and missed words while clearing each dra
       expect((retry ? round.drill : round)?.hinted).toBe(word === 'red');
       fireEvent.click(button('Check'));
     }
-    await screen.findByRole('button', { name: 'Retry 2 missed words' });
+    await screen.findByRole('button', { name: retry ? 'Repeat review · 2 words' : 'Retry 2 missed words' });
   }
   view.unmount();
 }, 10000);

@@ -10,7 +10,7 @@ import { useRecordingChecks } from '../features/music/useRecordingChecks';
 import { SongSearch } from './SongSearch';
 import { Receive } from './Receive';
 import { Lesson } from './Lesson';
-import { questionIndex, restoreRounds, type TvProgress } from './round';
+import { pendingReviews, questionIndex, restoreRounds, reviewTargets, type TvProgress } from './round';
 import { exerciseStatus, homeLibrary, lessonIdentity, type HomeLibrary } from '../features/persistence/home';
 import { starter } from './starter';
 import { handleRemote } from './remote';
@@ -27,7 +27,7 @@ function tvExercise(project: VideoProject, saved: TvProgress) {
     return { unfinished: true, text: `${label} · Missed word ${round.drill.index + 1} of ${round.drill.total}` };
   }
   return exerciseStatus(label, questionIndex(round, cues), cues.length, round.blank,
-    round.mistakes.length - (round.drill?.index ?? 0));
+    pendingReviews(round, reviewTargets(round.mistakes, cues, round.webLanguage, !!round.autoSegment).length));
 }
 
 export function TvApp() {

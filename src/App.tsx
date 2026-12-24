@@ -6,6 +6,7 @@ import { ProjectStarter, type ProjectVideo } from './features/music/ProjectStart
 import { YouTubeUrlForm } from './features/video/YouTubeUrlForm';
 import { YouTubePlayer } from './features/video/YouTubePlayer';
 import { SubtitleImportPanel } from './features/transcripts/SubtitleImportPanel';
+import { practiceText } from './features/transcripts/subtitleParser';
 import { TranscriptView } from './features/transcripts/TranscriptView';
 import { WatchMode } from './features/exercises/WatchMode';
 import { KaraokeMode } from './features/exercises/KaraokeMode';
@@ -51,6 +52,7 @@ function playerDurationMs(player: VideoPlayerAdapter | null) {
 }
 
 export function App() {
+  const [textOnly, setTextOnly] = useState(false);
   const [playerError, setPlayerError] = useState<string | null>(null);
   const [pendingVideo, setPendingVideo] = useState<ProjectVideo | null>(null);
   const [library, setLibrary] = useState<HomeLibrary>();
@@ -125,6 +127,7 @@ export function App() {
       setShowRestartModal(false);
     }
     setIsCopyrightModalOpen(false);
+    setTextOnly(false);
     setPlayerError(null);
   }, [view]);
 
@@ -236,11 +239,11 @@ export function App() {
   const pendingIndex = useMemo(() => mergedCues.findIndex(cue => !completedCueIds.has(cue.id)),
     [mergedCues, completedCueIds]);
   const pendingCue = mergedCues[pendingIndex];
-  const showPending = pendingCue && (currentTimeMs >= pendingCue.startMs || exerciseLockedCueId === pendingCue.id);
+  const showPending = pendingCue && (textOnly || currentTimeMs >= pendingCue.startMs || exerciseLockedCueId === pendingCue.id);
   // Keep the solved sentence visible until the next lyric actually starts.
   const currentMergedCue = showPending ? pendingCue
     : mergedCues[pendingIndex < 0 ? mergedCues.length - 1 : pendingIndex - 1] ?? null;
-  const firstPlay = exercise && pendingIndex === 0 && (!currentMergedCue || (!hasPlayed && currentTimeMs === 0));
+  const firstPlay = !textOnly && exercise && pendingIndex === 0 && (!currentMergedCue || (!hasPlayed && currentTimeMs === 0));
   const currentDifficulty = questionDifficulty ?? difficulty;
   const canAdvance = !!(pendingCue && currentMergedCue && completedCueIds.has(currentMergedCue.id));
 
@@ -358,6 +361,17 @@ export function App() {
     };
   }, [view, project, setPlayerState, saveCurrentProgress]);
 
+  function retryRecording() {
+    setTextOnly(false);
+    setPlayerState('loading');
+    setPlayerError(null);
+  }
+
+  function changeMode(next: LearningMode) {
+    if (textOnly && (next === 'watch' || next === 'karaoke')) retryRecording();
+    setMode(next);
+  }
+
   // Navigation handlers
   const handleSeekToCue = (cue: SubtitleCue) => {
     if (exercise || !playerAdapterRef.current) return;
@@ -460,7 +474,7 @@ export function App() {
     recordAnswer(currentMergedCue.id, isCorrect);
     // A correct early answer leaves uninterrupted playback alone. A late
     // answer releases the automatic pause after the feedback has been shown.
-    if (isCorrect && playerState !== 'playing' && pendingIndex + 1 < mergedCues.length) {
+    if (!textOnly && isCorrect && playerState !== 'playing' && pendingIndex + 1 < mergedCues.length) {
       window.clearTimeout(resumeTimer.current);
       resumeTimer.current = window.setTimeout(() => {
         playerAdapterRef.current?.play();
@@ -486,6 +500,7 @@ export function App() {
     if (view !== 'workspace' || playerError) return;
     if (isCopyrightModalOpen || (showRestartModal && e.key !== 'Escape')) return;
     const target = e.target;
+    if (textOnly && e.key !== 'Escape') return;
     if (mode === 'typing' && e.key === 'F2' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
       e.preventDefault();
       if (!e.repeat) handleReplayLine(CUE_REPLAY_LEAD_IN_MS);
@@ -640,6 +655,16 @@ export function App() {
         {playerError && view !== 'home' && (
           <section className="max-w-2xl mx-auto space-y-4 text-center">
             <h2 role="alert" className="text-lg font-semibold text-amber-300">{playerError}</h2>
+            <div className="flex justify-center gap-3">
+              <button className="rounded-xl bg-indigo-600 px-4 py-2" onClick={retryRecording}>Retry</button>
+              {view === 'workspace' && mergedCues.some(cue => practiceText(cue.text)) && (
+                <button className="rounded-xl bg-slate-700 px-4 py-2" onClick={() => {
+                  if (!exercise) setMode('multiple-choice');
+                  setTextOnly(true);
+                  setPlayerError(null);
+                }}>Practice text</button>
+              )}
+            </div>
             <p>Paste a link to a different recording.</p>
             {view === 'workspace' && activeTrack && (
               <p className="text-slate-300">
@@ -701,7 +726,7 @@ export function App() {
                 {(['watch', 'karaoke', 'multiple-choice', 'typing'] as LearningMode[]).map((m) => (
                   <button
                     key={m}
-                    onClick={() => setMode(m)}
+                    onClick={() => changeMode(m)}
                     data-mode={m}
                     aria-pressed={mode === m}
                     className={`px-2 sm:px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition cursor-pointer ${
@@ -797,7 +822,12 @@ export function App() {
                   </div>
                 )}
                 <div className={`grid items-start lg:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4 lg:gap-6 ${isFocusMode ? 'w-full max-w-7xl mx-auto my-auto' : ''}`}>
-                  <YouTubePlayer
+                  {textOnly ? (
+                    <div className="rounded-xl bg-slate-900 p-4">
+                      <p className="font-semibold">Text only · Practice without audio</p>
+                      <button className="mt-2 underline" onClick={retryRecording}>Retry recording</button>
+                    </div>
+                  ) : <YouTubePlayer
                     key={project.updatedAt}
                     videoId={project.youtubeVideoId}
                     onPlaybackRateChange={setPlaybackSpeed}
@@ -823,7 +853,7 @@ export function App() {
                       setShowRestartModal(false);
                       setPlayerError(message);
                     }}
-                  />
+                  />}
 
                   {/* Place the active lyric beside the player, leaving speed and replay directly below it. */}
                   {!exercise && (
@@ -868,6 +898,7 @@ export function App() {
                           key={roundNumber}
                           shortcutsDisabled={showRestartModal || isCopyrightModalOpen}
                           firstPlay={firstPlay}
+                          textOnly={textOnly}
                           currentCue={currentMergedCue}
                           languageCode={activeTrack?.languageCode}
                           allCues={mergedCues}
@@ -879,9 +910,9 @@ export function App() {
                           onAnswerSubmit={handleAnswerSubmit}
                           onNextLine={handleNextLine}
                           onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
-                          onReplayPhrase={handleReplayPhrase}
+                          onReplayPhrase={textOnly ? undefined : handleReplayPhrase}
                           onRestartGame={requestRestart}
-                          onSwitchMode={(m) => setMode(m)}
+                          onSwitchMode={changeMode}
                         />
                       )}
 
@@ -890,6 +921,7 @@ export function App() {
                           inputRef={typingInput}
                           key={roundNumber}
                           firstPlay={firstPlay}
+                          textOnly={textOnly}
                           currentCue={currentMergedCue}
                           languageCode={activeTrack?.languageCode}
                           allCues={mergedCues}
@@ -900,15 +932,15 @@ export function App() {
                           correctAnswers={correctAnswers}
                           onAnswerSubmit={handleAnswerSubmit}
                           onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
-                          onReplayPhrase={handleReplayPhrase}
+                          onReplayPhrase={textOnly ? undefined : handleReplayPhrase}
                           onRestartGame={requestRestart}
-                          onSwitchMode={(m) => setMode(m)}
+                          onSwitchMode={changeMode}
                         />
                       )}
                     </div>
                   )}
 
-                  <LineRepeatControls
+                  {!textOnly && <LineRepeatControls
                     currentCue={currentCue}
                     disablePrevious={exercise}
                     disableNext={exercise && !canAdvance}
@@ -920,7 +952,7 @@ export function App() {
                     onPrevLine={handlePrevLine}
                     onNextLine={handleNextLine}
                     onChangeSpeed={handleChangeSpeed}
-                  />
+                  />}
                 </div>
               </div>
 

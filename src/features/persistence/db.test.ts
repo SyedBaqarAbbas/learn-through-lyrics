@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { exportProjectToJson, importProjectFromJson } from './db';
-import { captureProgress, openLesson } from './webProgress';
+import { captureProgress, openLesson, webExercise } from './webProgress';
 import { useLearningStore } from '../../stores/useLearningStore';
 import type { VideoProject } from '../../types/transcript';
 
@@ -88,6 +88,37 @@ describe('Project Persistence & JSON Export/Import', () => {
     }));
     return { ...dummyProject, tracks: [{ ...dummyProject.tracks[0], cues }] };
   }
+
+  it('saves review progress for this quiz without changing the original misses', () => {
+    const project = projectWithLyrics('rain falls');
+    openLesson(project);
+    const store = useLearningStore.getState();
+    store.setMode('typing');
+    store.recordMistake('rain', 'rain falls', 'snow');
+    store.recordMistake('falls', 'rain falls', 'fell');
+    store.recordAnswer('c1', true);
+    const original = captureProgress()!;
+    expect(webExercise(project, original)?.text).toContain('2 to review');
+    const stale = { ...original, review: { completed: 3, active: true } };
+    expect(webExercise(project, stale)?.text).toContain('2 to review');
+    openLesson(project, stale);
+    expect(useLearningStore.getState().review).toBeNull();
+
+    store.setReview({ completed: 1, active: true });
+    const backup = importProjectFromJson(exportProjectToJson(project, captureProgress()));
+    expect(webExercise(project, backup.progress!)?.text).toContain('1 to review');
+    openLesson(project, backup.progress);
+    expect(useLearningStore.getState().review).toEqual({ completed: 1, active: true });
+    store.setReview({ completed: 2, active: false });
+    expect(webExercise(project, captureProgress()!)?.text).toContain('0 to review');
+    expect(useLearningStore.getState().mistakes).toEqual(original.mistakes);
+
+    store.resetProgress();
+    expect(useLearningStore.getState().review).toBeNull();
+    openLesson(project, backup.progress);
+    openLesson({ ...project, id: 'another-attempt' });
+    expect(useLearningStore.getState().review).toBeNull();
+  });
 
   it('restarts a changed question without losing history and resumes new saves of that question', () => {
     const text = 'Oh oh the night begins here with you';

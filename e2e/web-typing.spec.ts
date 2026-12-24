@@ -65,6 +65,49 @@ test('Typing waits for every blank and reviews the word the learner actually mis
   await expect(page.getByRole('textbox', { name: /type missing word/i })).toHaveValue('');
 });
 
+test('missed words resume after reload and stay separate across attempts', async ({ page }) => {
+  await openTyping(page, '0,6,rain falls');
+  await chooseExpert(page);
+  const button = (name: string | RegExp) => page.getByRole('button', { name });
+  const completed = page.getByRole('heading', { name: 'Review complete!' });
+  const status = (count: number) => page.getByText(`Typing · Complete · 1 of 1 · ${count} to review`);
+
+  for (const answer of ['hail', 'snow', 'rain', 'fell', 'falls']) await typeAnswer(page, answer);
+  await button('Retry missed words').click();
+  await typeAnswer(page, 'rain');
+  await typeAnswer(page, 'wrong');
+  await expect(page.getByText('Try again.')).toBeVisible();
+  await button('Home').click();
+  await expect(status(1)).toBeVisible();
+  await page.reload();
+  await button(/^Open weather.csv/).click();
+  await expect(page.getByText('Missed word 2 of 2')).toBeVisible();
+  await typeAnswer(page, 'falls');
+  await expect(completed).toBeInViewport();
+  await expect(page.getByText('2 incorrect attempts')).toBeVisible();
+  await expect(page.getByText(/2 of 5 answers correct/)).toBeVisible();
+
+  await button('Home').click();
+  await expect(status(0)).toBeVisible();
+  await page.reload();
+  await expect(status(0)).toBeVisible();
+  await button('New attempt').click();
+  await button(/^typing$/i).click();
+  await chooseExpert(page);
+  for (const answer of ['rain', 'fell', 'falls']) await typeAnswer(page, answer);
+  await button('Retry missed words').click();
+  await expect(page.getByText('Missed word 1 of 1')).toBeVisible();
+  await typeAnswer(page, 'fell');
+  await page.reload();
+  await expect(status(0)).toBeVisible();
+  await expect(status(1)).toBeVisible();
+  await button(/^Open weather.csv.*Attempt 2/).click();
+  await typeAnswer(page, 'falls');
+  await expect(completed).toBeInViewport();
+  await button('Home').click();
+  await expect(status(0)).toHaveCount(2);
+});
+
 test('switching between Typing and Multiple Choice preserves each unfinished blank', async ({ page }) => {
   await openTyping(page, '0,6,rain falls outside');
   await chooseExpert(page);

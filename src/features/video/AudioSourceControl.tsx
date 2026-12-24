@@ -2,7 +2,7 @@ import { Headphones, Pause, Play, Video, VideoOff } from 'lucide-react';
 import type { PlayerState } from '../../types/player';
 import { formatTimeMs } from '../transcripts/TranscriptView';
 import type { useLessonAudio } from './lessonAudio';
-import './audioPanel.css';
+import { PlaybackBars } from './PlaybackBars';
 
 interface SourceProps {
   audio: ReturnType<typeof useLessonAudio>;
@@ -34,16 +34,6 @@ export function AudioSourceControl({ audio, noVideo, onToggleVideo }: SourceProp
       </span>
       {noVideo && audio.error && <p role="alert" className="w-full text-left text-amber-300">{audio.error}</p>}
     </div>
-  );
-}
-
-// Decorative playback status only. No access to the audio stream.
-function PlaybackBars({ playing = false }: { playing?: boolean }) {
-  return (
-    <span aria-hidden="true" data-playing={playing} className="lesson-playback-bars">
-      {[5, 11, 18, 9, 14, 22, 12, 16, 8, 13, 5].map((height, index) =>
-        <span key={index} style={{ height, animationDelay: `-${index * 137}ms` }} />)}
-    </span>
   );
 }
 

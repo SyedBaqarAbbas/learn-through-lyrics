@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import type { SubtitleCue } from '../../types/transcript';
 import { WordHighlighter } from '../transcripts/WordHighlighter';
 import { useLearningStore } from '../../stores/useLearningStore';
@@ -25,6 +25,7 @@ export const WatchMode: React.FC<WatchModeProps> = ({
   onPrevLine,
   onNextLine,
 }) => {
+  const hintId = useId();
   const currentTimeMs = useLearningStore((state) => state.currentTimeMs);
 
   return (
@@ -52,6 +53,13 @@ export const WatchMode: React.FC<WatchModeProps> = ({
             <p className="text-sm">Subtitles Hidden. Click toggle to view.</p>
           </div>
         )}
+        {subtitlesVisible && currentCue && (
+          <p id={hintId} role="status" className="mt-3 text-sm text-indigo-200">
+            {isPlaying
+              ? 'Pause for word meanings.'
+              : 'Click an underlined word for its meaning, or use Tab or Shift+Tab and press Enter.'}
+          </p>
+        )}
       </div>
 
       {/* Control Bar */}
@@ -59,6 +67,7 @@ export const WatchMode: React.FC<WatchModeProps> = ({
         {/* Playback Navigation */}
         <div className="flex items-center gap-2">
           <button
+            aria-describedby={subtitlesVisible && currentCue ? hintId : undefined}
             onClick={onTogglePlay}
             className="p-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl transition shadow-md cursor-pointer"
             title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}

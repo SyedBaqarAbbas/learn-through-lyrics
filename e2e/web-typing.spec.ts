@@ -89,14 +89,27 @@ test('phone keyboard switches focus the restored typing answer and keep the ques
   }
 
   const difficulty = page.getByRole('combobox', { name: 'Next question difficulty' });
-  for (let i = 0; i < 12 && !await difficulty.evaluate(el => el === document.activeElement); i++) {
-    await page.keyboard.press('Shift+Tab');
+  const button = (name: string | RegExp) => page.getByRole('button', { name, exact: true });
+  const order = [
+    typing, input, button('Submit'), button(/Play first line|Replay Audio/i), button(/Preview line/i),
+    button('No video'), ...await page.getByRole('group', { name: 'Playback speed' }).getByRole('button').all(),
+    difficulty, button('Restart quiz'), button('Focus Mode'),
+  ];
+  await typing.focus();
+  for (const key of ['Tab', 'Shift+Tab'] as const) {
+    const path = key === 'Tab' ? order : [...order].reverse();
+    for (const control of path.slice(1)) {
+      await page.keyboard.press(key);
+      await expect(control).toBeFocused();
+      if (control === difficulty) {
+        await expect(difficulty).toHaveCSS('outline-style', 'solid');
+        await expect(difficulty).toHaveCSS('outline-width', '2px');
+        await expect(difficulty).toBeInViewport({ ratio: 1 });
+        const headerBottom = await page.locator('header').evaluate(el => el.getBoundingClientRect().bottom);
+        expect((await difficulty.boundingBox())!.y).toBeGreaterThanOrEqual(headerBottom + 4);
+      }
+    }
   }
-  await expect(difficulty).toBeFocused();
-  await page.keyboard.press('Shift+Tab');
-  await expect(typing).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(difficulty).toBeFocused();
 });
 
 test('the typing field and Submit fit side by side on a phone', async ({ page }) => {

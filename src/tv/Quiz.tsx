@@ -9,21 +9,27 @@ interface QuizProps {
   cues: PracticeCue[];
   mode: PracticeMode;
   round: Round;
+  retryWord?: number;
   available: boolean;
   onAnswer: (answer: Answer) => void;
 }
 
-export function Quiz({ index, cues, mode, round, available, onAnswer }: QuizProps) {
+export function Quiz({ index, cues, mode, round, retryWord, available, onAnswer }: QuizProps) {
   const cue = cues[index];
-  const { blank, rejected, solved, difficulty, seed } = round;
+  const { blank, difficulty, seed } = round;
+  const drill = round.drill?.active ? round.drill : undefined;
+  const { rejected, solved } = drill ?? round;
   const [typed, setTyped] = useState('');
   const [hint, setHint] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const gap = useRef<HTMLElement>(null);
-  const question = useMemo(() => generateMultipleChoiceQuestion(cue, cues, difficulty,
-    seed + cue.startMs * 155), [cue, cues, difficulty, seed]);
-  const item = question?.items[blank];
+  const question = useMemo(() => generateMultipleChoiceQuestion(
+    retryWord === undefined ? cue : { ...cue, preferredIndices: [retryWord] },
+    cues, retryWord === undefined ? difficulty : 'beginner', seed + cue.startMs * 155),
+    [cue, cues, difficulty, seed, retryWord]);
+  const item = retryWord === undefined ? question?.items[blank]
+    : question?.items.find(candidate => candidate.wordIndex === retryWord);
 
   useEffect(() => {
     if (!available || solved) return;
@@ -44,7 +50,7 @@ export function Quiz({ index, cues, mode, round, available, onAnswer }: QuizProp
     if (!available || solved || !item || !question || !value || rejected.includes(value)) return;
     const correct = normalizeText(value) === normalizeText(item.targetWord);
     onAnswer({ value, target: item.targetWord, wordIndex: item.wordIndex,
-      correct, last: blank + 1 === question.items.length });
+      correct, last: !!drill || blank + 1 === question.items.length });
     if (correct) {
       setTyped('');
       setHint(false);
@@ -52,13 +58,14 @@ export function Quiz({ index, cues, mode, round, available, onAnswer }: QuizProp
   }
 
   return <section className="exercise" ref={panel}>
-    <span className="eyebrow">Question {index + 1}/{cues.length}
+    {drill ? <span className="eyebrow">Missed word {drill.index + 1} of {drill.total}</span>
+    : <span className="eyebrow">Question {index + 1}/{cues.length}
       {cue.sourceCount > 1 && ' · ' + cue.sourceCount + ' lines'}
-      {' · Blank ' + (blank + 1) + '/' + question.items.length}</span>
+      {' · Blank ' + (blank + 1) + '/' + question.items.length}</span>}
     <h2 dir="auto" className={cue.text.length > 85 ? 'long' : ''}>
       {cue.text.trim().split(/\s+/).map((word, i) => <span key={i}>
         {i === item.wordIndex ? <strong ref={gap}>{solved ? word : (hint ? item.targetWord[0] : '') + '____'}</strong>
-          : i > item.wordIndex && question.targetIndices.has(i) ? '____' : word}{' '}
+          : !drill && i > item.wordIndex && question.targetIndices.has(i) ? '____' : word}{' '}
       </span>)}
     </h2>
     <span role="status" className="eyebrow">

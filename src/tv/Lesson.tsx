@@ -326,7 +326,8 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
 
   if (summary) return <main className="lesson">
     {header}
-    <QuizSummary isStarter={project!.id === starter.id} questions={questions.length} round={round} exit={exit}
+    <QuizSummary typing={mode === 'typing'} canReplay={!quiet}
+      isStarter={project!.id === starter.id} questions={questions.length} round={round} exit={exit}
       targets={targets} focusIndex={replayFocus.current}
       replay={target => {
         replayFocus.current = target.mistakeIndex;
@@ -403,14 +404,14 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
       {!textOnly && <div className="timeline">
         {canSwitch && sourceNote && <p id="source-note" role={noVideo && audio.error ? 'alert' : undefined}>{sourceNote}</p>}
         <span>{clock(currentTimeMs)}</span>
-        <progress value={currentTimeMs} max={end}/>
+        <progress aria-label="Playback position" value={currentTimeMs} max={end}/>
         <span>{clock(end)}</span>
       </div>}
       <div className={mode === 'multiple-choice' ? 'controls quiz-controls' : 'controls'} data-row>
         <button ref={playButton} disabled={unavailable} onClick={togglePlayback}>
           {playing ? <Pause/> : <Play/>}{playing ? 'Pause' : 'Play'}</button>
         <button aria-label="Previous line" disabled={(!silent && unavailable) || practice || index === 0} onClick={() => move(-1)}><SkipBack/></button>
-        <button disabled={unavailable} onClick={() => start(cue)}><RotateCcw/> Replay</button>
+        {!quiet && <button disabled={unavailable} onClick={() => start(cue)}><RotateCcw/> Replay</button>}
         <button aria-label="Next line" disabled={(!silent && unavailable) || practice || index === track.cues.length - 1} onClick={() => move(1)}><SkipForward/></button>
         <button aria-label="Slower" disabled={unavailable || !playback.canSlow}
           onClick={() => playback.changeSpeed(-1)}><Minus/></button>

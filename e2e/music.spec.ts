@@ -49,7 +49,7 @@ test('a video with no matching lyrics can be imported manually without retyping 
     name: 'example.csv', mimeType: 'text/csv', buffer: Buffer.from('Start,Duration,Text\n0,4,Manual line'),
   });
   await expect(page.getByRole('heading', { name: projectTitle })).toBeVisible();
-  await expect(page.getByText('English')).toBeVisible();
+  await expect(page.getByText('English', { exact: true })).toBeVisible();
 });
 
 test('a late lyrics response cannot replace a manual import', async ({ page }) => {

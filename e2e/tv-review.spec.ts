@@ -124,7 +124,15 @@ test('a text-only Type drill targets just the missed blanks of one Expert questi
   }
   for (const word of ['alpha', 'wrong', 'beta', 'gamma', 'wrong', 'delta']) await answer(word);
   await expect(page.locator('.result dd')).toHaveText(['10', '67%', '1 / 1', '2']);
-  await button(page, 'Retry 2 missed words').click();
+  await expect(page.locator('.summary')).toContainText('4 of 6 submissions correct');
+  await expect(page.locator('.summary')).not.toContainText(/first try|listening|replay phrase/i);
+  const retry = button(page, 'Retry 2 missed words');
+  await retry.focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('.review article').last().getByText('Meaning unavailable')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(retry).toBeFocused();
+  await retry.click();
   const prompt = page.locator('.exercise h2');
   await expect(prompt).toHaveText('alpha ____ gamma delta');
   await answer('wrong');

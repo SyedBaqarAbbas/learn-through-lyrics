@@ -8,6 +8,8 @@ import { useLearningStore } from '../../stores/useLearningStore';
 describe('GameCompletionSummary Component', () => {
   beforeEach(() => {
     useLearningStore.setState({
+      submissionMode: null,
+      outcomes: { firstTry: 0, retry: 0, assisted: 0, revealed: 0 },
       score: 100,
       totalAttempts: 10,
       correctAnswers: 10,
@@ -17,7 +19,7 @@ describe('GameCompletionSummary Component', () => {
     });
   });
 
-  it('renders flawless victory banner when accuracy is 100% and no mistakes', () => {
+  it('reports submission accuracy without inferring recall from missing history', () => {
     render(
       <GameCompletionSummary
         totalCues={10}
@@ -25,10 +27,36 @@ describe('GameCompletionSummary Component', () => {
       />
     );
 
-    expect(screen.getByText('Flawless Victory!')).toBeInTheDocument();
+    expect(screen.getByText('All submissions correct')).toBeVisible();
     expect(screen.getByText('100%')).toBeInTheDocument();
-    expect(screen.getByText('Flawless Listening!')).toBeInTheDocument();
+    expect(screen.queryByText(/listen|flawless|first attempt/i)).toBeNull();
     expect(screen.queryByRole('button', { name: /Retry missed|Replay phrase/ })).toBeNull();
+  });
+
+  it.each(['assisted', 'revealed'] as const)('describes %s typing independently of accuracy', kind => {
+    useLearningStore.setState({
+      submissionMode: 'typing',
+      outcomes: { firstTry: 9, retry: 0, assisted: 0, revealed: 0, [kind]: 1 },
+    });
+    render(<GameCompletionSummary totalCues={10} onRestartGame={vi.fn()} />);
+    expect(screen.getByText(/Assisted typing/)).toBeVisible();
+    expect(screen.getByText('100%')).toBeVisible();
+    expect(screen.queryByText(/first attempt|flawless|perfect|listen/i)).toBeNull();
+    expect(screen.getByText('First try').nextElementSibling).toHaveTextContent('9');
+    expect(screen.getByText('With a hint or preview').nextElementSibling).toHaveTextContent(kind === 'assisted' ? '1' : '0');
+  });
+
+  it('reports high recognition accuracy without a listening badge after a retry', () => {
+    useLearningStore.setState({
+      submissionMode: 'multiple-choice', totalAttempts: 11,
+      outcomes: { firstTry: 9, retry: 1, assisted: 0, revealed: 0 },
+      mistakes: [{ cueText: 'A parcel arrived.', targetWord: 'parcel', incorrectOptions: ['box'] }],
+    });
+    render(<GameCompletionSummary totalCues={10} onRestartGame={vi.fn()} />);
+    expect(screen.getByText('Outstanding work!')).toBeVisible();
+    expect(screen.getByText('91%')).toBeVisible();
+    expect(screen.getByText('Retry without a hint').nextElementSibling).toHaveTextContent('1');
+    expect(screen.queryByText(/listen|flawless/i)).toBeNull();
   });
 
   it('renders words to revise when mistakes exist', () => {
@@ -101,7 +129,7 @@ describe('GameCompletionSummary Component', () => {
       />
     );
 
-    const restartBtn = screen.getByText('Play Again / Replay Game');
+    const restartBtn = screen.getByText('Play Again');
     fireEvent.click(restartBtn);
 
     expect(handleRestart).toHaveBeenCalledTimes(1);

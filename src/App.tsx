@@ -61,6 +61,7 @@ export function App() {
   const [playerError, setPlayerError] = useState<string | null>(null);
   const [pendingVideo, setPendingVideo] = useState<ProjectVideo | null>(null);
   const [library, setLibrary] = useState<HomeLibrary>();
+  const hasLessons = !!library?.projects.length;
   const resume = library?.resume;
   const identity = resume && lessonIdentity(resume);
   const backupInput = useRef<HTMLInputElement>(null);
@@ -751,11 +752,11 @@ export function App() {
                 <span className="block mt-2 font-semibold">{library.statuses.get(resume.id)?.text}</span>
               </button>
             )}
-            <div className="text-center space-y-3 sm:space-y-4 max-w-3xl mx-auto">
-              <h1 className={resume ? "sr-only" : "text-[22px] sm:text-4xl text-balance font-black text-slate-100 tracking-tight leading-tight"}>
+            <div className={`text-center ${hasLessons ? "space-y-2" : "space-y-3"} sm:space-y-4 max-w-3xl mx-auto`}>
+              <h1 className={resume ? "sr-only" : `${hasLessons ? "max-sm:sr-only" : ""} text-[22px] sm:text-4xl text-balance font-black text-slate-100 tracking-tight leading-tight`}>
                 Master Any Language Through <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">Song Lyrics & Videos</span>
               </h1>
-              {library && <StarterLesson hasLessons={library.projects.length > 0} />}
+              {library && <StarterLesson hasLessons={hasLessons} />}
               <ProjectStarter library={library} onResume={resumeProject} onImport={startImport} onCreate={openSearchResult} />
 
             </div>
@@ -878,7 +879,7 @@ export function App() {
                   <div className="flex flex-wrap items-center gap-1.5 xl:max-w-80">
                     <label htmlFor="quiz-difficulty" className="text-slate-400 font-medium">
                       {quizComplete || (showPending && pendingIndex === quizCues.length - 1)
-                        ? 'Replay difficulty' : 'Next question difficulty'}
+                        ? 'Next round difficulty' : 'Next question difficulty'}
                     </label>
                     <select
                       id="quiz-difficulty"
@@ -1104,7 +1105,8 @@ export function App() {
                       <span>{textOnly ? 'Subtitles' : 'Synchronized Subtitles'}</span>
                     </h3>
                     <span className="text-xs text-slate-400 font-mono">
-                      {transcriptIndex + 1} / {activeTrack?.cues.length ?? 0}
+                      {textOnly || activeCueIndex < 0 ? 'Subtitle' : 'Playback line'}{' '}
+                      <span>{transcriptIndex + 1} / {activeTrack?.cues.length ?? 0}</span>
                     </span>
                   </div>
 

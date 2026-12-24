@@ -90,6 +90,9 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   const typedInput = isAnswered ? '' : partial?.draft ?? '';
   const attempts = partial?.typingAttempts ?? 0;
   const revealed = partial?.revealed;
+  const [previewCueId, setPreviewCueId] = React.useState<string | null>(null);
+  const canPreview = !isAnswered && activeBlankIndex === 0 && !attempts && !partial?.disabledOptions.length;
+  const previewing = canPreview && previewCueId === currentCue?.id;
   const activeItem = question?.items[activeBlankIndex];
   const showHint = !isAnswered && difficulty !== 'expert' && (difficulty === 'beginner' || attempts > 0);
 
@@ -104,7 +107,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
 
   useEffect(() => {
     if (!isAnswered) inputRef.current?.focus();
-  }, [currentCue?.id, difficulty, activeBlankIndex, isAnswered, inputRef]);
+  }, [currentCue?.id, difficulty, activeBlankIndex, isAnswered, inputRef, previewing]);
 
   useEffect(() => {
     const form = formRef.current;
@@ -142,11 +145,12 @@ export const TypingMode: React.FC<TypingModeProps> = ({
       window.removeEventListener('resize', keepAnswerVisible);
       viewport?.removeEventListener('resize', keepAnswerVisible);
     };
-  }, [currentCue?.id, activeBlankIndex, isAnswered, attempts, revealed, firstPlay]);
+  }, [currentCue?.id, activeBlankIndex, isAnswered, attempts, revealed, firstPlay, previewing]);
 
   if (allCues.length > 0 && completedCueIds.size >= allCues.length) {
     return (
       <GameCompletionSummary
+        textOnly={textOnly}
         totalCues={allCues.length}
         allCues={allCues}
         onReplayPhrase={onReplayPhrase}
@@ -159,8 +163,26 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   if (!currentCue || !question || !activeItem) {
     return (
       <div className="p-8 text-center bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl">
-        <QuizStart available={!currentCue && allCues.length > 0} onPlay={onReplayLine} />
+        <QuizStart available={!textOnly && !currentCue && allCues.length > 0} onPlay={onReplayLine} />
       </div>
+    );
+  }
+
+  if (previewing) {
+    return (
+      <section aria-label="Line preview" className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-4 text-center">
+        <h3 className="font-semibold text-indigo-300">Unscored preview</h3>
+        <p className="max-h-40 overflow-y-auto wrap-anywhere text-xl font-bold text-slate-100">{currentCue.text}</p>
+        <p className="text-sm text-slate-300">Use the original words when you return. This line counts as assisted.</p>
+        <button
+          type="button"
+          autoFocus
+          onClick={() => setPreviewCueId(null)}
+          className="rounded-xl bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-500 cursor-pointer"
+        >
+          Back to Typing
+        </button>
+      </section>
     );
   }
 
@@ -231,6 +253,21 @@ export const TypingMode: React.FC<TypingModeProps> = ({
               )}
             </span>
           </span>
+          {canPreview && (
+            <button
+              type="button"
+              className="rounded-lg bg-indigo-500/15 px-3 py-2 font-semibold text-indigo-200 hover:bg-indigo-500/30 cursor-pointer"
+              onClick={() => {
+                useLearningStore.getState().setPartialAnswer({
+                  ...(partial ?? { cueId: currentCue.id, activeBlankIndex, disabledOptions: [] }),
+                  previewed: true,
+                });
+                setPreviewCueId(currentCue.id);
+              }}
+            >
+              Preview line · Unscored
+            </button>
+          )}
           <QuizScore score={score} correctAnswers={correctAnswers} totalAttempts={totalAttempts} />
         </div>
 
@@ -351,10 +388,9 @@ export const TypingMode: React.FC<TypingModeProps> = ({
               </button>
             )}
 
-            {firstPlay ? <QuizStart available onPlay={onReplayLine} /> : (
+            {textOnly ? null : firstPlay ? <QuizStart available onPlay={onReplayLine} /> : (
               <button
                 type="button"
-                disabled={textOnly}
                 onClick={onReplayLine}
                 className="disabled:opacity-50 disabled:cursor-not-allowed px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl inline-flex items-center gap-1.5 cursor-pointer font-medium"
               >

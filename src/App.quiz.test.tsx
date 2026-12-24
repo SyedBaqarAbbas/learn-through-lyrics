@@ -165,7 +165,7 @@ it('retries the same recording and can practice without playback after another f
   fireEvent.click(screen.getByRole('button', { name: 'Practice text' }));
   expect(screen.getByText(/text only/i)).toBeVisible();
   expect(screen.getByText('Select an option to proceed')).toBeVisible();
-  expect(screen.getByRole('button', { name: /replay line/i })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: /replay line/i })).toBeNull();
   expect(start()).toBeNull();
 });
 
@@ -190,7 +190,7 @@ it('continues saved answers from Watch without waiting for the clock', async () 
   expect(screen.getByText('Question 3 of 3')).toBeVisible();
   expect(screen.getByText('3 / 3')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: /typing/i }));
-  expect(screen.getByRole('button', { name: /replay audio/i })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: /replay audio/i })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Retry recording' }));
   act(() => media.onReady?.(player));
   expect(useLearningStore.getState().project).toBe(lesson);
@@ -290,4 +290,16 @@ it.each([true, false])('labels only mixed offline results after switching modes 
   const mixed = screen.queryByText('Mixed practice · Multiple Choice and Typing');
   if (typed) expect(mixed).toBeVisible();
   else expect(mixed).toBeNull();
+});
+
+it('reports text recognition for a perfect single-option question', async () => {
+  await renderLesson(12000, ['parcel']);
+  act(() => media.onError?.('Offline'));
+  fireEvent.click(screen.getByRole('button', { name: 'Practice text' }));
+  expect(screen.queryByRole('button', { name: /replay/i })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /^1\s*parcel$/i }));
+  expect(screen.getByText('Multiple Choice · Word recognition').parentElement).toHaveTextContent('Text only');
+  expect(screen.getByText('100%')).toBeVisible();
+  expect(screen.getByText('First try').nextElementSibling).toHaveTextContent('1');
+  expect(screen.queryByText(/listen|flawless/i)).toBeNull();
 });

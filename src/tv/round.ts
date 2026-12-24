@@ -201,7 +201,7 @@ export function submit(round: Round, cues: SubtitleCue[], index: number, answer:
   if (round.solved || !value.trim() || round.rejected.includes(value)
     || index < 0 || questionIndex(round, cues) !== index) return round;
   const cue = cues[index];
-  const next = { ...round, targets: answer.targets, activeId: cue.id, totalAttempts: round.totalAttempts + 1,
+  const next = { ...round, assisted: round.assisted || round.hinted, targets: answer.targets, activeId: cue.id, totalAttempts: round.totalAttempts + 1,
     score: scoreAfterSubmission(points(round), correct, last) };
   if (correct) {
     return { ...next, previousTarget: target, draft: undefined, hinted: false, correctAnswers: round.correctAnswers + 1, rejected: [],

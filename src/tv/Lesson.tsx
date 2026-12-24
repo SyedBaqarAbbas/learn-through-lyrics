@@ -7,7 +7,7 @@ import { practiceCues } from './practiceCues';
 import { WordHighlighter } from '../features/transcripts/WordHighlighter';
 import { usePlayback } from './usePlayback';
 import {
-  beginDrill, finishQuestion, isPractice, newRound, points, questionIndex, restoreRounds, reviewTargets, submit, submitDrill,
+  beginDrill, finishQuestion, isPractice, newRound, points, questionIndex, restoreRounds, reviewTargets, selectDifficulty, submit, submitDrill,
 } from './round';
 import type { ReviewTarget, Round, TvProgress } from './round';
 import { RestartDialog } from './RestartDialog';
@@ -40,6 +40,8 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   const practice = isPractice(mode);
   const [rounds, setRounds] = useState(() => restoreRounds(saved, questions));
   const round = rounds[practice ? mode : 'multiple-choice'];
+  const currentLevel = round.questionDifficulty ?? round.difficulty;
+  const lastQuestion = round.completedCueIds.length + 1 === questions.length;
   const number = useMemo(() => questionIndex(round, questions), [round, questions]);
   const complete = practice && number < 0;
   const targets = useMemo(() => complete ? reviewTargets(round.mistakes, questions) : [],
@@ -55,10 +57,11 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   const [loopIndex, setLoopIndex] = useState(0);
   const [speed, setSpeed] = useState(1);
   const [advancePaused, setAdvancePaused] = useState(false);
+  const [restartCount, setRestartCount] = useState(0);
   const [pending, setPending] = useState<DifficultyLevel | 'restart'>();
   const words = useRef<HTMLHeadingElement>(null);
   const playButton = useRef<HTMLButtonElement>(null);
-  const resumeOnCancel = useRef(false);
+  const resumeOnClose = useRef(false);
   const dialogTrigger = useRef<HTMLButtonElement | null>(null);
   const index = practice ? review?.questionIndex ?? (complete ? questions.length - 1 : number)
     : repeat ? loopIndex : lineAt(track.cues, currentTimeMs);
@@ -180,7 +183,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   useEffect(() => {
     window.tvMedia = action => {
       if (action === 'pause') {
-        resumeOnCancel.current = false;
+        resumeOnClose.current = false;
         if (practice && !summary && !replay && !textOnly && (solved || finished)) {
           setAdvancePaused(true);
           if (solved && !pending) playButton.current?.focus();
@@ -201,22 +204,31 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
     // Starting this quiz over preserves the chosen playback mode. Practice
     // again from the summary still gives the recording a fresh attempt.
     if (pending === 'restart') next.textOnly = round.textOnly;
+    // Reset local typing and hint state even when restarting on the same blank.
+    setRestartCount(count => count + 1);
     updateRound(next);
     setPending(undefined);
     start(questions[0], !next.textOnly);
   }
 
-  function requestRestart(action: DifficultyLevel | 'restart', trigger: HTMLButtonElement) {
+  function openDialog(action: DifficultyLevel | 'restart', trigger: HTMLButtonElement) {
     dialogTrigger.current = trigger;
-    resumeOnCancel.current = playing;
+    resumeOnClose.current = playing;
     playback.pause();
     setPending(action);
   }
 
+  function closeDialog() {
+    setPending(undefined);
+    dialogTrigger.current?.focus();
+    if (resumeOnClose.current && !playing && !finished) playback.toggle(track.cues[0]);
+  }
+
   function changeDifficulty(trigger: HTMLButtonElement) {
     const next = levels[(levels.indexOf(round.difficulty) + 1) % levels.length];
-    if (round.totalAttempts) {
-      requestRestart(next, trigger);
+    // Type can have an unsubmitted answer even before the first attempt.
+    if (round.totalAttempts || round.completedCueIds.length || mode === 'typing') {
+      openDialog(next, trigger);
     } else {
       updateRound({ ...round, difficulty: next });
       start(cue, !textOnly);
@@ -226,6 +238,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   const header = <header data-row>
     <button onClick={exit}><ArrowLeft/> Library</button>
     <h1>{project!.title}</h1>
+    {practice && <p className="mode-note">Quiz and Type save progress and levels separately.</p>}
     {Object.entries(modes).map(([key, text]) => <button key={key} aria-pressed={mode === key}
       disabled={!questions.length && isPractice(key as LearningMode)}
       onClick={() => changeMode(key as LearningMode)}>{text}</button>)}
@@ -262,7 +275,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
             ? { ...round, drill: { ...drill, textOnly: true } }
             : { ...round, textOnly: true }) : undefined}/>}</div>
       {practice && !replay ?
-        <Quiz key={mode + ':' + cue.id + ':' + round.difficulty + ':' + drill?.index} mode={mode}
+        <Quiz key={mode + ':' + cue.id + ':' + currentLevel + ':' + drill?.index + ':' + restartCount} mode={mode}
           index={index} cues={questions} round={round} available={textOnly || started}
           retryWord={review?.wordIndex}
           onAnswer={answer => updateRound(drill ? submitDrill(round, answer) : submit(round, questions, index, answer))}/>
@@ -277,6 +290,9 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
       </section>}
     </div>
     <footer>
+      {practice && !review && round.questionDifficulty && <p className="mode-note">
+        {modes[mode]} · {round.difficulty} starts next {lastQuestion ? 'round' : 'question'}
+      </p>}
       {!textOnly && <div className="timeline">
         <span>{clock(currentTimeMs)}</span>
         <progress value={currentTimeMs} max={end}/>
@@ -299,10 +315,10 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
           setReplay(undefined);
         }}>Back to results</button>
         : practice ? <>
-          {mode === 'multiple-choice' && <button onClick={event => requestRestart('restart', event.currentTarget)}>
+          {mode === 'multiple-choice' && <button onClick={event => openDialog('restart', event.currentTarget)}>
             <ListRestart/> Restart quiz
           </button>}
-          <button className="level" onClick={event => changeDifficulty(event.currentTarget)}>{round.difficulty}</button>
+          <button className="level" onClick={event => changeDifficulty(event.currentTarget)}>{currentLevel}</button>
           <span>{points(round)} pts</span>
         </> : <button aria-pressed={repeat} onClick={() => {
           setRepeat(!repeat);
@@ -310,12 +326,13 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
         }}><Repeat1/> Loop</button>}
       </div>
     </footer>
-    {pending && <RestartDialog level={pending === 'restart' ? undefined : pending}
+    {pending && <RestartDialog level={pending === 'restart' ? round.difficulty : pending}
+      mode={modes[mode]} last={lastQuestion}
+      apply={pending === 'restart' ? undefined : () => {
+        updateRound(selectDifficulty(round, pending));
+        closeDialog();
+      }}
       confirm={() => restart(pending === 'restart' ? round.difficulty : pending)}
-      cancel={() => {
-        setPending(undefined);
-        dialogTrigger.current?.focus();
-        if (resumeOnCancel.current && !playing && !finished) playback.toggle(track.cues[0]);
-      }}/>}
+      cancel={closeDialog}/>}
   </main>;
 }

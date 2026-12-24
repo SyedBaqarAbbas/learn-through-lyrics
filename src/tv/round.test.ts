@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beginDrill, finishQuestion, newRound, points, questionIndex, restoreRounds, reviewTargets, submit, submitDrill } from './round';
+import { beginDrill, finishQuestion, newRound, points, questionIndex, restoreRounds, reviewTargets, selectDifficulty, submit, submitDrill } from './round';
 import type { Answer, TvProgress } from './round';
 import { starter } from './starter';
 
@@ -11,6 +11,27 @@ const saved: TvProgress = { projectId: 'test', mode: 'multiple-choice', difficul
   completedCueIds: [cues[0].id], updatedAt: '' };
 
 describe('TV quiz rounds', () => {
+  it('keeps a partial question through level changes and relaunch until its last blank', () => {
+    const lines = ['red blue green', 'north south'].map((text, i) => ({ ...cues[i], text }));
+    const hit = { ...answer, value: 'red', target: 'red', wordIndex: 0 };
+    const partial = submit(newRound('expert'), lines, 0, { ...hit, last: false });
+    const wrong = submit(partial, lines, 0, { ...miss, target: 'blue', wordIndex: 1 });
+    const selected = selectDifficulty(selectDifficulty(wrong, 'beginner'), 'intermediate');
+    expect(selected).toEqual({ ...wrong, difficulty: 'intermediate', questionDifficulty: 'expert' });
+    const rounds = { 'multiple-choice': selected, typing: newRound() };
+    const restored = restoreRounds(structuredClone({ ...saved, rounds }), lines);
+    expect(restored).toEqual(rounds);
+    const second = submit(restored['multiple-choice'], lines, 0,
+      { ...hit, value: 'blue', target: 'blue', wordIndex: 1, last: false });
+    expect(second.questionDifficulty).toBe('expert');
+    const solved = submit(second, lines, 0, { ...hit, value: 'green', target: 'green', wordIndex: 2 });
+    const next = finishQuestion(solved, lines);
+    expect(next.questionDifficulty).toBeUndefined();
+    expect(next).toMatchObject({ difficulty: 'intermediate', blank: 0, mistakes: wrong.mistakes });
+    expect(questionIndex(next, lines)).toBe(1);
+    expect(points(next)).toBe(28);
+  });
+
   it('blocks skipped, duplicate and already solved answers', () => {
     const round = newRound();
     expect(submit(round, cues, 1, answer)).toBe(round);

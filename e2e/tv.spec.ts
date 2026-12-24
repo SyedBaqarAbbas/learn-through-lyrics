@@ -76,8 +76,14 @@ test('accepts an incoming project, reopens it from storage and removes it', asyn
   const lesson = page.getByRole('button', { name: /^My video.*Example.csv/ });
   await expect(lesson).toBeVisible();
   await press(page, 'ArrowDown', 'Enter');
-  await expect(page.getByText('Line 2 of 2')).toBeVisible();
-  await press(page, 'Escape', 'ArrowDown', 'ArrowRight', 'Enter');
+  await expect(page.locator('.lyrics')).toContainText('Line 2 of 2');
+  await press(page, 'Escape');
+  await expect(page.getByRole('button', { name: 'Open lesson' })).toBeFocused();
+  await press(page, 'ArrowDown');
+  await expect(lesson).toBeFocused();
+  await press(page, 'ArrowRight');
+  await expect(page.getByRole('button', { name: 'Remove My video' })).toBeFocused();
+  await press(page, 'Enter');
   await expect(page.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await press(page, 'ArrowRight', 'Enter');
   await expect(page.getByText(/to send a video/)).toBeVisible();

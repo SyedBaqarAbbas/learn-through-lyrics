@@ -81,7 +81,15 @@ test('a text-only Type drill targets just the missed blanks of one Expert questi
   await mockTvPlayer(page);
   await openTvLesson(page, 'Start,Duration,Text\n0,6,alpha beta gamma delta');
   await button(page, 'Type').click();
-  for (const level of ['beginner', 'intermediate', 'advanced']) await button(page, level).click();
+  for (const next of ['Intermediate', 'Advanced', 'Expert']) {
+    await page.locator('button.level').click();
+    const dialog = page.getByRole('dialog', { name: `Switch Type to ${next}?` });
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await expect(dialog.getByRole('button', { name: 'Next round' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Restart round' }).click();
+    await expect(button(page, next.toLowerCase())).toBeVisible();
+  }
+  await expect(page.locator('.exercise')).toContainText('Blank 1/4');
   await page.evaluate(() => window.tvPlayer.fail(150));
   await button(page, 'Text only').click();
   const input = page.getByPlaceholder('Missing word');

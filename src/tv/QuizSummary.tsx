@@ -54,13 +54,13 @@ export function QuizSummary({ questions, round, targets, replay, retry, focusInd
       {scrollable && <span><ArrowDownUp/> Scroll</span>}
     </div>
     {mistakes.length ? <div ref={review} role="region" aria-label="Missed words" className="review">
-      {mistakes.map(({ targetWord, cueText, incorrectOptions, question }, i) => {
+      {mistakes.map(({ targetWord, cueText, incorrectOptions, question, revealed }, i) => {
         const target = byMistake.get(i);
         return <article key={i} data-row onFocus={e => e.currentTarget.scrollIntoView({ block: 'nearest' })}>
           <div>
             <h4><Check aria-label="Correct word"/><bdi>{targetWord}</bdi></h4>
             <p dir="auto">{cueText}</p>
-            {question && <small>Question {question}</small>}
+            {question && <small>Question {question}{revealed && ' · Answer revealed'}</small>}
           </div>
           <div>
             <span>{incorrectOptions.length} incorrect {incorrectOptions.length === 1 ? 'answer' : 'answers'}</span>

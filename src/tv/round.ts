@@ -18,6 +18,8 @@ interface Miss extends MistakeRecord {
 
 export interface Round {
   difficulty: DifficultyLevel;
+  // Pin the generated blanks until this question ends, including across reloads.
+  questionDifficulty?: DifficultyLevel;
   seed: number;
   activeId?: string;
   blank: number;
@@ -44,6 +46,11 @@ export type TvProgress = SavedProjectProgress & { rounds?: Rounds };
 export function newRound(difficulty: DifficultyLevel = 'beginner', seed = 12345): Round {
   return { difficulty, seed, blank: 0, rejected: [], solved: false, completedCueIds: [],
     correctAnswers: 0, totalAttempts: 0, mistakes: [], textOnly: false };
+}
+
+export function selectDifficulty(round: Round, difficulty: DifficultyLevel): Round {
+  const current = round.questionDifficulty ?? round.difficulty;
+  return { ...round, difficulty, questionDifficulty: current === difficulty ? undefined : current };
 }
 
 export function practiceTextFromWatch(round: Round): Round {
@@ -196,7 +203,7 @@ export function finishQuestion(round: Round, cues: SubtitleCue[]): Round {
   }
   if (!round.solved || !round.activeId) return round;
   const next: Round = { ...round, completedCueIds: [...round.completedCueIds, round.activeId],
-    blank: 0, solved: false, activeId: undefined, targets: undefined };
+    blank: 0, solved: false, activeId: undefined, targets: undefined, questionDifficulty: undefined };
   next.activeId = cues[questionIndex(next, cues)]?.id;
   return next;
 }

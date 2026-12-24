@@ -65,8 +65,8 @@ async function typeAnswer(page: Page, answer: string) {
   await input.press('Enter');
 }
 
-async function chooseExpert(page: Page) {
-  await page.getByRole('combobox').selectOption('expert');
+async function restartAtLevel(page: Page, level: 'intermediate' | 'expert') {
+  await page.getByRole('combobox').selectOption(level);
   await page.getByRole('button', { name: 'Restart quiz' }).click();
   await page.getByRole('button', { name: /confirm & restart/i }).click();
 }
@@ -74,6 +74,7 @@ async function chooseExpert(page: Page) {
 test('text Typing allows direct recall and resumes a previewed draft without grading it', async ({ page }) => {
   await page.route('https://**', route => route.abort());
   await openTyping(page, '0,6,rain\n6,6,clouds gather');
+  await restartAtLevel(page, 'intermediate');
   await page.waitForFunction(() => !!window.tvPlayer);
   await page.evaluate(() => window.tvPlayer.fail(100));
   await page.getByRole('button', { name: 'Practice text' }).click();
@@ -81,6 +82,7 @@ test('text Typing allows direct recall and resumes a previewed draft without gra
   const preview = page.getByRole('button', { name: /Preview line · Unscored/ });
   const input = page.getByRole('textbox', { name: /type missing word/i });
   await expect(preview).toBeVisible();
+  await expect(page.getByText(/Starts with/)).toHaveCount(0);
   await expect(input).toBeEnabled();
   await typeAnswer(page, 'rain');
   await expect(page.getByText('Question 2 of 2', { exact: true })).toBeVisible();
@@ -98,6 +100,7 @@ test('text Typing allows direct recall and resumes a previewed draft without gra
   await page.reload();
   await page.getByRole('button', { name: /^Open weather\.csv/ }).click();
   await expect(input).toHaveValue('cl');
+  await expect(page.getByRole('combobox')).toHaveValue('intermediate');
   await expect(page.getByText('100% (1/1)')).toBeVisible();
   await expect(page.getByText(/Score:\s*10/)).toBeVisible();
   const sentence = page.getByText(/^(?:____ gather|clouds ____)$/);
@@ -108,7 +111,7 @@ test('text Typing allows direct recall and resumes a previewed draft without gra
 
 test('Typing waits for every blank and reviews the word the learner actually missed', async ({ page }) => {
   await openTyping(page, '0,6,rain falls\n6,6,sun');
-  await chooseExpert(page);
+  await restartAtLevel(page, 'expert');
   await page.evaluate(() => { window.tvPlayer.time = 7; });
   const playback = () => page.evaluate(() => window.tvPlayer.getPlayerState());
   await expect.poll(playback).toBe(2);
@@ -137,7 +140,7 @@ test('Typing waits for every blank and reviews the word the learner actually mis
 test('desktop review shows the first missed sentence and focused answer below the header', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 600 });
   await openTyping(page, '0,6,rain falls');
-  await chooseExpert(page);
+  await restartAtLevel(page, 'expert');
   for (const answer of ['hail', 'rain', 'fell', 'falls']) await typeAnswer(page, answer);
 
   const retry = page.getByRole('button', { name: 'Retry missed words' });
@@ -159,7 +162,7 @@ test('desktop review shows the first missed sentence and focused answer below th
 test('English practice and final-set review preserve an unfinished Typing lesson', async ({ page }) => {
   await page.route('https://**', route => route.abort());
   await openTyping(page, '0,6,clouds gather');
-  await chooseExpert(page);
+  await restartAtLevel(page, 'expert');
   await typeAnswer(page, 'clouds');
   await page.getByRole('button', { name: 'Home' }).click();
   const resume = page.getByRole('button', { name: /^Continue/ });
@@ -206,7 +209,7 @@ test('English practice and final-set review preserve an unfinished Typing lesson
 test('Continue resumes the latest review then returns to the older unfinished quiz', async ({ page }) => {
   await page.route('https://**', route => route.abort());
   await openTyping(page, '0,6,clouds gather');
-  await chooseExpert(page);
+  await restartAtLevel(page, 'expert');
   await typeAnswer(page, 'clouds');
   const button = (name: string | RegExp) => page.getByRole('button', { name });
   const resume = button(/^Continue/);
@@ -214,7 +217,7 @@ test('Continue resumes the latest review then returns to the older unfinished qu
   await expect(resume).toContainText('weather.csv');
   await page.reload();
   await importTyping(page, '0,6,rain falls outside', 'garden.csv', 'lmnopqrstuv');
-  await chooseExpert(page);
+  await restartAtLevel(page, 'expert');
   for (const answer of ['hail', 'rain', 'fell', 'falls', 'inside', 'outside']) await typeAnswer(page, answer);
   await button('Retry missed words').click();
   await typeAnswer(page, 'rain');
@@ -238,7 +241,7 @@ test('Continue resumes the latest review then returns to the older unfinished qu
 
 test('missed words resume after reload and stay separate across attempts', async ({ page }) => {
   await openTyping(page, '0,6,rain falls');
-  await chooseExpert(page);
+  await restartAtLevel(page, 'expert');
   const button = (name: string | RegExp) => page.getByRole('button', { name });
   const completed = page.getByRole('heading', { name: 'Review complete!' });
   const finished = page.getByText('Typing · Complete · 1 of 1 · 0 to review');
@@ -264,7 +267,7 @@ test('missed words resume after reload and stay separate across attempts', async
   await expect(finished).toBeVisible();
   await button('New attempt').click();
   await button(/^typing$/i).click();
-  await chooseExpert(page);
+  await restartAtLevel(page, 'expert');
   for (const answer of ['rain', 'fell', 'falls']) await typeAnswer(page, answer);
   await button('Retry missed words').click();
   await expect(page.getByRole('heading', { name: 'Missed word 1 of 1', exact: true })).toBeVisible();
@@ -283,7 +286,7 @@ test('missed words resume after reload and stay separate across attempts', async
 
 test('switching between Typing and Multiple Choice preserves each unfinished blank', async ({ page }) => {
   await openTyping(page, '0,6,rain falls outside');
-  await chooseExpert(page);
+  await restartAtLevel(page, 'expert');
   await typeAnswer(page, 'rain');
   await page.getByRole('button', { name: /multiple choice/i }).click();
   await expect(page.getByText('Blank 2 of 3')).toBeVisible();
@@ -429,9 +432,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
 for (const silent of [false, true]) {
   test(`beginner typing reports hinted spelling with ${silent ? 'text only' : 'playback'}`, async ({ page }) => {
     await openTyping(page, '0,6,parcel');
-    await page.getByRole('combobox').selectOption('beginner');
-    await page.getByRole('button', { name: 'Restart quiz' }).click();
-    await page.getByRole('button', { name: /confirm & restart/i }).click();
+    await expect(page.getByRole('combobox')).toHaveValue('beginner');
     if (silent) {
       await page.waitForFunction(() => !!window.tvPlayer);
       await page.evaluate(() => window.tvPlayer.fail(100));
@@ -453,7 +454,7 @@ for (const silent of [false, true]) {
 
 test('mixed-script review hides both copies of a missed word beside unspaced text', async ({ page }) => {
   await openTyping(page, '0,6,今天desk，明天desk！');
-  await chooseExpert(page);
+  await restartAtLevel(page, 'expert');
   await expect(page.getByText('Blank 1 of 4')).toBeVisible();
   for (const answer of ['今天', 'table', 'desk', '明天', 'desk']) await typeAnswer(page, answer);
   await page.getByRole('button', { name: 'Retry missed words' }).click();

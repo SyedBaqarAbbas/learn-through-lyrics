@@ -82,7 +82,9 @@ function previewAttempt(project: VideoProject, saved: z.infer<typeof progressSch
   const track = project.tracks[0];
   const autoSegment = !!saved.autoSegment;
   const preferUnique = saved.preferUnique ?? !partial;
-  const web = prepareQuizCues(track.cues, project.title, track.languageCode, { autoSegment, preferUnique });
+  const web = prepareQuizCues(track.cues, project.title, track.languageCode, {
+    autoSegment, preferUnique, singleGapStart: saved.singleGapStart,
+  });
   const tv = practiceLines(track.cues, autoSegment);
   const completed = new Set(completedCueIds);
   const ids = new Set(tv.map(c => c.id));
@@ -107,7 +109,8 @@ function previewAttempt(project: VideoProject, saved: z.infer<typeof progressSch
   }
 
   const rounds = { typing: newRound(), 'multiple-choice': newRound() };
-  rounds[mode] = { ...round, autoSegment, preferUnique, webLanguage: track.languageCode, activeId: cue.id, blank,
+  rounds[mode] = { ...round, autoSegment, preferUnique, singleGapStart: saved.singleGapStart,
+    webLanguage: track.languageCode, activeId: cue.id, blank,
     draft: mode === 'typing' ? partial?.draft : undefined,
     assisted: !!(partial?.hinted || saved.outcomes?.assisted || saved.outcomes?.revealed),
     hinted: mode === 'typing' && !!partial?.hinted,

@@ -12,6 +12,7 @@ function nextSubmissionMode({ mode, submissionMode }: LearningStore): Submission
   return submissionMode && submissionMode !== mode ? 'mixed' : mode;
 }
 
+export const DEFAULT_WEB_DIFFICULTY = 'beginner';
 export type DifficultyLevel = 'beginner' | 'intermediate' | 'advanced' | 'expert';
 
 export interface RepeatModeState {
@@ -84,6 +85,7 @@ interface LearningStore {
   outcomes: BlankOutcomes;
   autoSegment: boolean;
   preferUnique: boolean;
+  singleGapStart: boolean;
   exerciseSeed: number;
   mistakes: MistakeRecord[];
   review: ReviewProgress | null;
@@ -117,7 +119,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
   activeTrackId: null,
 
   mode: 'watch',
-  difficulty: 'intermediate',
+  difficulty: DEFAULT_WEB_DIFFICULTY,
   subtitlesVisible: true,
   playbackSpeed: 1,
 
@@ -136,6 +138,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
   outcomes: emptyOutcomes,
   autoSegment: true,
   preferUnique: true,
+  singleGapStart: true,
   exerciseSeed: LEGACY_EXERCISE_SEED,
   mistakes: [],
   review: null,
@@ -147,6 +150,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
       project,
       autoSegment: true,
       preferUnique: true,
+      singleGapStart: true,
       exerciseSeed,
       activeTrackId: defaultTrackId,
       activeCueIndex: (project?.tracks[0]?.cues[0]?.startMs ?? 0) > 0 ? -1 : 0,
@@ -300,6 +304,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
     set({
       autoSegment: true,
       preferUnique: true,
+      singleGapStart: true,
       exerciseSeed: freshExerciseSeed(),
       completedCueIds: new Set<string>(),
       score: 0,

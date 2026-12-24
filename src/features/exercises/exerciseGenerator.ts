@@ -190,7 +190,7 @@ function distractorsFor(target: string, vocabulary: string[], random: () => numb
   return chosen;
 }
 
-type QuizOptions = { autoSegment?: boolean; preferUnique?: boolean };
+type QuizOptions = { autoSegment?: boolean; preferUnique?: boolean; singleGapStart?: boolean };
 type QuizCue = SubtitleCue & QuizOptions & { preferredIndices?: number[] };
 
 const adLib = /^(?:a+h*|a+y+|o+h*|u+h+|wo+a+h*|ye+a+h*|hey+|yo+|go|la+|na+|ha+|mm+|eh+|let's)$/i;
@@ -247,11 +247,12 @@ function wordPreferences(title?: string, languageCode?: string, autoSegment = tr
 // Web Typing and Multiple Choice share progress and use the same cue IDs.
 export function prepareQuizCues(
   cues: SubtitleCue[], title?: string, languageCode?: string,
-  { autoSegment = true, preferUnique = true }: QuizOptions = {},
+  { autoSegment = true, preferUnique = true, singleGapStart = false }: QuizOptions = {},
 ): QuizCue[] {
   const preferences = wordPreferences(title, languageCode, autoSegment);
-  return practiceLines(cues, autoSegment).map(cue => ({
+  return practiceLines(cues, autoSegment).map((cue, index) => ({
     ...cue, autoSegment, preferUnique, preferredIndices: preferences(cue).preferredIndices,
+    singleGapStart: singleGapStart && index === 0,
   }));
 }
 
@@ -308,8 +309,8 @@ export function generateMultipleChoiceQuestion(
   // Combine cue index and seed for deterministic per-cue randomization
   const prng = createPRNG(seed + cue.index * 1337);
 
-  // Calculate blank count
-  const targetCount = getBlankCount(rawWords.length, difficulty);
+  // Even 10% can yield multiple targets on a long opening caption.
+  const targetCount = cue.singleGapStart && difficulty === 'beginner' ? 1 : getBlankCount(rawWords.length, difficulty);
 
   // Determine which word indices to blank out
   let selectedIndices: number[] = [];

@@ -29,6 +29,7 @@ export interface Round {
   autoSegment?: boolean;
   webLanguage?: string;
   preferUnique?: boolean;
+  singleGapStart?: boolean;
   draft?: string;
   hinted?: boolean;
   activeId?: string;

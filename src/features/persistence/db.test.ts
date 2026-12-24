@@ -131,6 +131,50 @@ describe('Project Persistence & JSON Export/Import', () => {
     return { ...dummyProject, tracks: [{ ...dummyProject.tracks[0], cues }] };
   }
 
+  it('starts fresh lessons with one gap and restores an explicit Intermediate attempt', () => {
+    const line = 'Visitors should leave their coats beside the front desk before entering today';
+    const project = projectWithLyrics(line, 'Welcome');
+    const cues = prepareQuizCues(project.tracks[0].cues);
+    function question() {
+      const { difficulty, exerciseSeed } = useLearningStore.getState();
+      return generateMultipleChoiceQuestion(cues[0], cues, difficulty, exerciseSeed)!;
+    }
+
+    openLesson(project);
+    expect(question().items).toHaveLength(1);
+    const store = useLearningStore.getState();
+    store.setMode('typing');
+    store.setDifficulty('intermediate');
+    const chosen = question();
+    expect(chosen.items).toHaveLength(3);
+    store.setPartialAnswer({ cueId: 'c1', activeBlankIndex: 1, disabledOptions: [], draft: 'draft' });
+    const saved = captureProgress();
+    openLesson({ ...project, id: 'fresh' });
+    expect(useLearningStore.getState().difficulty).toBe('beginner');
+    openLesson(project, saved);
+    expect(question()).toEqual(chosen);
+    expect(useLearningStore.getState().partialAnswer).toEqual(saved!.partialAnswer);
+  });
+
+  it('limits only the opening Beginner question and preserves older multi-gap drafts', () => {
+    const line = 'Please return all borrowed equipment to the front office before leaving campus for the long weekend after your final class';
+    const project = projectWithLyrics(line, 'Welcome', line);
+    openLesson(project);
+    useLearningStore.getState().setMode('typing');
+    const saved = captureProgress()!;
+    const backup = importProjectFromJson(exportProjectToJson(project, saved));
+    openLesson(backup.project, backup.progress);
+    const { autoSegment, preferUnique, singleGapStart, exerciseSeed } = useLearningStore.getState();
+    const cues = prepareQuizCues(project.tracks[0].cues, project.title, 'en', { autoSegment, preferUnique, singleGapStart });
+    expect(cues.map(cue => cue.text)).toEqual([line, 'Welcome', line]);
+    expect(cues.map(cue => generateMultipleChoiceQuestion(cue, cues, 'beginner', exerciseSeed)?.items.length))
+      .toEqual([1, 1, 2]);
+
+    const partialAnswer = { cueId: 'c1', activeBlankIndex: 1, disabledOptions: [], draft: 'ret' };
+    openLesson(project, { ...saved, singleGapStart: undefined, partialAnswer });
+    expect(useLearningStore.getState()).toMatchObject({ singleGapStart: false, partialAnswer });
+  });
+
   it('varies fresh offline questions and restores the exact interrupted attempt', () => {
     const project = { ...projectWithLyrics('Garden tools need care', 'Metal forks stay dry'),
       youtubeVideoId: '', youtubeUrl: '', title: 'Notes' };

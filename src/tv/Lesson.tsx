@@ -53,9 +53,9 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   // A resumed web round keeps the original word selection and segmentation.
   const prompts = useMemo(() => round.webLanguage === undefined ? questions
     : prepareQuizCues(track.cues, project!.title, round.webLanguage, {
-      autoSegment: !!round.autoSegment, preferUnique: round.preferUnique ?? false,
+      autoSegment: !!round.autoSegment, preferUnique: round.preferUnique ?? false, singleGapStart: round.singleGapStart,
     }),
-    [round.autoSegment, round.webLanguage, round.preferUnique, questions, track, project]);
+    [round.autoSegment, round.webLanguage, round.preferUnique, round.singleGapStart, questions, track, project]);
   const currentLevel = round.questionDifficulty ?? round.difficulty;
   const lastQuestion = round.completedCueIds.length + 1 === questions.length;
   const number = useMemo(() => questionIndex(round, questions), [round, questions]);

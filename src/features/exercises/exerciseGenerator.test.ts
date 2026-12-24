@@ -168,3 +168,15 @@ it('keeps segmentation independent of unique answer selection', () => {
   expect(quiz(true, true).maskedText).toBe('今天，今天！____');
   expect(quiz(false, true).words).toEqual([text]);
 });
+
+it('keeps script detection and higher levels when starting with one Beginner gap', () => {
+  const text = '今天，明天 Please label each delivery with the correct date before placing it on the shelf beside the main entrance';
+  const cue = { id: 'dates', index: 0, startMs: 0, endMs: 6000, text, normalizedText: '' };
+  const cues = prepareQuizCues([cue], undefined, 'und', { autoSegment: true, singleGapStart: true });
+  const beginner = generateMultipleChoiceQuestion(cues[0], cues, 'beginner', 1, 'und')!;
+  expect(beginner.words.slice(0, 2)).toEqual(['今天', '明天']);
+  expect(beginner.items).toHaveLength(1);
+  const expert = generateMultipleChoiceQuestion(cues[0], cues, 'expert', 1, 'und')!;
+  expect(expert.words).toEqual(beginner.words);
+  expect(expert.items).toHaveLength(20);
+});

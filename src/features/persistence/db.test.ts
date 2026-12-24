@@ -121,6 +121,9 @@ describe('Project Persistence & JSON Export/Import', () => {
       outcomes: { firstTry: 0, retry: 0, assisted: 0, revealed: 1 },
       totalAttempts: 3, correctAnswers: 1, score: 10,
     });
+    expect(webExercise(dummyProject, captureProgress()!)?.text).toContain(
+      'Mixed practice · Multiple Choice and Typing · Assisted · Complete',
+    );
   });
 
   function projectWithLyrics(...lyrics: string[]): VideoProject {

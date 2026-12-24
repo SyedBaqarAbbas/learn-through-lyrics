@@ -11,6 +11,7 @@ test('retry creates a new player after an embedding error', async ({ page }) => 
   await page.evaluate(() => window.tvPlayer.fail(150));
   await expect(page.getByText(/disabled embedding/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Text only' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Practice text' })).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Retry' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByText(/disabled embedding/)).toHaveCount(0);
@@ -138,4 +139,29 @@ test('a media pause during correct feedback holds the next clip until Play', asy
   await page.clock.fastForward(600);
   await expect(page.locator('.result dd')).toHaveText(['20', '100%', '2 / 2', '0']);
   expect(await page.evaluate(() => window.tvPlayer.calls.filter(call => call === 'play'))).toHaveLength(2);
+});
+
+test('Watch offers direct remote access to text practice after failure', async ({ page }) => {
+  await mockTvPlayer(page);
+  await openTvLesson(page);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await page.evaluate(() => window.tvPlayer.fail(150));
+  await expect(button('Retry')).toBeFocused();
+  await expect(button('Loop')).toBeDisabled();
+  await expect(button('Next line')).toBeDisabled();
+  await page.keyboard.press('ArrowRight');
+  await expect(button('Practice text')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Text only' })).toBeVisible();
+  await expect(button('Replay')).toBeDisabled();
+  await button('rain').click();
+  await expect(button('clouds')).toBeEnabled();
+});
+
+test('Watch keeps retry available when there are no words to practice', async ({ page }) => {
+  await mockTvPlayer(page);
+  await openTvLesson(page, 'Start,Duration,Text\n0,6,[applause]');
+  await page.evaluate(() => window.tvPlayer.fail(150));
+  await expect(page.getByRole('button', { name: 'Retry' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Practice text' })).toHaveCount(0);
 });

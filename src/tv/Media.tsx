@@ -7,6 +7,7 @@ interface Props {
   videoId: string;
   ready: (adapter: VideoPlayerAdapter) => void;
   state: (state: PlayerState) => void;
+  textAction?: string;
   onTextOnly?: () => void;
 }
 
@@ -38,7 +39,7 @@ function Recording({ ready, state }: Pick<Props, 'ready' | 'state'>) {
     onEnded={() => state('ended')} onError={() => state('error')} />;
 }
 
-export function Media({ videoId, ready, state, onTextOnly }: Props) {
+export function Media({ videoId, ready, state, onTextOnly, textAction }: Props) {
   const [failure, setFailure] = useState('');
   const retry = useRef<HTMLButtonElement>(null);
   const status = useRef<'loading' | 'ready' | 'error'>('loading');
@@ -67,10 +68,9 @@ export function Media({ videoId, ready, state, onTextOnly }: Props) {
     return () => clearTimeout(timer);
   }, [videoId, failure]);
 
-  const canPractice = !!onTextOnly;
   useEffect(() => {
     if (failure) retry.current?.focus();
-  }, [failure, canPractice]);
+  }, [failure, textAction]);
 
   if (failure) return <div className="failure">
     <p role="alert">{failure}</p>
@@ -80,7 +80,7 @@ export function Media({ videoId, ready, state, onTextOnly }: Props) {
         state('loading');
         setFailure('');
       }}>Retry</button>
-      {onTextOnly && <button onClick={onTextOnly}>Text only</button>}
+      {onTextOnly && <button onClick={onTextOnly}>{textAction}</button>}
     </div>
   </div>;
   if (!videoId) return <div className="coast">

@@ -145,6 +145,16 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
     }
   }
 
+  function practiceWithoutAudio() {
+    const target = practice ? mode : 'multiple-choice';
+    setRepeat(false);
+    setRounds(previous => ({
+      ...previous,
+      [target]: { ...previous[target], textOnly: true },
+    }));
+    if (!practice) setMode(target);
+  }
+
   function togglePlayback() {
     setAdvancePaused(false);
     // Play resumes a held transition. Replay still repeats the current clip.
@@ -220,7 +230,8 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
       <div className="screen">{textOnly
         ? <div className="failure"><h2>Text only</h2><p>This round continues without audio.</p></div>
         : <Media videoId={project!.youtubeVideoId} ready={playback.ready} state={playback.state}
-          onTextOnly={practice ? () => updateRound({ ...round, textOnly: true }) : undefined}/>}</div>
+          textAction={practice ? 'Text only' : 'Practice text'}
+          onTextOnly={questions.length ? practiceWithoutAudio : undefined}/>}</div>
       {practice ?
         <Quiz key={mode + ':' + cue.id + ':' + round.difficulty} mode={mode}
           index={index} cues={questions} round={round} available={textOnly || started}
@@ -243,9 +254,9 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
       <div className={mode === 'multiple-choice' ? 'controls quiz-controls' : 'controls'} data-row>
         <button ref={playButton} disabled={unavailable} onClick={togglePlayback}>
           {playing ? <Pause/> : <Play/>}{playing ? 'Pause' : 'Play'}</button>
-        <button aria-label="Previous line" disabled={practice || index === 0} onClick={() => move(-1)}><SkipBack/></button>
+        <button aria-label="Previous line" disabled={unavailable || practice || index === 0} onClick={() => move(-1)}><SkipBack/></button>
         <button disabled={unavailable} onClick={() => start(cue)}><RotateCcw/> Replay</button>
-        <button aria-label="Next line" disabled={practice || index === track.cues.length - 1} onClick={() => move(1)}><SkipForward/></button>
+        <button aria-label="Next line" disabled={unavailable || practice || index === track.cues.length - 1} onClick={() => move(1)}><SkipForward/></button>
         <button disabled={unavailable} onClick={() => {
           const next = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
           setSpeed(next);
@@ -257,7 +268,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
           </button>}
           <button className="level" onClick={event => changeDifficulty(event.currentTarget)}>{round.difficulty}</button>
           <span>{points(round)} pts</span>
-        </> : <button aria-pressed={repeat} onClick={() => {
+        </> : <button disabled={unavailable} aria-pressed={repeat} onClick={() => {
           setRepeat(!repeat);
           if (!repeat) { setLoopIndex(index); start(cue); }
         }}><Repeat1/> Loop</button>}

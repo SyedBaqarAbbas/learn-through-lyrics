@@ -112,7 +112,10 @@ export function openLesson(project: VideoProject, saved?: SavedProjectProgress) 
 
   const { mode, difficulty, currentTimeMs, score, totalAttempts, correctAnswers, mistakes,
     exerciseLockedCueId } = progress.data;
-  const { completed, pending, partial, questionDifficulty, review } = exercisePosition(project, progress.data);
+  const { completed, pending, index, partial, questionDifficulty, review } = exercisePosition(project, progress.data);
+  // A save during correct feedback can still point at the solved line.
+  // Resume Typing at the advertised question without moving the playback clock.
+  const resumeTyping = mode === 'typing' && index > 0;
 
   useLearningStore.setState({
     mode, difficulty, questionDifficulty, score, totalAttempts, correctAnswers,
@@ -122,7 +125,7 @@ export function openLesson(project: VideoProject, saved?: SavedProjectProgress) 
     review,
     outcomes: progress.data.outcomes ?? useLearningStore.getState().outcomes,
     partialAnswer: partial && !progress.data.outcomes ? { ...partial, unknownHistory: true } : partial,
-    exerciseLockedCueId: pending && (partial || exerciseLockedCueId === pending.id) ? pending.id : null,
+    exerciseLockedCueId: pending && (resumeTyping || partial || exerciseLockedCueId === pending.id) ? pending.id : null,
   });
   // The original subtitle index can differ from the merged quiz index.
   store.setCurrentTimeMs(currentTimeMs);

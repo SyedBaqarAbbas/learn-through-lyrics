@@ -1,13 +1,15 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import type { YouTubePlayer } from './features/video/YouTubePlayer';
-import { openLesson } from './features/persistence/webProgress';
+import { exportProjectToJson, importProjectFromJson } from './features/persistence/db';
+import { captureProgress, openLesson, webExercise } from './features/persistence/webProgress';
 import { useLearningStore } from './stores/useLearningStore';
 import App from './App';
 
 vi.mock('./useLessonNavigation', () => ({ useLessonNavigation: () => ['workspace'] }));
-vi.mock('./features/persistence/db', () => ({
+vi.mock('./features/persistence/db', async importOriginal => ({
+  ...await importOriginal<typeof import('./features/persistence/db')>(),
   getAllProjects: async () => [],
   saveProgress: async () => {},
 }));
@@ -151,4 +153,36 @@ it('keeps retry and replacement without offering practice for nonverbal cues', a
   expect(screen.queryByRole('button', { name: 'Practice text' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Use this recording' })).toBeVisible();
+});
+
+it.each(['reload', 'backup'])('resumes Typing during correct feedback after each answer via %s', async source => {
+  const words = ['rain', 'clouds', 'sunshine', 'wind'];
+  await renderLesson(12000, words);
+  act(() => useLearningStore.getState().setCurrentTimeMs(12000));
+  fireEvent.click(screen.getByRole('button', { name: /typing/i }));
+  const project = useLearningStore.getState().project!;
+
+  for (const [index, word] of words.entries()) {
+    expect(screen.getByText(`Question ${index + 1} of 4`)).toBeVisible();
+    const input = screen.getByRole('textbox', { name: /type missing word/i });
+    expect(input).toBeEnabled();
+    fireEvent.change(input, { target: { value: word } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    const progress = captureProgress()!;
+    const answered = index + 1;
+    expect(webExercise(project, progress)?.text).toContain(
+      answered === 4 ? 'Complete' : `Question ${answered + 1} of 4`,
+    );
+
+    cleanup();
+    const saved = source === 'backup'
+      ? importProjectFromJson(exportProjectToJson(project, progress))
+      : { project, progress };
+    openLesson(saved.project, saved.progress);
+    await act(async () => { render(<App />); });
+    expect(useLearningStore.getState()).toMatchObject({
+      score: answered * 10, totalAttempts: answered, correctAnswers: answered,
+    });
+  }
+  expect(screen.getByRole('heading', { name: 'How you solved 4 blanks' })).toBeVisible();
 });

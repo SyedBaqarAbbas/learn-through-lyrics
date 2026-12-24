@@ -20,7 +20,7 @@ const allQuestions = [
 const sets = [allQuestions.slice(0, 2), allQuestions.slice(2, 4), allQuestions.slice(4)];
 
 type Mode = number | 'review';
-type Result = { missed: string[]; pending: string[] };
+type Result = { missed: string[]; pending: string[]; practiceRounds: number };
 const resultKey = 'web.starter-train.v1';
 
 function readResult(): Result | null {
@@ -29,12 +29,14 @@ function readResult(): Result | null {
     if (!Array.isArray(saved?.missed)) return null;
     const missed = allQuestions.filter(q => saved.missed.includes(q.cueId)).map(q => q.cueId);
     if (missed.length !== new Set(saved.missed).size) return null;
+    const practiceRounds = Number.isSafeInteger(saved.practiceRounds) && saved.practiceRounds > 0
+      ? saved.practiceRounds : 0;
     // Older saves recorded review completion for the whole starter.
     if (Array.isArray(saved.pending)) {
-      return { missed, pending: missed.filter(id => saved.pending.includes(id)) };
+      return { missed, practiceRounds, pending: missed.filter(id => saved.pending.includes(id)) };
     }
     if (typeof saved.reviewed !== 'boolean') return null;
-    return { missed, pending: saved.reviewed ? [] : missed };
+    return { missed, practiceRounds, pending: saved.reviewed ? [] : missed };
   } catch {
     return null;
   }
@@ -48,6 +50,7 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
   const [reviewIds, setReviewIds] = useState<string[]>([]);
   const pending = result?.pending.length ?? 0;
   const reviewCount = `${pending} ${pending === 1 ? 'word' : 'words'} to review`;
+  const practiceRounds = result?.practiceRounds ?? 0;
   const reviewLabel = pending ? `Review missed words (${pending})` : 'Review again';
   const questions = mode === 'review'
     ? allQuestions.filter(q => reviewIds.includes(q.cueId))
@@ -114,7 +117,11 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
           ...previous.filter(id => !questions.some(q => q.cueId === id)),
           ...missed,
         ];
-        saveResult({ missed: updateSet(result?.missed), pending: updateSet(result?.pending) });
+        saveResult({
+          missed: updateSet(result?.missed),
+          pending: updateSet(result?.pending),
+          practiceRounds: mode === 0 ? practiceRounds : practiceRounds + 1,
+        });
       }
     } else if (finished && result) {
       saveResult({ ...result, pending: [] });
@@ -132,6 +139,11 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
             ? `Starter complete · ${result.missed.length} corrected · ${reviewCount}${result.missed.length && !pending ? ' · Reviewed' : ''}`
             : '2 questions · No audio or files needed'}
         </span>
+        {practiceRounds > 0 && (
+          <span className="block text-sm text-indigo-200">
+            {practiceRounds} additional practice {practiceRounds === 1 ? 'round' : 'rounds'} complete
+          </span>
+        )}
       </button>
       {!!result?.missed.length && (
         <button type="button" onClick={() => start('review')}

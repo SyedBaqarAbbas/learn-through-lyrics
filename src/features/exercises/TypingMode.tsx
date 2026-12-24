@@ -264,21 +264,6 @@ export const TypingMode: React.FC<TypingModeProps> = ({
               )}
             </span>
           </span>
-          {canPreview && (
-            <button
-              type="button"
-              className="rounded-lg bg-indigo-500/15 px-3 py-2 font-semibold text-indigo-200 hover:bg-indigo-500/30 cursor-pointer"
-              onClick={() => {
-                useLearningStore.getState().setPartialAnswer({
-                  ...(partial ?? { cueId: currentCue.id, activeBlankIndex, disabledOptions: [] }),
-                  previewed: true,
-                });
-                setPreviewCueId(currentCue.id);
-              }}
-            >
-              Preview line · Unscored
-            </button>
-          )}
           <QuizScore score={score} correctAnswers={correctAnswers} totalAttempts={totalAttempts} />
         </div>
 
@@ -423,6 +408,29 @@ export const TypingMode: React.FC<TypingModeProps> = ({
           </div>
         </div>
       </form>
+
+      {canPreview && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
+          <button
+            type="button"
+            aria-describedby="typing-preview-scoring"
+            className="shrink-0 rounded-lg bg-indigo-500/15 px-3 py-2 font-semibold text-indigo-200 hover:bg-indigo-500/30 cursor-pointer"
+            onClick={() => {
+              useLearningStore.getState().setPartialAnswer({
+                ...(partial ?? { cueId: currentCue.id, activeBlankIndex, disabledOptions: [] }),
+                previewed: true,
+              });
+              setPreviewCueId(currentCue.id);
+            }}
+          >
+            Preview line · Unscored
+          </button>
+          <p id="typing-preview-scoring" className="flex-1 basis-64">
+            Preview marks every blank as assisted without changing your score. Each submission still counts toward accuracy.
+            Completing the line still earns 10 points.
+          </p>
+        </div>
+      )}
     </div>
   );
 };

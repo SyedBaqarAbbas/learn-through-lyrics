@@ -30,7 +30,7 @@ function open(id: string, saved?: TvProgress) {
   store.setPlayerState('loading');
   const view = render(<Lesson exit={vi.fn()} saved={saved}/>);
   const audio = view.container.querySelector('audio')!;
-  fireEvent.play(audio);
+  if (!saved?.rounds?.['multiple-choice'].textOnly) fireEvent.play(audio);
   return { ...view, audio };
 }
 
@@ -265,3 +265,51 @@ it('keeps Letters across Type questions and missed words while clearing each dra
   }
   view.unmount();
 }, 10000);
+
+it('keeps rapid Down and OK inside correct feedback through Quiz and missed-word review', () => {
+  const first = open('remote-colors');
+  const saved = latest();
+  first.unmount();
+  saved.rounds!['multiple-choice'].textOnly = true;
+  const view = open('remote-colors', saved);
+  vi.useFakeTimers();
+  function ok() {
+    const event = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+    Object.defineProperty(event, 'timeStamp', { value: Date.now() });
+    handleRemote(event);
+    if (!event.defaultPrevented) fireEvent.click(document.activeElement!);
+  }
+  try {
+    for (const retry of [false, true]) {
+      if (retry) {
+        ok();
+        act(() => vi.advanceTimersByTime(450));
+      }
+      for (const [index, word] of ['red', 'blue'].entries()) {
+        expect(document.activeElement?.matches('.choices button:enabled')).toBe(true);
+        if (!retry) fireEvent.click(button(index === 0 ? 'blue' : 'red'));
+        button(word).focus();
+        vi.mocked(saveProgress).mockClear();
+        ok();
+        const feedback = screen.getByRole('status');
+        expect(feedback).toHaveTextContent('Correct!');
+        expect(button(word)).toBeDisabled();
+        press('ArrowDown');
+        expect(button('Library')).not.toHaveFocus();
+        expect(view.container.querySelector('.exercise')).toContainElement(feedback);
+        expect(feedback).toHaveFocus();
+        ok();
+        expect(saveProgress).toHaveBeenCalledTimes(1);
+        const round = latest().rounds!['multiple-choice'];
+        expect(round.totalAttempts).toBe(retry ? 4 : (index + 1) * 2);
+        expect(retry ? round.drill : round).toMatchObject({ solved: true });
+        act(() => vi.advanceTimersByTime(450));
+      }
+      expect(button(retry ? 'Repeat review · 2 words' : 'Retry 2 missed words')).toHaveFocus();
+    }
+  } finally {
+    view.unmount();
+    press('ArrowLeft');
+    vi.useRealTimers();
+  }
+});

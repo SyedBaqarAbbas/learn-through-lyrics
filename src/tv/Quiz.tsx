@@ -1,6 +1,6 @@
 import { StarterClue } from '../features/exercises/StarterClue';
 import { scoringRule } from '../features/exercises/scoring';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { retryOptions, type MultipleChoiceBlank } from '../features/exercises/exerciseGenerator';
 import { normalizeText } from '../features/transcripts/subtitleParser';
 import type { SubtitleCue } from '../types/transcript';
@@ -44,6 +44,7 @@ export function Quiz({ isStarter, index, cues, mode, round, retryWord, retryMist
     onBankChange?.(open);
   }, [onBankChange]);
   const panel = useRef<HTMLElement>(null);
+  const feedback = useRef<HTMLSpanElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const gap = useRef<HTMLElement>(null);
   const question = useMemo(() => preparedQuestion ?? tvQuestion(cue, cues, round, retryWord),
@@ -65,6 +66,10 @@ export function Quiz({ isStarter, index, cues, mode, round, retryWord, retryMist
     window.tvBack = () => { setBank(false); return true; };
     return () => { window.tvBack = previous; };
   }, [typing, bank, dialogOpen, setBank]);
+
+  useLayoutEffect(() => {
+    if (solved) feedback.current?.focus();
+  }, [solved]);
 
   useEffect(() => {
     if (!available || solved) return;
@@ -121,7 +126,7 @@ export function Quiz({ isStarter, index, cues, mode, round, retryWord, retryMist
           : hidden.has(wordKey(word)) ? '…' : word}
       </span>)}{question.separators[question.words.length]}
     </h2>
-    <span role="status" className="eyebrow">
+    <span role="status" ref={feedback} tabIndex={solved ? -1 : undefined} className="eyebrow">
       {!available ? 'Waiting for playback' : solved ? 'Correct!' : revealed ? (question.isPhrase ? 'Retype the phrase' : 'Retype the word')
         : !rejected.length ? (question.isPhrase ? 'Fill the whole phrase' : typing && mode === 'multiple-choice' ? 'Type the missing word' : 'Fill the gap')
         : typing && typed.trim() !== rejected.at(-1) ? 'Previous answer incorrect · Try again' : 'Try again'}

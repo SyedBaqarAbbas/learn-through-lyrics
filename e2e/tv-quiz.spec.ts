@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { finishClip, mockTvPlayer, openTvLesson } from './tvPlayer';
+import { activeScore, finishClip, mockTvPlayer, openTvLesson } from './tvPlayer';
 
 test.use({ viewport: { width: 960, height: 540 } });
 
@@ -83,7 +83,7 @@ test('every blank is locked during playback, after a miss and at the automatic p
   await expect(question(page)).toHaveText('Question 2/2 · Blank 1/1');
   await advanceRemote(page);
   await expect(question(page)).toHaveText('Question 2/2 · Blank 1/1');
-  await expect(page.getByText('10 pts')).toBeVisible();
+  await expect(activeScore(page, 10)).toBeVisible();
 });
 
 test('rapid OK cannot submit another answer or restart a completed round', async ({ page }) => {
@@ -116,19 +116,19 @@ test('returning from other modes or a reload restores the exact question and rej
   await expect(page.getByText('Line 2 of 2')).toBeVisible();
   await button(page, 'Type').click();
   await expect(question(page)).toHaveText('Question 1/2 · Blank 1/1');
-  await expect(page.getByText('0 pts')).toBeVisible();
+  await expect(activeScore(page, 0)).toBeVisible();
   await button(page, 'Quiz').click();
   for (let i = 0; i < 2; i++) {
     await expect(question(page)).toHaveText('Question 1/2 · Blank 2/4');
     await expect(button(page, 'gamma')).toBeDisabled();
-    await expect(page.getByText('0 pts')).toBeVisible();
+    await expect(activeScore(page, 0)).toBeVisible();
     if (i === 0) {
       await page.reload();
       await page.locator('.project').click();
     }
   }
   await button(page, 'beta').click();
-  await expect(page.getByText('0 pts')).toBeVisible();
+  await expect(activeScore(page, 0)).toBeVisible();
 });
 
 test('finishing Type never completes Quiz, even after closing the lesson', async ({ page }) => {
@@ -149,7 +149,7 @@ test('finishing Type never completes Quiz, even after closing the lesson', async
   await expect(input).toBeFocused();
   await expect(input).toHaveValue('');
   await expect(button(page, 'rain')).toHaveCount(0);
-  await expect(page.getByText('0 pts')).toBeVisible();
+  await expect(activeScore(page, 0)).toBeVisible();
   await button(page, 'Type').click();
   await expect(page.locator('.summary')).toBeVisible();
 });
@@ -166,7 +166,7 @@ test('difficulty changes require confirmation after an attempt, Back and Cancel 
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(level(page)).toBeFocused();
     await expect(question(page)).toContainText('Question 2/2');
-    await expect(page.getByText('10 pts')).toBeVisible();
+    await expect(activeScore(page, 10)).toBeVisible();
   }
   await level(page).click();
   await page.keyboard.press('ArrowRight');
@@ -176,7 +176,7 @@ test('difficulty changes require confirmation after an attempt, Back and Cancel 
   await page.keyboard.press('Enter');
   await expect(level(page)).toHaveText('intermediate');
   await expect(question(page)).toContainText('Question 1/2');
-  await expect(page.getByText('0 pts')).toBeVisible();
+  await expect(activeScore(page, 0)).toBeVisible();
 });
 
 test('Quiz keeps a missed blank across Type and relaunch, then uses the selected level', async ({ page }) => {
@@ -187,6 +187,12 @@ test('Quiz keeps a missed blank across Type and relaunch, then uses the selected
   const wrong = page.locator('.choices button').filter({ hasNotText: /^clouds$/ }).first();
   const rejected = await wrong.innerText();
   await wrong.click();
+  await button(page, 'clouds').press('ArrowUp');
+  await page.keyboard.press('ArrowRight');
+  await expect(button(page, 'Type')).toBeFocused();
+  await expect(page.getByText('Quiz saved · Q2/3 · 8 pts')).toBeVisible();
+  await expect(page.getByText('Type new · Q1/3 · 0 pts')).toBeVisible();
+  await expect(activeScore(page, 8)).toBeVisible();
   await level(page).click();
   await expect(page.getByRole('dialog', { name: 'Switch Quiz to Intermediate?' })).toBeVisible();
   await expect(button(page, 'Cancel')).toBeFocused();
@@ -197,7 +203,7 @@ test('Quiz keeps a missed blank across Type and relaunch, then uses the selected
   await button(page, 'Type').click();
   await expect(page.getByText('Quiz and Type save progress and levels separately.')).toBeVisible();
   await expect(question(page)).toContainText('Question 1/3');
-  await expect(page.getByText('0 pts')).toBeVisible();
+  await expect(activeScore(page, 0)).toBeVisible();
   const input = page.getByPlaceholder('Missing word');
   await input.fill('snow');
   await input.press('Enter');
@@ -205,7 +211,12 @@ test('Quiz keeps a missed blank across Type and relaunch, then uses the selected
   await expect(page.getByRole('dialog', { name: 'Switch Type to Intermediate?' })).toBeVisible();
   await button(page, 'Next question').click();
   await expect(input).toHaveValue('snow');
-  await button(page, 'Quiz').click();
+  await input.press('ArrowUp');
+  await page.keyboard.press('ArrowLeft');
+  await expect(button(page, 'Quiz')).toBeFocused();
+  await expect(page.getByText('Quiz saved · Q2/3 · 8 pts')).toBeVisible();
+  await expect(page.getByText('Type saved · Q1/3 · 0 pts')).toBeVisible();
+  await page.keyboard.press('Enter');
   for (const reload of [false, true]) {
     if (reload) {
       await page.reload();
@@ -215,13 +226,13 @@ test('Quiz keeps a missed blank across Type and relaunch, then uses the selected
     await expect(level(page)).toHaveText('beginner');
     await expect(page.getByText('Quiz · intermediate starts next question')).toBeVisible();
     await expect(button(page, rejected)).toBeDisabled();
-    await expect(page.getByText('8 pts')).toBeVisible();
+    await expect(activeScore(page, 8)).toBeVisible();
   }
   await button(page, 'clouds').click();
   await finishClip(page);
   await expect(question(page)).toHaveText('Question 3/3 · Blank 1/2');
   await expect(level(page)).toHaveText('intermediate');
-  await expect(page.getByText('18 pts')).toBeVisible();
+  await expect(activeScore(page, 18)).toBeVisible();
 });
 
 test('early video end replays the current question instead of returning to zero', async ({ page }) => {
@@ -244,7 +255,7 @@ test('simultaneous cues start in order and resume on the correct unfinished ID',
   await page.reload();
   await page.locator('.project').click();
   await expect(question(page)).toContainText('Question 2/2');
-  await expect(page.getByText('10 pts')).toBeVisible();
+  await expect(activeScore(page, 10)).toBeVisible();
 });
 
 test('untagged TV quiz grades each word and keeps the next short cue separate', async ({ page }) => {
@@ -329,7 +340,7 @@ test('offline single-character Quiz requires typing and keeps Check in reach abo
   await page.setViewportSize({ width: 1280, height: 400 });
   await page.keyboard.press('1');
   await expect(input).toHaveValue('1');
-  await expect(page.getByText('0 pts')).toBeVisible();
+  await expect(activeScore(page, 0)).toBeVisible();
   const check = button(page, 'Check');
   for (const item of [page.locator('.exercise strong'), input, check]) {
     await expect(item).toBeInViewport({ ratio: 1 });

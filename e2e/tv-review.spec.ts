@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mockTvPlayer, openTvLesson } from './tvPlayer';
+import { activeScore, mockTvPlayer, openTvLesson } from './tvPlayer';
 
 test.use({ viewport: { width: 960, height: 540 } });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -117,7 +117,7 @@ test('retry two missed words, resume the second and retain the original six-ques
   await expect(guesses).toHaveText(original);
   await repeat.click();
   await expect(prompt).toContainText('Question 1/6');
-  await expect(page.getByText('0 pts')).toBeVisible();
+  await expect(activeScore(page, 0)).toBeVisible();
 });
 
 test('a text-only Type drill targets just the missed blanks of one Expert question', async ({ page }) => {
@@ -191,7 +191,7 @@ test('offline Quiz recalls both normalized copies and retries a miss without cha
   await expect(page.locator('.exercise')).toContainText('Question 1/2');
   await input.clear();
   await button(page, 'Check').click();
-  await expect(page.getByText('0 pts')).toBeVisible();
+  await expect(activeScore(page, 0)).toBeVisible();
   await input.fill('otro');
   await input.press('Enter');
   await expect(page.getByRole('status')).toHaveText('Try again');
@@ -200,7 +200,7 @@ test('offline Quiz recalls both normalized copies and retries a miss without cha
   await expect(page.locator('.exercise')).toContainText('Question 2/2');
   await expect(input).toBeFocused();
   await expect(input).toHaveValue('');
-  await expect(page.getByText('10 pts')).toBeVisible();
+  await expect(activeScore(page, 10)).toBeVisible();
   await input.fill('hola');
   await input.press('Enter');
   const results = page.locator('.result dd');

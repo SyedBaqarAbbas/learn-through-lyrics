@@ -23,6 +23,18 @@ import { tvQuestion } from './targets';
 import { QuizSummary } from './QuizSummary';
 
 const modes = { watch: 'Watch', karaoke: 'Karaoke', 'multiple-choice': 'Quiz', typing: 'Type' };
+
+function attemptPreview(label: string, round: Round, cues: SubtitleCue[]) {
+  const score = points(round);
+  if (round.drill?.active) {
+    return `${label} · Review ${round.drill.index + 1}/${round.drill.total} · ${score} pts`;
+  }
+  const index = questionIndex(round, cues);
+  if (index < 0) return `${label} complete · ${score} pts`;
+  const started = index || round.totalAttempts || round.completedCueIds.length || round.activeId || round.blank || score;
+  return `${label} ${started ? 'saved' : 'new'} · Q${index + 1}/${cues.length} · ${score} pts`;
+}
+
 const levels: DifficultyLevel[] = ['beginner', 'intermediate', 'advanced', 'expert'];
 const clock = (ms: number) => Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0');
 
@@ -49,6 +61,10 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   const needsLegacy = !rounds.typing.autoSegment || !rounds['multiple-choice'].autoSegment;
   const legacyLines = useMemo(() => needsLegacy ? practiceLines(track.cues, false) : lines,
     [needsLegacy, lines, track]);
+  const preview = useMemo(() => (['multiple-choice', 'typing'] as const).map(key => {
+    const attempt = rounds[key];
+    return <p key={key}>{attemptPreview(modes[key], attempt, attempt.autoSegment ? lines : legacyLines)}</p>;
+  }), [rounds, lines, legacyLines]);
   const questions = round.autoSegment ? lines : legacyLines;
   // A resumed web round keeps the original word selection and segmentation.
   const prompts = useMemo(() => round.webLanguage === undefined ? questions
@@ -311,17 +327,21 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
     : audio.error || (audio.pending ? 'Checking recording…' : silent ? 'Choose a matching recording. It stays on this device.' : '');
   const header = <header data-row>
     <button onClick={exit}><ArrowLeft/> Library</button>
-    <div className="lesson-title">
-      <h1>{project!.title}</h1>
-      {practice && <p className="mode-note">Quiz and Type save progress and levels separately.</p>}
-    </div>
     {canSwitch && <button aria-describedby={noVideo ? undefined : 'source-note'}
       disabled={audio.pending} onClick={toggleVideo}>
       {noVideo ? <><Film/> Video</> : <><VideoOff/> No video</>}
     </button>}
     {Object.entries(modes).map(([key, text]) => <button key={key} aria-pressed={mode === key}
+      aria-describedby={isPractice(key as LearningMode) ? 'attempt-preview' : undefined}
       disabled={!lines.length && isPractice(key as LearningMode)}
       onClick={() => changeMode(key as LearningMode)}>{text}</button>)}
+    <div className="lesson-title">
+      <h1>{project!.title}</h1>
+      <div id="attempt-preview" className="mode-note" data-practice={practice}>
+        <div className="attempts">{preview}</div>
+        <p>Quiz and Type save progress and levels separately.</p>
+      </div>
+    </div>
   </header>;
 
   if (summary) return <main className="lesson">

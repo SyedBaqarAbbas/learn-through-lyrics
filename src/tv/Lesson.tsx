@@ -430,6 +430,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
         </> : <button disabled={unavailable} aria-pressed={repeat} onClick={() => {
           setRepeat(!repeat);
           if (!repeat) { setLoopIndex(index); start(cue); }
+          else playback.cancelSeek();
         }}><Repeat1/> Loop</button>}
       </div>
     </footer>

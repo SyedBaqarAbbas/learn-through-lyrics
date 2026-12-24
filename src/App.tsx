@@ -1,3 +1,4 @@
+import { LineSeek } from './features/video/lineSeek';
 import { Activity, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { PRODUCT_NAME, PRODUCT_FULL_NAME } from './config/branding';
 import { useLearningStore } from './stores/useLearningStore';
@@ -119,6 +120,8 @@ export function App() {
   } = useLearningStore();
   const [view, setView] = useLessonNavigation(Boolean(project));
 
+  const [lineSeek] = useState(() => new LineSeek());
+
   function positionMs() {
     const player = playerAdapterRef.current;
     const time = player?.isReady() ? player.getCurrentTime() : undefined;
@@ -126,6 +129,7 @@ export function App() {
   }
 
   function beginSourceSwitch() {
+    lineSeek.cancel();
     const timeMs = positionMs();
     const playing = sourceSwitch.current?.playing || resumeAfterPicker.current || playerState === 'playing' || playerState === 'buffering';
     resumeAfterPicker.current = false;
@@ -161,6 +165,7 @@ export function App() {
   }, [silent, setPlayerState]);
 
   function playerReady(adapter: VideoPlayerAdapter) {
+    lineSeek.cancel();
     const previous = sourceSwitch.current;
     sourceSwitch.current = null;
     playerAdapterRef.current = adapter;
@@ -175,6 +180,7 @@ export function App() {
 
   function playerChanged(state: PlayerState) {
     if (!playerAdapterRef.current?.isReady()) return;
+    if (state !== 'playing' && state !== 'buffering') lineSeek.cancel();
     if (state === 'playing') setHasPlayed(true);
     setPlayerState(state === 'unstarted' ? 'paused' : state);
   }
@@ -382,12 +388,14 @@ export function App() {
     reviewTarget.current = null;
   }, [mode, view, project, roundNumber]);
 
-  const repeatSeekDeadline = useRef(0);
+  useLayoutEffect(() => {
+    lineSeek.cancel();
+  }, [lineSeek, mode, view, project, exerciseCue?.id, roundNumber]);
   const changeRepeat = useCallback((state: RepeatModeState) => {
     repeatTarget.current = state.mode === 'off' ? null : getActiveCueState().currentCue;
-    repeatSeekDeadline.current = 0;
+    lineSeek.cancel();
     setRepeatMode(state);
-  }, [getActiveCueState, setRepeatMode]);
+  }, [getActiveCueState, setRepeatMode, lineSeek]);
 
   useEffect(() => {
     if (exercise || view !== 'workspace') changeRepeat({ mode: 'off', count: 0 });
@@ -399,11 +407,17 @@ export function App() {
       const player = playerAdapterRef.current;
       if (!player) return;
       const timeMs = Math.round(player.getCurrentTime() * 1000);
+      const seek = lineSeek.check(player, timeMs);
+      if (seek === 'waiting') return;
+      if (seek === 'failed') {
+        clearInterval(interval);
+        player.pause();
+        return;
+      }
       const stopCue = exerciseCue ?? reviewTarget.current;
       if (exercise && stopCue) {
         const stopMs = Math.max(stopCue.startMs, stopCue.endMs - 50);
         if (timeMs >= stopMs) {
-          if (!exerciseCue && performance.now() < repeatSeekDeadline.current) return;
           // Clamp before publishing the clock so the transcript cannot flash
           // the next lyric while YouTube acknowledges the pause.
           setCurrentTimeMs(stopMs);
@@ -417,11 +431,8 @@ export function App() {
       const target = repeatTarget.current;
       if (!exercise && target && repeatMode.mode !== 'off') {
         if (timeMs >= target.endMs) {
-          // Ignore stale YouTube ticks until the seek actually takes effect.
-          if (performance.now() < repeatSeekDeadline.current) return;
           const start = Math.max(0, target.startMs - CUE_REPLAY_LEAD_IN_MS);
-          player.seekTo(start / 1000);
-          repeatSeekDeadline.current = player.getCurrentTime() * 1000 >= target.endMs ? performance.now() + 1000 : 0;
+          lineSeek.seek(player, target.id, start);
           setCurrentTimeMs(start);
           if (repeatMode.mode !== 'loop') {
             if (repeatMode.count <= 1) changeRepeat({ mode: 'off', count: 0 });
@@ -429,13 +440,12 @@ export function App() {
           }
           return;
         }
-        repeatSeekDeadline.current = 0;
       }
       setCurrentTimeMs(timeMs);
     }, 100);
 
     return () => clearInterval(interval);
-  }, [view, playerState, exercise, exerciseCue, repeatMode, changeRepeat, setCurrentTimeMs, setRepeatMode]);
+  }, [lineSeek, view, playerState, exercise, exerciseCue, repeatMode, changeRepeat, setCurrentTimeMs, setRepeatMode]);
 
   // Save every answer or pause, plus a periodic checkpoint during playback.
   // Reading the clock directly as an effect dependency would write at 10 Hz.
@@ -473,6 +483,7 @@ export function App() {
   }
 
   function changeMode(next: LearningMode) {
+    lineSeek.cancel();
     if (practiceWithoutAudio && (next === 'watch' || next === 'karaoke')) retryRecording();
     setMode(next);
   }
@@ -494,19 +505,18 @@ export function App() {
     const player = playerAdapterRef.current;
     if (!player) return;
     reviewTarget.current = cue;
-    player.seekTo(Math.max(0, cue.startMs - CUE_REPLAY_LEAD_IN_MS) / 1000);
-    repeatSeekDeadline.current = player.getCurrentTime() * 1000 >= cue.endMs - 50 ? performance.now() + 1000 : 0;
-    player.play();
+    if (lineSeek.seek(player, cue.id, Math.max(0, cue.startMs - CUE_REPLAY_LEAD_IN_MS))) player.play();
   };
 
   const handleReplayLine = (leadInMs: number = 0) => {
     typingInput.current?.focus();
     const cue = exercise ? currentQuestion ?? pendingCue : repeatTarget.current ?? getActiveCueState().currentCue;
     if (!cue || !playerAdapterRef.current) return;
-    if (exercise && (!playerAdapterRef.current.isReady() || playerState === 'error' || playerState === 'buffering')) return;
+    if (exercise && (!playerAdapterRef.current.isReady() || playerState === 'error')) return;
     const startMs = firstPlay ? cue.startMs : Math.max(0, cue.startMs - leadInMs);
-    playerAdapterRef.current.seekTo(startMs / 1000);
-    playerAdapterRef.current.play();
+    if (lineSeek.seek(playerAdapterRef.current, cue.id, startMs, playerState === 'buffering')) {
+      playerAdapterRef.current.play();
+    }
   };
 
   const handlePrevLine = () => {
@@ -518,6 +528,7 @@ export function App() {
   const handleNextLine = () => {
     if (exercise) {
       if (!canAdvance) return;
+      lineSeek.cancel();
       setExerciseLockedCueId(pendingCue.id);
       if (!playerAdapterRef.current) return;
       playerAdapterRef.current.seekTo(pendingCue.startMs / 1000);
@@ -531,6 +542,7 @@ export function App() {
   const handleTogglePlay = () => {
     if (!playerAdapterRef.current) return;
     if (playerState === 'playing' || (audio.file && playerState === 'buffering')) {
+      lineSeek.cancel();
       playerAdapterRef.current.pause();
     } else {
       playerAdapterRef.current.play();
@@ -602,6 +614,7 @@ export function App() {
   const requestRestart = () => {
     resumeOnCancel.current = playerState === 'playing';
     if (resumeOnCancel.current) {
+      lineSeek.cancel();
       playerAdapterRef.current?.pause();
     }
     setShowRestartModal(true);
@@ -908,6 +921,7 @@ export function App() {
                 <button
                   onClick={() => {
                     if (playerAdapterRef.current && playerState === 'playing') {
+                      lineSeek.cancel();
                       playerAdapterRef.current.pause();
                     }
                     setIsFocusMode(true);
@@ -940,6 +954,7 @@ export function App() {
                     <button
                       onClick={() => {
                         if (playerAdapterRef.current && playerState === 'playing') {
+                          lineSeek.cancel();
                           playerAdapterRef.current.pause();
                         }
                         setIsFocusMode(false);
@@ -975,6 +990,7 @@ export function App() {
                         onReady={playerReady}
                         onError={message => {
                           sourceSwitch.current = null;
+                          lineSeek.cancel();
                           playerAdapterRef.current = null;
                           setPlayerState('error');
                           setIsFocusMode(false);

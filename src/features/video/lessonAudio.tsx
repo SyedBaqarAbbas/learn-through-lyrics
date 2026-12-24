@@ -60,16 +60,21 @@ export function useLessonAudio(projectId: string | undefined, beforeSwitch: () =
     input.current.click();
   }
 
-  function toggle() {
-    if (!selected) return choose();
+  // A rejected or pending selection leaves the current player untouched.
+  function toggle(): boolean {
+    if (!selected) {
+      choose();
+      return false;
+    }
     if (!selected.active && selected.duration * 1000 <= getCurrentTimeMs()) {
       setError(tooShort);
-      return;
+      return false;
     }
     setCandidate(undefined);
     setError('');
     beforeSwitch();
     setSelected({ ...selected, active: !selected.active });
+    return true;
   }
 
   function fail() {

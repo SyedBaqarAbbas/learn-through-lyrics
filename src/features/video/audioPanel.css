@@ -1,0 +1,25 @@
+.lesson-playback-bars {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+}
+
+.lesson-playback-bars > span {
+  width: 3px;
+  border-radius: 2px;
+  background: linear-gradient(#a5b4fc, #818cf8);
+  transform: scaleY(.45);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lesson-playback-bars[data-playing="true"] > span {
+    animation: lesson-playback-pulse .55s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes lesson-playback-pulse {
+  from { transform: scaleY(.3) }
+  to { transform: scaleY(1) }
+}

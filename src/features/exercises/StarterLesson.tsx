@@ -1,5 +1,5 @@
 import { StarterClue } from './StarterClue';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { starter } from '../../tv/starter';
 import { generateMultipleChoiceQuestion, retryOptions } from './exerciseGenerator';
 
@@ -45,10 +45,28 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
     : sets[mode];
   const [index, setIndex] = useState(0);
   const [misses, setMisses] = useState<string[]>([]);
+  const [confirming, setConfirming] = useState(false);
   const question = questions[index];
   const nextSet = mode === 'review' ? undefined : sets[mode + 1];
 
+  useLayoutEffect(() => {
+    if (!confirming) return;
+    const timer = window.setTimeout(() => {
+      if (!dialog.current?.open) return;
+      setConfirming(false);
+      setMisses([]);
+      setIndex(current => current + 1);
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [confirming]);
+
+  useLayoutEffect(() => {
+    const modal = dialog.current;
+    if (modal?.open) modal.querySelector<HTMLButtonElement>('button:enabled')?.focus();
+  }, [mode, index, misses]);
+
   function start(mode: Mode) {
+    setConfirming(false);
     if (mode === 'review' && result) {
       setReviewIds(pending ? result.pending : result.missed);
     }
@@ -69,6 +87,7 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
   }
 
   function choose(word: string) {
+    if (confirming) return;
     if (word !== question.targetWord) {
       setMisses([...misses, word]);
       return;
@@ -88,8 +107,7 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
     } else if (finished && result) {
       saveResult({ ...result, pending: [] });
     }
-    setMisses([]);
-    setIndex(index + 1);
+    setConfirming(true);
   }
 
   return (
@@ -110,6 +128,12 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
         </button>
       )}
       <dialog ref={dialog} aria-labelledby="starter-title"
+        onClose={event => {
+          if (!event.currentTarget.open) setConfirming(false);
+        }}
+        onKeyDown={event => {
+          if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
+        }}
         className="m-auto w-full max-w-md rounded-2xl bg-slate-900 p-6 text-slate-100 backdrop:bg-slate-950/80">
         <h2 id="starter-title" className="text-xl font-bold">
           {question === allQuestions[0] ? 'Starter lesson' : starter.title}
@@ -117,9 +141,11 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
         <div aria-live="polite" aria-atomic="true" className="my-5">
           {question ? (
             <>
-              <p className="text-sm text-indigo-200">Question {index + 1} of {questions.length} · Choose the missing word</p>
-              <p className="mt-3 text-lg font-semibold">{question.maskedText}</p>
-              {misses.length > 0 && <p className="mt-2 text-amber-300">Try another word.</p>}
+              <p className="text-sm text-indigo-200">Question {index + 1} of {questions.length} · {confirming
+                ? <strong className="text-emerald-300">{misses.length ? 'Corrected!' : 'Correct!'}</strong>
+                : 'Choose the missing word'}</p>
+              <p className="mt-3 text-lg font-semibold">{confirming ? question.originalText : question.maskedText}</p>
+              {!confirming && misses.length > 0 && <p className="mt-2 text-amber-300">Try another word.</p>}
             </>
           ) : (
             <>
@@ -137,16 +163,19 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
           )}
         </div>
         {question && (
-          <div className="grid grid-cols-2 gap-3">
+          <div key={question.cueId} className="grid grid-cols-2 gap-3">
             {(mode === 'review' ? retryOptions(question) : question.options).map((word, position) => (
-              <button type="button" key={position} disabled={misses.includes(word)} onClick={() => choose(word)}
-                className="rounded-xl bg-indigo-600 p-3 font-semibold hover:bg-indigo-500 disabled:opacity-50">
+              <button type="button" key={position}
+                disabled={misses.includes(word)} aria-disabled={confirming || undefined}
+                onClick={() => choose(word)}
+                className={`rounded-xl p-3 font-semibold disabled:opacity-50 ${confirming && word === question.targetWord
+                  ? 'bg-emerald-700' : 'bg-indigo-600 hover:bg-indigo-500'}`}>
                 {word}
               </button>
             ))}
           </div>
         )}
-        {question && misses.length > 0 && (
+        {question && !confirming && misses.length > 0 && (
           <StarterClue line={allQuestions.indexOf(question)} wordIndex={question.targetWordIndex} />
         )}
         {!question && mode !== 'review' && (

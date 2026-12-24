@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { finishQuestion, newRound, points, questionIndex, restoreRounds, submit } from './round';
+import { beginDrill, finishQuestion, newRound, points, practiceTextFromWatch, questionIndex, restoreRounds, reviewTargets, submit, submitDrill } from './round';
 import type { Answer, TvProgress } from './round';
 import { starter } from './starter';
 
@@ -11,6 +11,14 @@ const saved: TvProgress = { projectId: 'test', mode: 'multiple-choice', difficul
   completedCueIds: [cues[0].id], updatedAt: '' };
 
 describe('TV quiz rounds', () => {
+  it('continues an active Quiz drill in text mode from Watch without resetting progress', () => {
+    const round = { ...newRound(), correctAnswers: 2, totalAttempts: 4,
+      drill: { active: true, index: 1, total: 2, solved: false, rejected: ['folder'], textOnly: false } };
+    expect(practiceTextFromWatch(round)).toEqual({
+      ...round, textOnly: true, drill: { ...round.drill, textOnly: true },
+    });
+  });
+
   it('blocks skipped, duplicate and already solved answers', () => {
     const round = newRound();
     expect(submit(round, cues, 1, answer)).toBe(round);
@@ -51,6 +59,44 @@ describe('TV quiz rounds', () => {
     const last = submit(next, repeated, 1, miss);
     expect(last.mistakes.map(m => m.incorrectOptions)).toEqual([['car', 'bus'], ['car']]);
     expect(questionIndex(finishQuestion(submit(last, repeated, 1, answer), repeated), repeated)).toBe(-1);
+  });
+
+  it('saves retries separately and advances only the missed word, even within a single question', () => {
+    const lines = [cues[0]];
+    const train = { ...answer, last: false };
+    const sea = { ...answer, target: 'sea', value: 'sea', wordIndex: 7 };
+    let round = newRound('expert');
+    for (const attempt of [miss, { ...miss, value: 'bus' }, train, { ...sea, value: 'sky', correct: false }, sea]) {
+      round = submit(round, lines, 0, attempt);
+    }
+    const result = finishQuestion(round, lines);
+    expect(reviewTargets(result.mistakes, lines).map(t => t.wordIndex)).toEqual([4, 7]);
+    expect(points(result)).toBe(14);
+    const retry = submitDrill(beginDrill(result, 2), miss);
+    expect(submitDrill(retry, miss)).toBe(retry);
+    expect(finishQuestion(retry, lines)).toBe(retry);
+    expect(retry.drill).toMatchObject({ index: 0, rejected: ['car'] });
+    const rounds = { 'multiple-choice': submitDrill(retry, train), typing: newRound() };
+    const resumed = restoreRounds(structuredClone({ ...saved, rounds }), lines)['multiple-choice'];
+    expect(resumed.drill).toMatchObject({ index: 1, rejected: [], solved: false });
+    const finished = finishQuestion(submitDrill(resumed, sea), lines);
+    expect(finished.drill).toMatchObject({ index: 2, active: false });
+    expect(finished).toMatchObject(result);
+    expect(points(finished)).toBe(14);
+    expect(beginDrill(finished, 2).drill?.index).toBe(0);
+  });
+
+  it('uses exact occurrences for replay and skips ambiguous or missing legacy phrases', () => {
+    const lines = [cues[0], { ...cues[0], id: 'repeat' }, cues[1]];
+    const old = { targetWord: 'train', cueText: lines[0].text, incorrectOptions: ['car'] };
+    const round = { ...newRound(), mistakes: [
+      { ...old, cueId: 'repeat', wordIndex: 4 }, old, { ...old, cueText: 'another line' },
+      { ...old, targetWord: 'pink', cueText: lines[2].text },
+    ] };
+    expect(reviewTargets(round.mistakes, lines)).toEqual([
+      { mistakeIndex: 0, questionIndex: 1, wordIndex: 4 },
+      { mistakeIndex: 3, questionIndex: 2, wordIndex: 3 },
+    ]);
   });
 
   it('resumes after a solved question when leaving before the clip ends', () => {

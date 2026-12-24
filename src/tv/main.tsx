@@ -21,8 +21,12 @@ function tvExercise(project: VideoProject, saved: TvProgress) {
   const cues = practiceCues(project.tracks[0].cues, !!project.youtubeVideoId);
   if (!cues.length) return;
   const round = restoreRounds(saved, cues)[saved.mode];
-  return exerciseStatus(saved.mode === 'typing' ? 'Type' : 'Quiz', questionIndex(round, cues),
-    cues.length, round.blank, round.mistakes.length);
+  const label = saved.mode === 'typing' ? 'Type' : 'Quiz';
+  if (round.drill?.active) {
+    return { unfinished: true, text: `${label} · Missed word ${round.drill.index + 1} of ${round.drill.total}` };
+  }
+  return exerciseStatus(label, questionIndex(round, cues), cues.length, round.blank,
+    round.mistakes.length - (round.drill?.index ?? 0));
 }
 
 export function TvApp() {

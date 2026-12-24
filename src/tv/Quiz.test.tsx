@@ -1,0 +1,116 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { practiceCues } from './practiceCues';
+import { Quiz } from './Quiz';
+import { finishQuestion, restoreRounds, submit, type Answer, type TvProgress } from './round';
+
+beforeAll(() => { HTMLElement.prototype.scrollIntoView = vi.fn(); });
+afterAll(() => { Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView'); });
+
+function lesson(lines: string[], duration = 6000, lastDuration = duration) {
+  return practiceCues(lines.map((text, index) => ({
+    id: String(index), index, text, normalizedText: '',
+    startMs: index * duration, endMs: index * duration + (index === lines.length - 1 ? lastDuration : duration),
+  })), true);
+}
+
+it.each(['typing', 'multiple-choice'] as const)('masks copies through a saved %s attempt without adding blanks', mode => {
+  const cues = lesson(['Étage, ÉTAGE!', 'étage étage', 'mur'], 2500);
+  const rounds = restoreRounds(undefined, cues);
+  const answer = vi.fn<(answer: Answer) => void>();
+  const props = { cues, mode, index: 0, available: true, onAnswer: answer };
+  const view = render(<Quiz {...props} round={rounds[mode]}/>);
+  expect(screen.getByRole('heading')).not.toHaveTextContent(/étage/i);
+  expect(screen.getByText(/Blank 1\/1/)).toBeVisible();
+  function guess(value: string) {
+    if (mode === 'typing') {
+      fireEvent.change(screen.getByRole('textbox'), { target: { value } });
+      fireEvent.click(screen.getByText('Check'));
+    } else fireEvent.click(screen.getByRole('button', { name: value }));
+    return answer.mock.calls.at(-1)![0];
+  }
+  const wrong = 'mur';
+  if (mode === 'multiple-choice') expect(screen.getAllByRole('button')).toHaveLength(2);
+  const miss = guess(wrong);
+  expect(miss).toMatchObject({ correct: false, value: wrong });
+  rounds[mode] = submit(rounds[mode], cues, 0, miss);
+  view.unmount();
+  const saved = structuredClone({ rounds }) as TvProgress;
+  const restored = restoreRounds(saved, cues)[mode];
+  render(<Quiz {...props} round={restored}/>);
+  expect(screen.getByRole('heading')).not.toHaveTextContent(/étage/i);
+  if (mode === 'multiple-choice') expect(screen.getByText(wrong)).toBeDisabled();
+  const hit = guess(miss.target);
+  expect(hit).toMatchObject({ correct: true, last: true, wordIndex: miss.wordIndex });
+  expect(finishQuestion(submit(restored, cues, 0, hit), cues)).toMatchObject({
+    totalAttempts: 2, correctAnswers: 1, completedCueIds: ['0+1'],
+  });
+});
+
+it('varies the target across a merged refrain and a long repeat, keeping context visible', () => {
+  const cues = lesson(['Ding dong jardin', 'DING dong marché', 'Ding dong jardin DING dong marché'], 2500, 6500);
+  const rounds = restoreRounds(undefined, cues);
+  const answer = vi.fn<(answer: Answer) => void>();
+  for (const index of [0, 1]) {
+    const view = render(<Quiz cues={cues} index={index} round={rounds.typing}
+      mode="typing" available onAnswer={answer}/>);
+    const prompt = screen.getByRole('heading');
+    expect(prompt).toHaveTextContent(/Ding dong/);
+    const target = prompt.textContent!.includes('jardin') ? 'marché' : 'jardin';
+    expect(prompt.textContent).not.toContain(target);
+    expect(target).not.toBe(rounds.typing.previousTarget);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: target } });
+    fireEvent.click(screen.getByText('Check'));
+    const hit = answer.mock.calls[index][0];
+    expect(hit).toMatchObject({ correct: true, last: true });
+    rounds.typing = finishQuestion(submit(rounds.typing, cues, index, hit), cues);
+    view.unmount();
+  }
+});
+
+it('hides a previously solved copy until the final Expert blank is answered', () => {
+  const cues = lesson(['Plan plan!']);
+  const round = { ...restoreRounds(undefined, cues).typing, difficulty: 'expert' as const };
+  const answer = vi.fn<(answer: Answer) => void>();
+  const props = { cues, index: 0, mode: 'multiple-choice' as const, available: true, onAnswer: answer };
+  const view = render(<Quiz {...props} round={round}/>);
+  expect(screen.getAllByRole('button')).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Plan' }));
+  const partial = submit(round, cues, 0, answer.mock.calls[0][0]);
+  view.rerender(<Quiz {...props} round={partial}/>);
+  expect(screen.getByText(/Blank 2\/2/)).toBeVisible();
+  expect(screen.getByRole('heading')).not.toHaveTextContent(/plan/i);
+  fireEvent.click(screen.getByRole('button', { name: 'plan' }));
+  const solved = submit(partial, cues, 0, answer.mock.calls[1][0]);
+  view.rerender(<Quiz {...props} round={solved}/>);
+  expect(screen.getByRole('heading')).toHaveTextContent('Plan plan!');
+});
+
+it('prefers a unique vocabulary word but keeps the original target on a pre-upgrade miss', () => {
+  const cues = lesson(['Bureau bureau! ding dossier']);
+  const round = restoreRounds(undefined, cues)['multiple-choice'];
+  const props = { cues, index: 0, mode: 'multiple-choice' as const, available: true, onAnswer: vi.fn() };
+  const view = render(<Quiz {...props} round={round}/>);
+  expect(screen.getByRole('heading')).toHaveTextContent('Bureau bureau! ding ____');
+  const legacy = submit(round, cues, 0, {
+    wordIndex: 0, target: 'Bureau', value: 'dossier', correct: false, last: true,
+  });
+  view.rerender(<Quiz {...props} round={legacy}/>);
+  expect(screen.getByRole('heading')).toHaveTextContent('____ … ding dossier');
+  expect(screen.getByRole('button', { name: 'dossier' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Bureau' }));
+  expect(props.onAnswer).toHaveBeenCalledWith(expect.objectContaining({ correct: true, wordIndex: 0 }));
+});
+
+it('masks a repeated word in a drill even after finishing an Expert round', () => {
+  const cues = lesson(['Bureau bureau! ding dossier']);
+  const round = { ...restoreRounds(undefined, cues).typing, difficulty: 'expert' as const, blank: 2,
+    drill: { active: true, total: 1, index: 0, rejected: [], solved: false, textOnly: true } };
+  const answer = vi.fn<(answer: Answer) => void>();
+  render(<Quiz index={0} cues={cues} round={round} retryWord={1} mode="typing" available onAnswer={answer}/>);
+  expect(screen.getByRole('heading')).not.toHaveTextContent(/bureau/i);
+  expect(screen.getByRole('heading')).toHaveTextContent('dossier');
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'bureau' } });
+  fireEvent.click(screen.getByText('Check'));
+  expect(answer.mock.calls[0][0]).toMatchObject({ correct: true, last: true, wordIndex: 1 });
+});

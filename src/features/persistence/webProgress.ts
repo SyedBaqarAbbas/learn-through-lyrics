@@ -13,10 +13,18 @@ import { progressSchema, type SavedProjectProgress } from './db';
 export const QUIZ_VERSION = 4;
 type Progress = ReturnType<typeof progressSchema.parse>;
 
+// A Watch-only save has no answer layout to retain.
+function usesScriptDetection(saved: Progress) {
+  return saved.autoSegment ?? !(saved.partialAnswer || saved.exerciseLockedCueId ||
+    saved.completedCueIds.length || saved.totalAttempts || saved.mistakes?.length);
+}
+
 function questions(project: VideoProject, saved: Progress) {
   const track = project.tracks[0];
-  return prepareQuizCues(track?.cues ?? [], project.title, track?.languageCode,
-    saved.preferUnique ?? !saved.partialAnswer, saved.singleGapStart);
+  return prepareQuizCues(track?.cues ?? [], project.title, track?.languageCode, {
+    autoSegment: usesScriptDetection(saved), preferUnique: saved.preferUnique ?? !saved.partialAnswer,
+    singleGapStart: saved.singleGapStart,
+  });
 }
 
 function translateBlank(
@@ -73,7 +81,7 @@ function translateMistakes(saved: Progress, groups: PracticeCue[], lines: Subtit
     if (!group) return mistake;
     const answer = cleanTargetWord(mistake.targetWord).toLowerCase();
     const matches = group.sourceIds.map(id => byId.get(id)).filter(line => line &&
-      quizWords(line.text, language).some(word => cleanTargetWord(word).toLowerCase() === answer));
+      quizWords(line.text, language, false).some(word => cleanTargetWord(word).toLowerCase() === answer));
     return matches.length === 1 ? { ...mistake, cueText: matches[0]!.text } : mistake;
   });
 }
@@ -184,6 +192,7 @@ export function captureProgress(): SavedProjectProgress | undefined {
     mistakes: state.mistakes,
     review: state.review,
     quizVersion: QUIZ_VERSION,
+    autoSegment: state.autoSegment,
     preferUnique: state.preferUnique,
     singleGapStart: state.singleGapStart,
     exerciseSeed: state.exerciseSeed,
@@ -215,6 +224,7 @@ export function openLesson(project: VideoProject, saved?: SavedProjectProgress) 
   const resumeTyping = mode === 'typing' && index > 0;
 
   useLearningStore.setState({
+    autoSegment: usesScriptDetection(progress.data),
     mode, difficulty, questionDifficulty, score, totalAttempts, correctAnswers,
     // Keep pre-upgrade drafts and disabled option indices on their original targets.
     preferUnique: progress.data.preferUnique ?? !partial,

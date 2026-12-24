@@ -21,6 +21,7 @@ export interface SavedProjectProgress {
   completedCueIds: string[];
   mistakes?: MistakeRecord[];
   review?: ReviewProgress | null;
+  autoSegment?: boolean;
   quizVersion?: number;
   preferUnique?: boolean;
   singleGapStart?: boolean;
@@ -155,6 +156,7 @@ export const progressSchema = z.object({
     completed: z.int().nonnegative(),
     active: z.boolean(),
   }).nullish(),
+  autoSegment: z.boolean().optional(),
   quizVersion: z.int().optional(),
   preferUnique: z.boolean().optional(),
   singleGapStart: z.boolean().optional(),

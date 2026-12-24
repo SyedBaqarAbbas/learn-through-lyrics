@@ -116,3 +116,19 @@ it('moves between replay and meaning and scrolls tall cards before leaving them'
   press('ArrowUp', 600);
   expect(document.querySelector('#b')).toHaveFocus();
 });
+
+it('skips unavailable meanings while keeping the same route up to the lesson controls', () => {
+  document.body.innerHTML = `
+    <header data-row><button>Watch</button><button id="quiz">Quiz</button></header>
+    <div class="review">
+      <article data-row><button id="replay">Replay</button><span>Meaning unavailable</span></article>
+    </div>`;
+  for (const selector of ['#quiz', '.review span']) {
+    vi.spyOn(document.querySelector(selector)!, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 0, 50, 20));
+  }
+  focus('#replay');
+  press('ArrowRight', 50);
+  expect(document.querySelector('#replay')).toHaveFocus();
+  press('ArrowUp', 100);
+  expect(document.querySelector('#quiz')).toHaveFocus();
+});

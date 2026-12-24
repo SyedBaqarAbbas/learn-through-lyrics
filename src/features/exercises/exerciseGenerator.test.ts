@@ -139,3 +139,44 @@ it('moves a two-choice retry only when it would repeat the original position', (
   expect(item.options).toEqual(['north', 'south']);
   expect(retryOptions({ options: ['north'], correctOptionIndex: 0 })).toEqual(['north']);
 });
+
+it('matches tagged Japanese boundaries and preserves mixed caption separators and timing', () => {
+  const text = 'Check-in  「今日は晴れです」  ！';
+  const cue = { id: 'day', index: 0, startMs: 200, endMs: 350, text, normalizedText: '' };
+  const quiz = (tag?: string) => {
+    const cues = prepareQuizCues([cue], undefined, tag);
+    expect(cues).toMatchObject([{ id: cue.id, startMs: 200, endMs: 350, text }]);
+    return generateMultipleChoiceQuestion(cues[0], cues, 'expert', 1, tag)!;
+  };
+  const tagged = quiz('ja');
+  expect(tagged.words[0]).toBe('Check-in');
+  expect(tagged.words.length).toBeGreaterThan(2);
+  expect(tagged.maskedText).toMatch(/^____  「_+」  ！$/);
+  expect(quiz('und')).toEqual(tagged);
+  expect(quiz()).toEqual(tagged);
+  expect(exercise("Don't re-enter today!").map(item => item.targetWord)).toEqual(["Don't", 're-enter', 'today']);
+});
+
+it('keeps segmentation independent of unique answer selection', () => {
+  const text = '今天，今天！明天';
+  const cue = { id: 'days', index: 0, startMs: 0, endMs: 300, text, normalizedText: '' };
+  function quiz(autoSegment: boolean, preferUnique: boolean) {
+    const cues = prepareQuizCues([cue], undefined, 'und', { autoSegment, preferUnique });
+    return generateMultipleChoiceQuestion(cues[0], cues, 'beginner', 12345, 'und')!;
+  }
+  expect(quiz(true, false).maskedText).toBe('____，____！明天');
+  expect(quiz(true, true).maskedText).toBe('今天，今天！____');
+  expect(quiz(false, true).words).toEqual([text]);
+});
+
+it('keeps script detection and higher levels when starting with one Beginner gap', () => {
+  const text = '今天，明天 Please label each delivery with the correct date before placing it on the shelf beside the main entrance';
+  const cue = { id: 'dates', index: 0, startMs: 0, endMs: 6000, text, normalizedText: '' };
+  const cues = prepareQuizCues([cue], undefined, 'und', { autoSegment: true, singleGapStart: true });
+  const beginner = generateMultipleChoiceQuestion(cues[0], cues, 'beginner', 1, 'und')!;
+  expect(beginner.words.slice(0, 2)).toEqual(['今天', '明天']);
+  expect(beginner.items).toHaveLength(1);
+  const expert = generateMultipleChoiceQuestion(cues[0], cues, 'expert', 1, 'und')!;
+  expect(expert.words).toEqual(beginner.words);
+  expect(expert.items).toHaveLength(20);
+});

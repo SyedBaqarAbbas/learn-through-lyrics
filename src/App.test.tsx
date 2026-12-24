@@ -5,7 +5,8 @@ import { saveProject } from './features/persistence/db';
 import { useLearningStore } from './stores/useLearningStore';
 import type { YTPlayerOptions } from './types/youtube';
 
-vi.mock('./features/persistence/db', () => ({
+vi.mock('./features/persistence/db', async importOriginal => ({
+  ...(await importOriginal<typeof import('./features/persistence/db')>()),
   getAllProjects: async () => [],
   saveProject: vi.fn(async () => {}),
   saveProgress: async () => {},
@@ -80,4 +81,33 @@ it.each(['before', 'after'])('recovers from disabled embedding %s SRT import', a
   expect(players.at(-1)?.options.videoId).toBe('lmnopqrstuv');
   fireEvent.keyDown(window, { code: 'Space' });
   expect(players.at(-1)?.playVideo).toHaveBeenCalled();
+});
+
+it('keeps rejected backups beside Restore Backup with a keyboard retry', async () => {
+  const alert = vi.spyOn(window, 'alert').mockImplementation(() => {});
+  render(<App />);
+  const input = screen.getByLabelText('Restore Backup (.json)');
+  const openPicker = vi.spyOn(input, 'click');
+  for (const [text, reason] of [
+    ['{', 'invalid JSON'],
+    ['{}', 'could not recognize'],
+    ['{}', 'could not recognize'],
+    ['{"version":2}', 'backup version'],
+  ]) {
+    input.focus();
+    await act(async () => {
+      fireEvent.change(input, { target: { files: [{ text: async () => text }] } });
+    });
+    expect(alert).not.toHaveBeenCalled();
+    const warning = screen.getByRole('alert');
+    expect(warning).toHaveTextContent(reason);
+    expect(warning).toHaveTextContent('Your saved progress is unchanged');
+    const retry = screen.getByRole('button', { name: 'Choose another file' });
+    expect(retry).toHaveFocus();
+    openPicker.mockClear();
+    fireEvent.click(retry);
+    expect(openPicker).toHaveBeenCalledOnce();
+    expect(warning).toBeVisible();
+    expect(saveProject).not.toHaveBeenCalled();
+  }
 });

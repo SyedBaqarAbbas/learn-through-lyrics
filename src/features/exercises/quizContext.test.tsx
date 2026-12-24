@@ -54,8 +54,8 @@ for (const Mode of [TypingMode, MultipleChoiceMode]) {
       expect(submit.mock.calls).toEqual([[true]]);
     });
 
-    it('keeps context on the last Chinese line and offers word-sized answers', () => {
-      const submit = practice(lines, 'zh');
+    it.each(['zh', 'und', ''])('keeps word-sized Chinese answers for tag %s', tag => {
+      const submit = practice(lines, tag);
       expect(screen.getByText('____').closest('p')?.textContent).toBe('____阳光很好');
       if (Mode === TypingMode) {
         solve('错');
@@ -85,10 +85,10 @@ for (const Mode of [TypingMode, MultipleChoiceMode]) {
       expect(screen.getByText('____').closest('p')?.textContent).toBe('「____，阳光很好！」 明天一起唱歌');
     });
 
-    it('labels a phrase when word segmentation is unavailable', () => {
+    it.each(['zh', 'und'])('labels a phrase without segmentation for %s', tag => {
       vi.stubGlobal('Intl', Object.create(Intl, { Segmenter: { value: undefined } }));
       try {
-        const submit = practice(lines, 'zh');
+        const submit = practice(lines, tag);
         expect(screen.getByText(/whole phrase/i)).toBeVisible();
         solve('今天阳光很好');
         expect(submit).toHaveBeenCalledWith(true);

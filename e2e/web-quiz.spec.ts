@@ -383,6 +383,19 @@ test.describe('phone quiz navigation', () => {
   });
 });
 
+test('preloads word blanks in a short mixed-script lesson without a matching tag', async ({ page }) => {
+  await lesson(page, '0,0.3,今天，明天！\n0.3,1,Next 今天', false);
+  await quiz(page);
+  await expect(page.getByText('Question 1 of 2', { exact: true })).toBeVisible();
+  const sentence = page.locator('p').filter({ hasText: /^(____，明天！|今天，____！)$/ });
+  await expect(sentence).toBeVisible();
+  const answer = (await sentence.textContent())!.startsWith('____') ? '今天' : '明天';
+  await expect(option(page, answer)).toBeEnabled();
+  await page.getByRole('button', { name: /^typing$/i }).click();
+  await expect(page.getByRole('textbox', { name: 'Type missing word' })).toBeEnabled();
+  await expect(sentence).toBeVisible();
+});
+
 for (const mode of ['Multiple Choice', 'Typing']) {
   test(`${mode} hides repeated clues through retries and solved Expert blanks`, async ({ page }) => {
     await lesson(page, '0,6,Verde azul verde azul\n6,6,Bosque mesa papel barco');

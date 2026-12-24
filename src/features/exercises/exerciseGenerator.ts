@@ -221,7 +221,7 @@ function distractorsFor(target: string, vocabulary: string[], random: () => numb
   return chosen;
 }
 
-type QuizCue = SubtitleCue & { preferredIndices?: number[] };
+type QuizCue = SubtitleCue & { preferredIndices?: number[]; preferUnique?: boolean };
 
 const adLib = /^(?:a+h*|a+y+|o+h*|u+h+|wo+a+h*|ye+a+h*|hey+|yo+|go|la+|na+|ha+|mm+|eh+|let's)$/i;
 
@@ -275,9 +275,9 @@ function wordPreferences(title?: string, languageCode?: string) {
 }
 
 // Web Typing and Multiple Choice share progress and use the same cue IDs.
-export function prepareQuizCues(cues: SubtitleCue[], title?: string, languageCode?: string): QuizCue[] {
+export function prepareQuizCues(cues: SubtitleCue[], title?: string, languageCode?: string, preferUnique = true): QuizCue[] {
   const preferences = wordPreferences(title, languageCode);
-  return practiceLines(cues).map(cue => ({ ...cue, preferredIndices: preferences(cue).preferredIndices }));
+  return practiceLines(cues).map(cue => ({ ...cue, preferUnique, preferredIndices: preferences(cue).preferredIndices }));
 }
 
 // Versions 2 and 3 skipped some opening groups before generating answer choices.
@@ -292,6 +292,25 @@ export function legacyWebQuestions(groups: PracticeCue[], title?: string, langua
     return { ...cue, preferredIndices };
   });
   return first > 0 ? questions.slice(first) : questions;
+}
+
+function answerKey(word: string) {
+  return normalizeText(cleanTargetWord(word));
+}
+
+// Only items count towards scoring. Hide matching context and solved words
+// until the last occurrence of that answer has been solved.
+export function promptWords(words: string[], pending: MultipleChoiceBlankItem[]) {
+  if (!pending.length) return words;
+  const keys = new Set(pending.map(item => answerKey(item.rawWord)));
+  const targets = new Set(pending.map(item => item.wordIndex));
+  return words.map((word, index) => {
+    const key = answerKey(word);
+    if (!targets.has(index) && (!key || !keys.has(key))) return word;
+    return /[\p{L}\p{N}]/u.test(word)
+      ? word.replace(/[\p{L}\p{N}](?:[\s\S]*[\p{L}\p{N}\p{M}])?/u, '____')
+      : '____';
+  });
 }
 
 /**
@@ -336,6 +355,16 @@ export function generateMultipleChoiceQuestion(
       const chosen = available.splice(randIdx, 1)[0];
       selectedIndices.push(chosen);
     }
+    // Keep the seeded layout wherever possible, including explicit retry targets.
+    if (cue.preferUnique) {
+      const keys = rawWords.map(answerKey);
+      const counts = new Map<string, number>();
+      for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
+      const selected = new Set(selectedIndices);
+      const candidates = new Set([...preferred, ...keys.keys()]);
+      const unique = [...candidates].filter(i => !selected.has(i) && keys[i] && counts.get(keys[i]) === 1);
+      selectedIndices = selectedIndices.map(i => counts.get(keys[i]) === 1 ? i : unique.shift() ?? i);
+    }
     selectedIndices.sort((a, b) => a - b);
   }
 
@@ -365,10 +394,7 @@ export function generateMultipleChoiceQuestion(
   if (items.length === 0) return null;
 
   // Build masked text
-  const maskedWords = [...rawWords];
-  for (const idx of selectedIndices) {
-    maskedWords[idx] = '____';
-  }
+  const maskedWords = promptWords(rawWords, items);
   const maskedText = maskedWords.map((word, i) => separators[i] + word).join('') + separators[rawWords.length];
 
   const firstItem = items[0];

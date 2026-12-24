@@ -58,6 +58,6 @@ export function tvQuestion(cue: SubtitleCue, cues: SubtitleCue[], round: Round, 
   }
   const questionSeed = web ? seed : seed + cue.startMs * 155;
   const preferredIndices = retryWord === undefined ? preferredTargets(cue, round, questionSeed) : [retryWord];
-  return generateMultipleChoiceQuestion({ ...cue, preferredIndices }, cues,
+  return generateMultipleChoiceQuestion({ ...cue, preferredIndices, preferUnique: false }, cues,
     retryWord === undefined ? difficulty : 'beginner', questionSeed, round.webLanguage);
 }

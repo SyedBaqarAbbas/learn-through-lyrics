@@ -4,7 +4,7 @@ import { useLearningStore, type DifficultyLevel } from '../../stores/useLearning
 import { QuizStart } from './QuizStart';
 import { QuizScore } from './QuizScore';
 import { GameCompletionSummary } from './GameCompletionSummary';
-import { generateMultipleChoiceQuestion, type MultipleChoiceBlank } from './exerciseGenerator';
+import { generateMultipleChoiceQuestion, promptWords, type MultipleChoiceBlank } from './exerciseGenerator';
 import { normalizeText } from '../transcripts/subtitleParser';
 import { RotateCcwIcon, CheckIcon, AlertCircleIcon, ArrowRightIcon } from '../../components/icons';
 
@@ -164,6 +164,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
     );
   }
 
+  const displayedWords = promptWords(question.words, isAnswered ? [] : question.items.slice(activeBlankIndex));
   const { targetWord } = activeItem;
   const characters = splitCharacters(targetWord);
   const spellingMiss = difficulty === 'expert' ? partial?.spellingMiss : undefined;
@@ -234,7 +235,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
         </div>
 
         <p className="w-full max-lg:max-h-24 max-lg:overflow-y-auto wrap-anywhere text-xl sm:text-2xl font-extrabold text-slate-100 leading-relaxed tracking-wide">
-          {question.words.map((word, index) => {
+          {displayedWords.map((word, index) => {
             const solved = isAnswered || index < activeItem.wordIndex;
             const active = index === activeItem.wordIndex;
             return (
@@ -248,7 +249,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
                       ? 'bg-amber-500/20 text-amber-300 border-amber-500/70 decoration-amber-400'
                       : 'bg-slate-950 text-slate-500 border-slate-700 decoration-slate-700'
                   }`}>
-                    {solved ? word : '____'}
+                    {word}
                   </span>
                 ) : word}
               </React.Fragment>

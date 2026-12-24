@@ -55,7 +55,8 @@ export function importLesson(data: string): LessonPreview {
   const project = createLesson(videoId, name, tracks);
   if (progress == null) return fresh(project, 'Lesson only.');
   const result = progressSchema.safeParse(progress);
-  if (!result.success || result.data.quizVersion !== QUIZ_VERSION) {
+  // Version 2 differs only in distractors. We never carry disabled options across.
+  if (!result.success || (result.data.quizVersion !== 2 && result.data.quizVersion !== QUIZ_VERSION)) {
     return fresh(project, 'TV cannot read this progress format.');
   }
   return previewAttempt(project, result.data);

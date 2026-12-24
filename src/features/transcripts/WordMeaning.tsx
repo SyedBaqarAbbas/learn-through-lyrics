@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react';
-import { lookupMeaning } from './glossary';
+import { lookupMeaning, normalizeTerm } from './glossary';
 
 // Only offer a dictionary link for one word, never a multi-word lyric.
 function singleWord(term: string) {
@@ -16,7 +16,7 @@ export function WordMeaning({ word, className }: { word: string; className: stri
   const [result, setResult] = useState<{ term: string; message: string; offerLink: boolean } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
-  const term = word.normalize().toLowerCase().replace(/[‐‑]/g, '-').replace(/^[^\p{L}]+|[^\p{L}\p{M}]+$/gu, '');
+  const term = normalizeTerm(word);
   if (!term) return <span className={className}>{word}</span>;
   const open = result?.term === term;
 

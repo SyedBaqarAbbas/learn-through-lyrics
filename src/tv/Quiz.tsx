@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { generateMultipleChoiceQuestion } from '../features/exercises/exerciseGenerator';
 import { normalizeText } from '../features/transcripts/subtitleParser';
 import type { SubtitleCue } from '../types/transcript';
-import type { Answer, PracticeMode, Round } from './round';
+import { revealStatus, type Answer, type PracticeMode, type Round } from './round';
 import { preferredTargets, wordKey } from './targets';
 
 interface QuizProps {
@@ -12,16 +12,19 @@ interface QuizProps {
   round: Round;
   retryWord?: number;
   available: boolean;
+  onReveal: () => void;
   onAnswer: (answer: Answer) => void;
 }
 
-export function Quiz({ index, cues, mode, round, retryWord, available, onAnswer }: QuizProps) {
+export function Quiz({ index, cues, mode, round, retryWord, available, onReveal, onAnswer }: QuizProps) {
   const cue = cues[index];
   const { blank, difficulty, seed } = round;
   const drill = round.drill?.active ? round.drill : undefined;
   const { rejected, solved } = drill ?? round;
   const [typed, setTyped] = useState('');
   const [hint, setHint] = useState(!!round.hinted);
+  const reveal = mode === 'typing' && revealStatus(round);
+  const revealed = reveal === 'revealed';
   const panel = useRef<HTMLElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const gap = useRef<HTMLElement>(null);
@@ -49,7 +52,7 @@ export function Quiz({ index, cues, mode, round, retryWord, available, onAnswer 
     if (mode !== 'typing') return;
     window.addEventListener('resize', revealGap);
     return () => window.removeEventListener('resize', revealGap);
-  }, [blank, rejected, available, solved, mode]);
+  }, [blank, rejected, available, solved, mode, revealed]);
   if (!question || !item) return null;
 
   const hidden = new Set(solved ? [] : question.items.slice(drill ? 0 : blank).map(item => wordKey(item.targetWord)));
@@ -66,6 +69,7 @@ export function Quiz({ index, cues, mode, round, retryWord, available, onAnswer 
     }
   }
 
+  const gapText = revealed ? item.targetWord : (hint ? item.targetWord[0] : '') + '____';
   return <section className="exercise" ref={panel}>
     {drill ? <span className="eyebrow">Missed word {drill.index + 1} of {drill.total}</span>
     : <span className="eyebrow">Question {index + 1}/{cues.length}
@@ -74,13 +78,14 @@ export function Quiz({ index, cues, mode, round, retryWord, available, onAnswer 
     <h2 dir="auto" className={cue.text.length > 85 ? 'long' : ''}>
       {question.words.map((word, i) => <span key={i}>
         {question.separators[i]}
-        {i === item.wordIndex ? <strong ref={gap}>{solved ? word : (hint ? item.targetWord[0] : '') + '____'}</strong>
+        {i === item.wordIndex ? <strong ref={gap}>{solved ? word : gapText}</strong>
           : !drill && i > item.wordIndex && question.targetIndices.has(i) ? '____'
           : hidden.has(wordKey(word)) ? '…' : word}
       </span>)}{question.separators[question.words.length]}
     </h2>
     <span role="status" className="eyebrow">
-      {!available ? 'Waiting for playback' : solved ? 'Correct!' : rejected.length ? 'Try again' : 'Fill the gap'}
+      {!available ? 'Waiting for playback' : solved ? 'Correct!' : revealed ? 'Retype the word'
+        : rejected.length ? 'Try again' : 'Fill the gap'}
     </span>
     {mode === 'multiple-choice' ? [0, 2].map(start =>
       <div className="choices" key={start} data-row>
@@ -93,8 +98,14 @@ export function Quiz({ index, cues, mode, round, retryWord, available, onAnswer 
       <input ref={input} placeholder="Missing word" value={typed} autoComplete="off" disabled={!available || solved}
         onChange={e => setTyped(e.target.value)} enterKeyHint="done" />
       <button disabled={!available || solved} type="submit">Check</button>
-      <button disabled={!available || solved || hint} type="button"
+      <button disabled={!available || solved || hint || revealed} type="button"
         onClick={() => { setHint(true); input.current?.focus(); }}>Hint</button>
+      {reveal === 'available' && <button type="button" disabled={!available}
+        onClick={() => {
+          setTyped('');
+          onReveal();
+          input.current?.focus();
+        }}>Reveal</button>}
     </form>}
   </section>;
 }

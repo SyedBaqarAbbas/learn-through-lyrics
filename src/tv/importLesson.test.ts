@@ -50,8 +50,8 @@ function transfer(progress: unknown) {
   return importLesson(JSON.stringify({ ...upload, filename: 'city.json', text }));
 }
 
-it('offers the third merged Type question with points and review words', () => {
-  const preview = transfer(attempt);
+it.each([2, 3])('offers the third merged Type question with points and review words for version %i', quizVersion => {
+  const preview = transfer({ ...attempt, quizVersion });
   expect(preview.message).toContain('Type · Question 3 of 3 · Blank 1 · 2 to review · 14 points');
 });
 

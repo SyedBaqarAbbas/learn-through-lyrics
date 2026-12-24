@@ -132,7 +132,7 @@ export function extractTranscriptVocabulary(cues: SubtitleCue[], segmenter?: Int
 }
 
 /**
- * Always returns 3 distractors so every question has exactly 4 options.
+ * Maximum number of distractors per blank.
  */
 export function getDistractorCount(): number {
   return 3;
@@ -140,8 +140,10 @@ export function getDistractorCount(): number {
 
 // Small lessons may have fewer than four distinct words in the target script.
 // Use these only after exhausting the transcript, never as a competing word list.
+const latin = /\p{Script=Latin}/u;
 const alternatives: [RegExp, string[]][] = [
-  [/\p{Script=Latin}/u, ['love', 'time', 'know', 'sound', 'think', 'come', 'light']],
+  // Latin script alone doesn't identify the language. Use only lesson words.
+  [latin, []],
   [/\p{Script=Hangul}/u, ['사랑해요', '기다려요', '괜찮아요', '고마워요', '기억해요']],
   [/\p{Script=Arabic}/u, ['سلام', 'دنیا', 'نور', 'سفر', 'صبح']],
   [/\p{Script=Devanagari}/u, ['मैं', 'तुम', 'सपना', 'दिल', 'रात']],
@@ -157,7 +159,10 @@ const alternatives: [RegExp, string[]][] = [
   [/^\p{N}+$/u, ['1', '2', '3', '4']],
 ];
 
-function distractorsFor(target: string, vocabulary: string[], random: () => number): string[] {
+// Only replay this bank to decode saved option indices from before quiz version 3.
+const legacyLatinBank = ['love', 'time', 'know', 'sound', 'think', 'come', 'light'];
+
+function distractorsFor(target: string, vocabulary: string[], random: () => number, legacy: boolean): string[] {
   const family = alternatives.find(([script]) => script.test(target));
   const seen = new Set([normalizeText(target)]);
   const similar: string[] = [];
@@ -175,7 +180,8 @@ function distractorsFor(target: string, vocabulary: string[], random: () => numb
   }
   if (similar.length + other.length < getDistractorCount()) {
     if (family) {
-      for (const word of family[1]) add(word, fallback);
+      const bank = legacy && family[0] === latin ? legacyLatinBank : family[1];
+      for (const word of bank) add(word, fallback);
     } else {
       // For a rare script without a word bank, use spelling variants in that script.
       const [first, second] = target.match(/\P{M}\p{M}*/gu) ?? [];
@@ -239,7 +245,8 @@ export function generateMultipleChoiceQuestion(
   allCues: SubtitleCue[],
   difficulty: DifficultyLevel,
   seed: number = 12345,
-  languageCode?: string
+  languageCode?: string,
+  layout: 'current' | 'legacy' = 'current',
 ): MultipleChoiceBlank | null {
   if (!cue || !cue.text.trim()) return null;
 
@@ -279,7 +286,7 @@ export function generateMultipleChoiceQuestion(
   for (const wordIdx of selectedIndices) {
     const rawWord = rawWords[wordIdx];
     const targetWord = cleanTargetWord(rawWord);
-    const options = [targetWord, ...distractorsFor(targetWord, allVocab, prng)];
+    const options = [targetWord, ...distractorsFor(targetWord, allVocab, prng, layout === 'legacy')];
     // Fisher-Yates shuffle
     for (let i = options.length - 1; i > 0; i--) {
       const j = Math.floor(prng() * (i + 1));

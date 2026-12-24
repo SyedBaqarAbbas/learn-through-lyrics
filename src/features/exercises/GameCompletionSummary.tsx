@@ -219,7 +219,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
         <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm text-slate-300">
           <div><dt>First try</dt><dd>{outcomes.firstTry}</dd></div>
           <div><dt>Retry without a hint</dt><dd>{outcomes.retry}</dd></div>
-          <div><dt>With a letter hint</dt><dd>{outcomes.assisted}</dd></div>
+          <div><dt>With a hint or preview</dt><dd>{outcomes.assisted}</dd></div>
           <div><dt>After reveal</dt><dd>{outcomes.revealed}</dd></div>
         </dl>
         {unknown > 0 && <p className="text-sm text-slate-400">History unavailable for {unknown} from an older save.</p>}

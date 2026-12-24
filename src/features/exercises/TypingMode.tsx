@@ -90,6 +90,9 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   const typedInput = isAnswered ? '' : partial?.draft ?? '';
   const attempts = partial?.typingAttempts ?? 0;
   const revealed = partial?.revealed;
+  const [previewCueId, setPreviewCueId] = React.useState<string | null>(null);
+  const canPreview = !isAnswered && activeBlankIndex === 0 && !attempts && !partial?.disabledOptions.length;
+  const previewing = canPreview && previewCueId === currentCue?.id;
   const activeItem = question?.items[activeBlankIndex];
   const showHint = !isAnswered && difficulty !== 'expert' && (difficulty === 'beginner' || attempts > 0);
 
@@ -104,7 +107,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
 
   useEffect(() => {
     if (!isAnswered) inputRef.current?.focus();
-  }, [currentCue?.id, difficulty, activeBlankIndex, isAnswered, inputRef]);
+  }, [currentCue?.id, difficulty, activeBlankIndex, isAnswered, inputRef, previewing]);
 
   useEffect(() => {
     const form = formRef.current;
@@ -142,7 +145,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
       window.removeEventListener('resize', keepAnswerVisible);
       viewport?.removeEventListener('resize', keepAnswerVisible);
     };
-  }, [currentCue?.id, activeBlankIndex, isAnswered, attempts, revealed, firstPlay]);
+  }, [currentCue?.id, activeBlankIndex, isAnswered, attempts, revealed, firstPlay, previewing]);
 
   if (allCues.length > 0 && completedCueIds.size >= allCues.length) {
     return (
@@ -162,6 +165,24 @@ export const TypingMode: React.FC<TypingModeProps> = ({
       <div className="p-8 text-center bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl">
         <QuizStart available={!textOnly && !currentCue && allCues.length > 0} onPlay={onReplayLine} />
       </div>
+    );
+  }
+
+  if (previewing) {
+    return (
+      <section aria-label="Line preview" className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-4 text-center">
+        <h3 className="font-semibold text-indigo-300">Unscored preview</h3>
+        <p className="max-h-40 overflow-y-auto wrap-anywhere text-xl font-bold text-slate-100">{currentCue.text}</p>
+        <p className="text-sm text-slate-300">Use the original words when you return. This line counts as assisted.</p>
+        <button
+          type="button"
+          autoFocus
+          onClick={() => setPreviewCueId(null)}
+          className="rounded-xl bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-500 cursor-pointer"
+        >
+          Back to Typing
+        </button>
+      </section>
     );
   }
 
@@ -232,6 +253,21 @@ export const TypingMode: React.FC<TypingModeProps> = ({
               )}
             </span>
           </span>
+          {canPreview && (
+            <button
+              type="button"
+              className="rounded-lg bg-indigo-500/15 px-3 py-2 font-semibold text-indigo-200 hover:bg-indigo-500/30 cursor-pointer"
+              onClick={() => {
+                useLearningStore.getState().setPartialAnswer({
+                  ...(partial ?? { cueId: currentCue.id, activeBlankIndex, disabledOptions: [] }),
+                  previewed: true,
+                });
+                setPreviewCueId(currentCue.id);
+              }}
+            >
+              Preview line · Unscored
+            </button>
+          )}
           <QuizScore score={score} correctAnswers={correctAnswers} totalAttempts={totalAttempts} />
         </div>
 

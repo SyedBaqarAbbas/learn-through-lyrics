@@ -38,7 +38,7 @@ test('starter review stays available after completing Typing and reloading Home'
 
   const recent = page.getByRole('button', { name: /^Open weather\.csv/ });
   await expect(recent).toBeVisible();
-  await expect(starter).toContainText('Starter complete · 1 corrected · 1 pending');
+  await expect(starter).toContainText('Starter complete · 1 corrected · 1 word to review');
   await page.getByRole('button', { name: 'Review missed words (1)' }).click();
   await expect(dialog).toContainText('Question 1 of 1');
   await choose('sky');
@@ -233,7 +233,7 @@ test('English practice and final-set review preserve an unfinished Typing lesson
   await expect(lesson.getByRole('button', { name: 'Repeat this set' })).toBeVisible();
   await choose('Back to Home');
   await page.reload();
-  await expect(starter).toContainText('1 corrected · 1 pending');
+  await expect(starter).toContainText('1 corrected · 1 word to review');
   await page.getByRole('button', { name: 'Review missed words (1)' }).click();
   await expect(lesson).toContainText('Question 1 of 1');
   await choose('stop');

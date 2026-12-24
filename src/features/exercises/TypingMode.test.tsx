@@ -107,7 +107,7 @@ describe('TypingMode', () => {
       expect(input()).toHaveValue('');
     });
 
-  it.each([390, 1280])('explains preview credit before revealing one or more blanks at %ipx', width => {
+  it.each([320, 390, 1280])('explains preview credit before revealing one or more blanks at %ipx', width => {
     vi.stubGlobal('innerWidth', width);
     try {
       for (const words of [['Parcel'], ['Parcel', 'arrived']]) {
@@ -117,6 +117,10 @@ describe('TypingMode', () => {
         const explanation = 'Preview marks every blank as assisted without changing your score. Each submission still counts toward accuracy. Completing the line still earns 10 points.';
         expect(screen.getByText(explanation)).toBeVisible();
         expect(preview).toHaveAccessibleDescription(explanation);
+        // Keep optional preview content out of the space between the prompt and answer.
+        const submit = screen.getByRole('button', { name: 'Submit' });
+        expect(submit).toAppearBefore(preview);
+        expect(submit).toAppearBefore(screen.getByText(explanation));
         fireEvent.click(preview);
         expect(useLearningStore.getState()).toMatchObject({ score: 0, correctAnswers: 0, totalAttempts: 0 });
         fireEvent.click(screen.getByRole('button', { name: /back to typing/i }));

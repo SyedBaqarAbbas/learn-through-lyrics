@@ -422,3 +422,44 @@ it('resumes typed recall inside a Quiz question and reports mixed results after 
   expect(screen.getByText('Mixed practice · Multiple Choice and Typing')).toBeVisible();
   expect(useLearningStore.getState()).toMatchObject({ mode: 'multiple-choice', score: 10, totalAttempts: 3 });
 });
+
+it.each(['typing', 'multiple choice'])('focuses the result after finishing in %s on a phone', async mode => {
+  vi.stubGlobal('innerWidth', 390);
+  try {
+    await renderLesson(0, ['bench', 'hammer', 'tools', 'near']);
+    const button = (name: string | RegExp) => screen.getByRole('button', { name });
+    fireEvent.click(button('No video'));
+    fireEvent.click(button(/^typing$/i));
+    const typeAnswer = (value: string) => {
+      fireEvent.change(screen.getByRole('textbox', { name: /type missing word/i }), { target: { value } });
+      fireEvent.click(button('Submit'));
+    };
+    typeAnswer('bench');
+    typeAnswer('wrong');
+    typeAnswer('hammer');
+    if (mode === 'multiple choice') {
+      const saved = importProjectFromJson(exportProjectToJson(useLearningStore.getState().project!, captureProgress()!));
+      cleanup();
+      openLesson(saved.project, saved.progress);
+      await act(async () => { render(<App />); });
+    }
+    expect(screen.getByText('Question 3 of 4')).toBeVisible();
+    typeAnswer('tools');
+    if (mode === 'multiple choice') {
+      const choice = button(/multiple choice/i);
+      choice.focus();
+      fireEvent.click(choice);
+      fireEvent.keyDown(choice, { key: button(/^\d\s*near$/i).textContent!.trim()[0] });
+    } else {
+      typeAnswer('near');
+    }
+    const heading = screen.getByRole('heading', { name: 'Great Effort!' });
+    expect(heading).toHaveFocus();
+    expect(vi.mocked(HTMLElement.prototype.scrollIntoView).mock.contexts.at(-1)).toBe(heading);
+    expect(screen.getByText('Final Score').parentElement).toHaveTextContent('38');
+    expect(screen.getByText('80%')).toBeVisible();
+    expect(button('Retry missed words')).toBeEnabled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

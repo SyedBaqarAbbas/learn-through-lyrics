@@ -502,3 +502,49 @@ test('mixed-script review hides both copies of a missed word beside unspaced tex
   await typeAnswer(page, 'desk');
   await expect(page.getByRole('heading', { name: 'Review complete!' })).toBeVisible();
 });
+
+for (const attempt of ['resumed mixed', 'typing only']) {
+  test(`phone shows results and missed-word review immediately after ${attempt} practice`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.route('https://**', route => route.abort());
+    await openTyping(page, '0,6,bench\n6,6,hammer\n12,6,tools\n18,6,near');
+    const offline = page.getByRole('button', { name: 'No video', exact: true });
+    await offline.click();
+    await typeAnswer(page, 'bench');
+    await typeAnswer(page, 'wrong');
+    await typeAnswer(page, 'hammer');
+    const third = page.getByText('Question 3 of 4', { exact: true });
+    await expect(third).toBeVisible();
+    if (attempt === 'resumed mixed') {
+      await page.getByRole('button', { name: 'Home', exact: true }).click();
+      const saved = page.getByRole('button', { name: /^Open weather\.csv/ });
+      await expect(saved).toBeVisible();
+      await page.reload();
+      await saved.click();
+      await offline.click();
+      await expect(third).toBeVisible();
+    }
+    await typeAnswer(page, 'tools');
+    await expect(page.getByText('Question 4 of 4', { exact: true })).toBeVisible();
+    if (attempt === 'resumed mixed') {
+      const choice = page.getByRole('button', { name: /^multiple choice$/i });
+      await choice.click();
+      await expect(choice).toBeFocused();
+      const near = page.getByRole('button', { name: /^[1-4] near$/i });
+      await page.keyboard.press((await near.innerText()).trim()[0]);
+    } else {
+      await typeAnswer(page, 'near');
+    }
+
+    const heading = page.getByRole('heading', { name: 'Great Effort!' });
+    await expect(heading).toBeFocused();
+    await expect(heading).toBeInViewport({ ratio: 1 });
+    const headerBottom = await page.locator('header').evaluate(el => el.getBoundingClientRect().bottom);
+    expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual(headerBottom);
+    const score = page.getByText('Final Score').locator('..');
+    await expect(score).toHaveText('Final Score38');
+    await expect(score).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText('80%', { exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('button', { name: 'Retry missed words' })).toBeInViewport({ ratio: 1 });
+  });
+}

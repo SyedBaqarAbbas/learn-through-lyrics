@@ -57,6 +57,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
   const remaining = mistakes.length - reviewed;
   const reviewComplete = reviewed > 0 && remaining === 0;
   const [incorrect, setIncorrect] = React.useState(false);
+  const resultHeading = React.useRef<HTMLHeadingElement>(null);
   const answerInput = React.useRef<HTMLInputElement>(null);
   const cuesByText = React.useMemo(() => {
     // Saved misses identify a phrase by its text, including for repeated lyrics.
@@ -68,6 +69,12 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
   }, [allCues]);
   const active = review?.active ? mistakes[reviewed] : null;
   React.useLayoutEffect(() => {
+    const heading = resultHeading.current;
+    if (heading) {
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView?.({ block: 'start' });
+      return;
+    }
     const input = answerInput.current;
     if (!input) return;
     input.form?.scrollIntoView?.({ block: 'start' });
@@ -158,7 +165,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
         {reviewComplete ? (
           <>
             <div role="status" className="rounded-2xl border border-emerald-500/30 bg-emerald-950/30 p-4 text-emerald-300">
-              <h2 className="text-2xl font-bold">Review complete!</h2>
+              <h2 ref={resultHeading} tabIndex={-1} className="scroll-mt-28 text-2xl font-bold">Review complete!</h2>
               <p>You corrected {reviewed === 1 ? 'the missed word' : `all ${reviewed} missed words`}.</p>
             </div>
             <h2 className="text-xl font-bold text-slate-100">Original quiz results</h2>
@@ -171,7 +178,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
             <span className="px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-indigo-500/10 text-indigo-300 border border-indigo-500/30 inline-block">
               {badgeText}
             </span>
-            <h2 className={`text-3xl sm:text-5xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r ${ratingColor}`}>
+            <h2 ref={resultHeading} tabIndex={-1} className={`scroll-mt-28 text-3xl sm:text-5xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r ${ratingColor}`}>
               {rating === 'perfect' ? 'All submissions correct' : ratingTitle}
             </h2>
           </>
@@ -185,6 +192,12 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
           You completed {totalCues > 1 && 'all '}<strong className="text-slate-200">{totalCues}</strong> {totalCues === 1 ? 'question' : 'questions'}.
           {' '}{correctAnswers} of {totalAttempts} answers correct, counting each blank and retry during the quiz.
         </p>
+        {remaining > 0 && (
+          <button onClick={() => setReview({ completed: reviewed, active: true })}
+            className="px-6 py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold cursor-pointer">
+            Retry missed words
+          </button>
+        )}
       </div>
 
       {/* Primary Metrics Grid */}
@@ -292,12 +305,6 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
 
       {/* Navigation & Action Buttons */}
       <div className="flex flex-wrap items-center justify-center gap-4 pt-4 border-t border-slate-800/80 relative z-10">
-        {remaining > 0 && (
-          <button onClick={() => setReview({ completed: reviewed, active: true })}
-            className="px-6 py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold cursor-pointer">
-            Retry missed words
-          </button>
-        )}
         <button
           onClick={onRestartGame}
           className="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold inline-flex items-center gap-2 transition shadow-lg cursor-pointer"

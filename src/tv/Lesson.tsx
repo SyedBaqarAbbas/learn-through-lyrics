@@ -73,6 +73,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   const [repeat, setRepeat] = useState(false);
   const [loopIndex, setLoopIndex] = useState(0);
   const [advancePaused, setAdvancePaused] = useState(false);
+  const [typingBank, setTypingBank] = useState(false);
   const [restartCount, setRestartCount] = useState(0);
   const [pending, setPending] = useState<DifficultyLevel | 'restart'>();
   const words = useRef<HTMLHeadingElement>(null);
@@ -267,6 +268,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
     // again from the summary still gives the recording a fresh attempt.
     if (pending === 'restart') next.textOnly = round.textOnly;
     // Reset local typing and hint state even when restarting on the same blank.
+    if (mode === 'typing') setTypingBank(false);
     setRestartCount(count => count + 1);
     updateRound(next);
     setPending(undefined);
@@ -367,10 +369,14 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
           onEdit={(draft, hinted) => updateRound(drill
             ? { ...round, drill: { ...drill, draft, hinted } }
             : { ...round, activeId: cue.id, draft, hinted })}
+          initialBank={mode === 'typing' && typingBank} onBankChange={setTypingBank}
           onAssist={() => updateRound({ ...round, assisted: true })}
           onReveal={() => updateRound(revealAnswer(round))}
-          onAnswer={answer => updateRound(drill ? submitDrill(round, answer)
-            : submit(silent ? { ...round, practicedSilently: true } : round, questions, index, answer))}/>
+          onAnswer={answer => {
+            if (mode === 'typing' && answer.correct && answer.last) setTypingBank(false);
+            updateRound(drill ? submitDrill(round, answer)
+              : submit(silent ? { ...round, practicedSilently: true } : round, questions, index, answer));
+          }}/>
       : <section className="lyrics">
         <span className="eyebrow">{replay ? 'Replay phrase · Question ' + (index + 1)
           : 'Line ' + (index + 1) + ' of ' + track.cues.length}</span>

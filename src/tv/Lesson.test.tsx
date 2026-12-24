@@ -81,6 +81,35 @@ it.each([undefined, 9, 1.5])('falls back to normal for missing or unavailable sp
   expect(adapter.setPlaybackRate).toHaveBeenLastCalledWith(0.75);
 });
 
+it.each(['Quiz', 'Karaoke'])('restores the chosen Type input and focus after visiting %s', mode => {
+  const view = open('colors');
+  const enterType = () => {
+    fireEvent.click(button('Type'));
+    fireEvent.play(view.audio);
+  };
+  enterType();
+  fireEvent.click(button('Letters'));
+  fireEvent.click(button('r'));
+  fireEvent.click(button(mode));
+  enterType();
+
+  const focused = document.activeElement!;
+  expect([button('r'), button('e'), button('d')]).toContain(focused);
+  expect(focused).toBeEnabled();
+  expect(view.container.querySelector('.letter-bank b')).toHaveTextContent(/^r$/);
+  fireEvent.click(focused);
+  const draft = 'r' + focused.textContent;
+  expect(latest().rounds?.typing).toMatchObject({ draft, assisted: true, totalAttempts: 0 });
+
+  fireEvent.click(button('Keyboard'));
+  fireEvent.click(button(mode));
+  enterType();
+  expect(screen.getByRole('textbox')).toHaveFocus();
+  expect(screen.getByRole('textbox')).toHaveValue(draft);
+  expect(latest().rounds?.typing.assisted).toBe(true);
+  view.unmount();
+});
+
 it('returns Back to the library handler after restarting Type from Letters', () => {
   const back = vi.fn(() => true);
   vi.stubGlobal('tvBack', back);

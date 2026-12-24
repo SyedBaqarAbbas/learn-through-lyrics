@@ -1,6 +1,6 @@
 import { StarterClue } from '../features/exercises/StarterClue';
 import { scoringRule } from '../features/exercises/scoring';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MultipleChoiceBlank } from '../features/exercises/exerciseGenerator';
 import { normalizeText } from '../features/transcripts/subtitleParser';
 import type { SubtitleCue } from '../types/transcript';
@@ -18,12 +18,14 @@ interface QuizProps {
   preparedQuestion?: MultipleChoiceBlank;
   dialogOpen?: boolean;
   onEdit?: (draft: string, hinted: boolean) => void;
+  initialBank?: boolean;
+  onBankChange?: (open: boolean) => void;
   onAssist?: () => void;
   onReveal: () => void;
   onAnswer: (answer: Answer) => void;
 }
 
-export function Quiz({ isStarter, index, cues, mode, round, retryWord, available, preparedQuestion, dialogOpen, onEdit, onAssist, onReveal, onAnswer }: QuizProps) {
+export function Quiz({ isStarter, index, cues, mode, round, retryWord, available, preparedQuestion, dialogOpen, onEdit, initialBank, onBankChange, onAssist, onReveal, onAnswer }: QuizProps) {
   const cue = cues[index];
   const { blank } = round;
   const drill = round.drill?.active ? round.drill : undefined;
@@ -35,7 +37,11 @@ export function Quiz({ isStarter, index, cues, mode, round, retryWord, available
     setHint(hinted);
     onEdit?.(draft, hinted);
   }
-  const [bank, setBank] = useState(false);
+  const [bank, setBankOpen] = useState(initialBank ?? false);
+  const setBank = useCallback((open: boolean) => {
+    setBankOpen(open);
+    onBankChange?.(open);
+  }, [onBankChange]);
   const reveal = mode === 'typing' && revealStatus(round);
   const revealed = reveal === 'revealed';
   const panel = useRef<HTMLElement>(null);
@@ -52,7 +58,7 @@ export function Quiz({ isStarter, index, cues, mode, round, retryWord, available
     const previous = window.tvBack;
     window.tvBack = () => { setBank(false); return true; };
     return () => { window.tvBack = previous; };
-  }, [bank, dialogOpen]);
+  }, [bank, dialogOpen, setBank]);
 
   useEffect(() => {
     if (!available || solved) return;

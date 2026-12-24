@@ -33,15 +33,15 @@ test('Starter review survives reload and opens only the missed question', async 
   await choose('Choose a song');
   await page.reload();
 
-  const starter = page.getByRole('button', { name: /Starter complete · 1 missed word/ });
+  const starter = page.getByRole('button', { name: /Starter complete · 1 corrected/ });
   await expect(starter).toBeVisible();
-  const review = page.getByRole('button', { name: 'Review missed words' });
+  const review = page.getByRole('button', { name: 'Review missed words (1)' });
   await review.press('Enter');
   await expect(lesson).toContainText('Question 1 of 1');
   await choose('sky');
   await expect(lesson).toContainText('Review complete!');
   await choose('Choose a song');
-  await expect(review).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Review again' })).toBeFocused();
   await page.reload();
   await expect(starter).toContainText('Reviewed');
 });
@@ -124,3 +124,38 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 667 
     await expect(page.getByRole('button', { name: /^Open Test Song/ })).toBeInViewport();
   });
 }
+
+test('a perfect starter followed by a bag correction offers review immediately and after reload', async ({ page }) => {
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    return ['localhost', '127.0.0.1'].includes(url.hostname) ? route.continue() : route.abort();
+  });
+  await page.goto('/');
+  const lesson = page.getByRole('dialog');
+  const choose = (name: string) => lesson.getByRole('button', { name, exact: true }).click();
+  await page.getByRole('button', { name: /Try a starter lesson/ }).click();
+  await choose('train');
+  await choose('sky');
+  await expect(lesson).toContainText('2 of 2 correct on the first try · 0 corrected');
+  await lesson.getByRole('button', { name: /Continue English practice/ }).click();
+  const bag = lesson.getByRole('button', { name: 'bag', exact: true });
+  await bag.locator('..').getByRole('button').filter({ hasNotText: /^bag$/ }).first().click();
+  await choose('bag');
+  await choose('map');
+  await expect(lesson).toContainText('1 of 2 correct on the first try · 1 corrected');
+  await choose('Review missed words (1)');
+  await expect(lesson).toContainText('Question 1 of 1');
+  await expect(lesson).toContainText('I put my ____ beside the door.');
+  await choose('Choose a song');
+  await page.reload();
+  await page.getByRole('button', { name: 'Review missed words (1)' }).click();
+  await expect(lesson).toContainText('Question 1 of 1');
+  await choose('bag');
+  await expect(lesson).toContainText('Review complete!');
+  await expect(lesson).toContainText('0 pending');
+  await choose('Back to Home');
+  await page.reload();
+  await expect(page.getByRole('button', { name: /Try a starter lesson/ })).toContainText('1 corrected · 0 pending');
+  await page.getByRole('button', { name: 'Review again' }).click();
+  await expect(bag).toBeVisible();
+});

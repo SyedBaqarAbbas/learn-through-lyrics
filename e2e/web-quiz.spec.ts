@@ -360,3 +360,38 @@ test('preloads word blanks in a short mixed-script lesson without a matching tag
   await expect(page.getByRole('textbox', { name: 'Type missing word' })).toBeEnabled();
   await expect(sentence).toBeVisible();
 });
+
+for (const mode of ['Multiple Choice', 'Typing']) {
+  test(`${mode} hides repeated clues through retries and solved Expert blanks`, async ({ page }) => {
+    await lesson(page, '0,6,Verde azul verde azul\n6,6,Bosque mesa papel barco');
+    if (mode === 'Typing') await page.getByRole('button', { name: /^typing$/i }).click();
+    else await quiz(page);
+    await expect(page.getByText('Question 1 of 2', { exact: true })).toBeVisible();
+    const prompt = page.locator('[data-focus-mode] p:visible').filter({ hasText: '____' });
+    await expect(prompt).toHaveText(/^(____ azul ____ azul|Verde ____ verde ____)$/);
+
+    async function answer(word: string) {
+      if (mode === 'Typing') {
+        const input = page.getByRole('textbox', { name: /type missing word/i });
+        await input.fill(word);
+        await input.press('Enter');
+      } else {
+        await option(page, word).click();
+      }
+    }
+
+    await page.getByRole('combobox').selectOption('expert');
+    await page.getByRole('button', { name: 'Restart quiz' }).click();
+    await page.getByRole('button', { name: 'Confirm & Restart' }).click();
+    await expect(page.getByText('Blank 1 of 4', { exact: true })).toBeVisible();
+    await answer('Verde');
+    await answer('azul');
+    await expect(page.getByText('Blank 3 of 4', { exact: true })).toBeVisible();
+    await expect(prompt).toHaveText('____ ____ ____ ____');
+    if (mode === 'Typing') await answer('mesa');
+    else await page.getByRole('button', { name: /^[1-4] (?!verde$)/i }).first().click();
+    await expect(prompt).toHaveText('____ ____ ____ ____');
+    await answer('verde');
+    await expect(prompt).toHaveText('Verde ____ verde ____');
+  });
+}

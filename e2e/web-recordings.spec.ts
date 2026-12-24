@@ -129,3 +129,32 @@ test('keyboard checks stay attached to each recording after Back', async ({ page
   await expect(rows.last()).toContainText('Synced lyrics found');
   expect(calls).toBe(3);
 });
+
+test('a saved briefing opens offline after empty and failed fresh checks', async ({ page }) => {
+  await page.route('**/api/music/search?*', route => route.fulfill({ json: briefings }));
+  let calls = 0;
+  await page.route('**/api/music/lyrics?*', route => {
+    calls++;
+    if (calls === 1) return route.fulfill({ json: track });
+    if (calls === 2) return route.fulfill({ json: null });
+    return route.fulfill({ status: 502 });
+  });
+  const search = page.getByRole('searchbox');
+  await search.fill(briefings[0].title);
+  await search.press('Enter');
+  const result = page.getByRole('button', { name: /Recording 0001/ });
+  await result.click();
+  await page.getByRole('button', { name: 'typing' }).click();
+  await expect(page.getByText('Question 1 of 2', { exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(result).toContainText('Resume saved lesson');
+  await expect(page.getByRole('button', { name: /Recording 0002/ })).not.toContainText('In library');
+  const fresh = page.getByRole('button', { name: 'Check fresh lyrics' });
+  await fresh.click();
+  await expect(page.getByRole('alert')).toContainText('No synced lyrics');
+  await fresh.click();
+  await expect(page.getByRole('alert')).toContainText('Couldn’t reach');
+  await result.click();
+  await expect(page.getByText('Question 1 of 2', { exact: true })).toBeVisible();
+  expect(calls).toBe(3);
+});

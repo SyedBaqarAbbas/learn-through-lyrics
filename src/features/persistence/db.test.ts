@@ -37,8 +37,8 @@ describe('Project Persistence & JSON Export/Import', () => {
     openLesson(project, { ...captureProgress()!, mode: 'typing', difficulty: 'expert', partialAnswer,
       quizVersion: 4, autoSegment: undefined });
     function targets() {
-      const { autoSegment } = useLearningStore.getState();
-      const cues = prepareQuizCues(track.cues, project.title, track.languageCode, autoSegment);
+      const { autoSegment, preferUnique } = useLearningStore.getState();
+      const cues = prepareQuizCues(track.cues, project.title, track.languageCode, { autoSegment, preferUnique });
       return generateMultipleChoiceQuestion(cues[0], cues, 'expert', 1, track.languageCode)!.words;
     }
     expect(targets()).toEqual(['今天阳光很好', 'next']);
@@ -46,6 +46,26 @@ describe('Project Persistence & JSON Export/Import', () => {
     useLearningStore.getState().resetProgress();
     openLesson(project, captureProgress());
     expect(targets()[0]).toBe('今天');
+  });
+
+  it('keeps old drafts on their original target and uses unique targets after restart', () => {
+    const project = structuredClone(dummyProject);
+    project.tracks[0].cues[0].text = 'Verde verde mesa';
+    openLesson(project);
+    const saved = { ...captureProgress()!, exerciseSeed: 12345, preferUnique: undefined,
+      partialAnswer: { cueId: 'c1', activeBlankIndex: 0, disabledOptions: [], draft: 'Ver' } };
+    function question() {
+      const { autoSegment, preferUnique, exerciseSeed } = useLearningStore.getState();
+      const cues = prepareQuizCues(project.tracks[0].cues, project.title, 'en', { autoSegment, preferUnique });
+      return generateMultipleChoiceQuestion(cues[0], cues, 'intermediate', exerciseSeed);
+    }
+    openLesson(project, saved);
+    expect(question()?.maskedText).toBe('____ ____ mesa');
+    openLesson(project, captureProgress());
+    expect(question()?.targetWord).toBe('Verde');
+    expect(useLearningStore.getState().partialAnswer?.draft).toBe('Ver');
+    useLearningStore.getState().resetProgress();
+    expect(question()?.targetWord).toBe('mesa');
   });
 
   it('exports project to valid JSON string', () => {
@@ -168,6 +188,13 @@ describe('Project Persistence & JSON Export/Import', () => {
     store.recordAnswer('c1', true);
     const original = captureProgress()!;
     expect(webExercise(project, original)?.text).toContain('2 to review');
+    expect(webExercise(project, original)?.unfinished).toBe(false);
+    const status = (completed: number, active: boolean) =>
+      webExercise(project, { ...original, review: { completed, active } });
+    expect(status(0, true)?.unfinished).toBe(true);
+    expect(status(1, false)?.unfinished).toBe(false);
+    expect(status(2, true)?.unfinished).toBe(false);
+    expect(status(3, true)?.unfinished).toBe(false);
     const stale = { ...original, review: { completed: 3, active: true } };
     expect(webExercise(project, stale)?.text).toContain('2 to review');
     openLesson(project, stale);
@@ -175,7 +202,9 @@ describe('Project Persistence & JSON Export/Import', () => {
 
     store.setReview({ completed: 1, active: true });
     const backup = importProjectFromJson(exportProjectToJson(project, captureProgress()));
-    expect(webExercise(project, backup.progress!)?.text).toContain('1 to review');
+    expect(webExercise(project, backup.progress!)).toEqual({
+      unfinished: true, text: 'Typing · Review · Missed word 2 of 2 · 1 to review',
+    });
     openLesson(project, backup.progress);
     expect(useLearningStore.getState().review).toEqual({ completed: 1, active: true });
     store.setReview({ completed: 2, active: false });
@@ -320,6 +349,9 @@ describe('Project Persistence & JSON Export/Import', () => {
         { targetWord: 'stops', cueText: 'rain falls Rain stops.', incorrectOptions: ['starts', 'stopped'] },
       ],
     };
+    expect(webExercise(project, saved)).toEqual({
+      unfinished: true, text: 'Typing · Review · Missed word 2 of 2 · 1 to review',
+    });
     openLesson(project, saved);
     expect(captureProgress()).toMatchObject({
       mistakes: [saved.mistakes[0], { ...saved.mistakes[1], cueText: 'Rain stops.' }],

@@ -21,7 +21,9 @@ function usesScriptDetection(saved: Progress) {
 
 function questions(project: VideoProject, saved: Progress) {
   const track = project.tracks[0];
-  return prepareQuizCues(track?.cues ?? [], project.title, track?.languageCode, usesScriptDetection(saved));
+  return prepareQuizCues(track?.cues ?? [], project.title, track?.languageCode, {
+    autoSegment: usesScriptDetection(saved), preferUnique: saved.preferUnique ?? !saved.partialAnswer,
+  });
 }
 
 function translateBlank(
@@ -158,8 +160,15 @@ export function webExercise(project: VideoProject, saved: SavedProjectProgress) 
   const progress = progressSchema.safeParse(saved);
   if (!progress.success) return;
   const { index, total, partial, review, misses } = exercisePosition(project, progress.data);
-  return exerciseStatus(saved.mode === 'multiple-choice' ? 'Multiple Choice' : 'Typing',
-    index, total, partial?.activeBlankIndex ?? 0, misses - (review?.completed ?? 0));
+  const mode = saved.mode === 'multiple-choice' ? 'Multiple Choice' : 'Typing';
+  const remaining = misses - (review?.completed ?? 0);
+  if (review?.active && remaining > 0) {
+    return {
+      unfinished: true,
+      text: `${mode} · Review · Missed word ${review.completed + 1} of ${misses} · ${remaining} to review`,
+    };
+  }
+  return exerciseStatus(mode, index, total, partial?.activeBlankIndex ?? 0, remaining);
 }
 
 export function captureProgress(): SavedProjectProgress | undefined {
@@ -183,6 +192,7 @@ export function captureProgress(): SavedProjectProgress | undefined {
     review: state.review,
     quizVersion: QUIZ_VERSION,
     autoSegment: state.autoSegment,
+    preferUnique: state.preferUnique,
     exerciseSeed: state.exerciseSeed,
     partialAnswer: state.partialAnswer,
     exerciseLockedCueId: state.exerciseLockedCueId,
@@ -214,6 +224,8 @@ export function openLesson(project: VideoProject, saved?: SavedProjectProgress) 
   useLearningStore.setState({
     autoSegment: usesScriptDetection(progress.data),
     mode, difficulty, questionDifficulty, score, totalAttempts, correctAnswers,
+    // Keep pre-upgrade drafts and disabled option indices on their original targets.
+    preferUnique: progress.data.preferUnique ?? !partial,
     playbackSpeed: progress.data.playbackSpeed ?? 1,
     completedCueIds: completed,
     mistakes, review,

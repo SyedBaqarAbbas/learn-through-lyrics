@@ -7,12 +7,12 @@ async function openTyping(page: Page, csv: string) {
   await importTyping(page, csv);
 }
 
-async function importTyping(page: Page, csv: string) {
+async function importTyping(page: Page, csv: string, filename = 'weather.csv', videoId = 'abcdefghijk') {
   await page.getByRole('button', { name: /paste link/i }).click();
-  await page.getByPlaceholder(/paste a public youtube video url/i).fill('https://youtu.be/abcdefghijk');
+  await page.getByPlaceholder(/paste a public youtube video url/i).fill(`https://youtu.be/${videoId}`);
   await page.getByRole('button', { name: /upload subtitles/i }).click();
   await page.locator('input[type=file][accept*=".csv"]').setInputFiles({
-    name: 'weather.csv', mimeType: 'text/csv', buffer: Buffer.from('Start,Duration,Text\n' + csv),
+    name: filename, mimeType: 'text/csv', buffer: Buffer.from('Start,Duration,Text\n' + csv),
   });
   await page.getByRole('button', { name: /^typing$/i }).click();
 }
@@ -38,8 +38,8 @@ test('starter review stays available after completing Typing and reloading Home'
 
   const recent = page.getByRole('button', { name: /^Open weather\.csv/ });
   await expect(recent).toBeVisible();
-  await expect(starter).toContainText('Starter complete · 1 missed word');
-  await page.getByRole('button', { name: 'Review missed words' }).click();
+  await expect(starter).toContainText('Starter complete · 1 corrected · 1 pending');
+  await page.getByRole('button', { name: 'Review missed words (1)' }).click();
   await expect(dialog).toContainText('Question 1 of 1');
   await choose('sky');
   await choose('Choose a song');
@@ -121,12 +121,45 @@ test('desktop review shows the first missed sentence and focused answer below th
   }
 });
 
+test('Continue resumes the latest review then returns to the older unfinished quiz', async ({ page }) => {
+  await page.route('https://**', route => route.abort());
+  await openTyping(page, '0,6,clouds gather');
+  await chooseExpert(page);
+  await typeAnswer(page, 'clouds');
+  const button = (name: string | RegExp) => page.getByRole('button', { name });
+  const resume = button(/^Continue/);
+  await button('Home').click();
+  await expect(resume).toContainText('weather.csv');
+  await page.reload();
+  await importTyping(page, '0,6,rain falls outside', 'garden.csv', 'lmnopqrstuv');
+  await chooseExpert(page);
+  for (const answer of ['hail', 'rain', 'fell', 'falls', 'inside', 'outside']) await typeAnswer(page, answer);
+  await button('Retry missed words').click();
+  await typeAnswer(page, 'rain');
+  await typeAnswer(page, 'falls');
+  await button('Home').click();
+  await expect(resume).toContainText('garden.csv');
+  await page.reload();
+
+  const status = 'Typing · Review · Missed word 3 of 3 · 1 to review';
+  await expect(resume).toContainText('garden.csv');
+  await expect(resume).toContainText(status);
+  await expect(page.getByText(status, { exact: true }).filter({ visible: true })).toHaveCount(2);
+  await resume.click();
+  await expect(page.getByRole('heading', { name: 'Missed word 3 of 3', exact: true })).toBeVisible();
+  await typeAnswer(page, 'outside');
+  await expect(page.getByRole('heading', { name: 'Review complete!' })).toBeVisible();
+  await button('Home').click();
+  await expect(resume).toContainText('weather.csv');
+  await expect(resume).toContainText('Blank 2');
+});
+
 test('missed words resume after reload and stay separate across attempts', async ({ page }) => {
   await openTyping(page, '0,6,rain falls');
   await chooseExpert(page);
   const button = (name: string | RegExp) => page.getByRole('button', { name });
   const completed = page.getByRole('heading', { name: 'Review complete!' });
-  const status = (count: number) => page.getByText(`Typing · Complete · 1 of 1 · ${count} to review`);
+  const finished = page.getByText('Typing · Complete · 1 of 1 · 0 to review');
 
   for (const answer of ['hail', 'snow', 'rain', 'fell', 'falls']) await typeAnswer(page, answer);
   await button('Retry missed words').click();
@@ -134,34 +167,36 @@ test('missed words resume after reload and stay separate across attempts', async
   await typeAnswer(page, 'wrong');
   await expect(page.getByText('Try again.')).toBeVisible();
   await button('Home').click();
-  await expect(status(1)).toBeVisible();
+  await expect(page.getByText('Typing · Review · Missed word 2 of 2 · 1 to review').filter({ visible: true })).toHaveCount(2);
   await page.reload();
   await button(/^Open weather.csv/).click();
-  await expect(page.getByText('Missed word 2 of 2')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Missed word 2 of 2', exact: true })).toBeVisible();
   await typeAnswer(page, 'falls');
   await expect(completed).toBeInViewport();
   await expect(page.getByText('2 incorrect attempts')).toBeVisible();
   await expect(page.getByText(/2 of 5 answers correct/)).toBeVisible();
 
   await button('Home').click();
-  await expect(status(0)).toBeVisible();
+  await expect(finished).toBeVisible();
   await page.reload();
-  await expect(status(0)).toBeVisible();
+  await expect(finished).toBeVisible();
   await button('New attempt').click();
   await button(/^typing$/i).click();
   await chooseExpert(page);
   for (const answer of ['rain', 'fell', 'falls']) await typeAnswer(page, answer);
   await button('Retry missed words').click();
-  await expect(page.getByText('Missed word 1 of 1')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Missed word 1 of 1', exact: true })).toBeVisible();
   await typeAnswer(page, 'fell');
   await page.reload();
-  await expect(status(0)).toBeVisible();
-  await expect(status(1)).toBeVisible();
+  await expect(finished).toBeVisible();
+  await expect(page.getByText('Typing · Review · Missed word 1 of 1 · 1 to review').filter({ visible: true })).toHaveCount(2);
+  await expect(button(/^Continue/)).toContainText('Attempt 2');
   await button(/^Open weather.csv.*Attempt 2/).click();
   await typeAnswer(page, 'falls');
   await expect(completed).toBeInViewport();
   await button('Home').click();
-  await expect(status(0)).toHaveCount(2);
+  await expect(finished).toHaveCount(2);
+  await expect(button(/^Continue/)).toHaveCount(0);
 });
 
 test('switching between Typing and Multiple Choice preserves each unfinished blank', async ({ page }) => {
@@ -308,3 +343,14 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     await checkQuestion();
   });
 }
+
+test('mixed-script review hides both copies of a missed word beside unspaced text', async ({ page }) => {
+  await openTyping(page, '0,6,今天desk，明天desk！');
+  await chooseExpert(page);
+  await expect(page.getByText('Blank 1 of 4')).toBeVisible();
+  for (const answer of ['今天', 'table', 'desk', '明天', 'desk']) await typeAnswer(page, answer);
+  await page.getByRole('button', { name: 'Retry missed words' }).click();
+  await expect(page.getByText('今天____，明天____！', { exact: true })).toBeVisible();
+  await typeAnswer(page, 'desk');
+  await expect(page.getByRole('heading', { name: 'Review complete!' })).toBeVisible();
+});

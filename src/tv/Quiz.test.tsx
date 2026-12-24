@@ -1,4 +1,4 @@
-import { practiceLines } from '../features/exercises/exerciseGenerator';
+import { practiceLines, prepareQuizCues } from '../features/exercises/exerciseGenerator';
 import { starter } from './starter';
 import { useState } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
@@ -390,4 +390,15 @@ it('resumes the second whitespace blank of an older untagged TV attempt', () => 
   fireEvent.change(screen.getByRole('textbox'), { target: { value: 'next' } });
   fireEvent.click(screen.getByText('Check'));
   expect(onAnswer).toHaveBeenCalledWith(expect.objectContaining({ correct: true, last: true }));
+});
+
+it('keeps an assisted retry on the repeated untagged word even when a unique word exists', () => {
+  const cues = prepareQuizCues(lesson(['今天，今天！明天']), undefined, 'und');
+  const round = beginDrill({ ...newRound(), webLanguage: 'und', preferUnique: true, assisted: true }, 1);
+  const onAnswer = vi.fn();
+  render(<Quiz cues={cues} index={0} round={round} retryWord={1} mode="typing"
+    available onAnswer={onAnswer} onReveal={vi.fn()} />);
+  expect(screen.getByRole('heading').textContent).toBe('…，____！明天');
+  for (const name of ['Letters', '今', '天', 'Check']) fireEvent.click(screen.getByRole('button', { name }));
+  expect(onAnswer).toHaveBeenCalledWith(expect.objectContaining({ wordIndex: 1, correct: true, last: true }));
 });

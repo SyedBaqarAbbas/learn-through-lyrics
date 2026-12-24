@@ -1,3 +1,4 @@
+import type { HomeLibrary } from '../persistence/home';
 import { useState } from 'react';
 import { Link2, Search } from 'lucide-react';
 import type { SubtitleTrack, VideoProject } from '../../types/transcript';
@@ -10,12 +11,13 @@ const apiUrl = import.meta.env.VITE_MUSIC_API_URL?.replace(/\/+$/, '') || (impor
 export type ProjectVideo = Pick<VideoProject, 'youtubeVideoId' | 'youtubeUrl' | 'title'> & { durationMs?: number };
 
 interface ProjectStarterProps {
-  projects: VideoProject[];
+  library?: HomeLibrary;
+  onResume: (project: VideoProject) => Promise<void>;
   onImport: (video: ProjectVideo) => void;
   onCreate: (video: ProjectVideo, track: SubtitleTrack) => Promise<void>;
 }
 
-export function ProjectStarter({ projects, onImport, onCreate }: ProjectStarterProps) {
+export function ProjectStarter({ library, onResume, onImport, onCreate }: ProjectStarterProps) {
   const checks = useRecordingChecks();
   const [searching, setSearching] = useState(Boolean(apiUrl));
   // Keep the original link, including any timestamps, across mode changes.
@@ -45,7 +47,8 @@ export function ProjectStarter({ projects, onImport, onCreate }: ProjectStarterP
         {searching ? (
           <MusicSearch
             checks={checks}
-            projects={projects}
+            library={library}
+            onResume={onResume}
             apiUrl={apiUrl}
             autoFocus={!!url}
             onLinkChange={setUrl}

@@ -1,5 +1,6 @@
 import type { SubtitleCue } from '../../types/transcript';
 import { cleanTargetWord } from './exerciseGenerator';
+import { cueSplitter, scriptLanguage } from '../transcripts/wordBoundaries';
 import { normalizeText } from '../transcripts/subtitleParser';
 import { WordMeaning } from '../transcripts/WordMeaning';
 import { ScoringNote } from './QuizScore';
@@ -23,13 +24,22 @@ function retryPrompt(cueText: string, targetWord: string) {
   const answer = cleanTargetWord(targetWord.trim());
   if (!answer) return text;
 
+  // Mixed scripts can have adjacent words without whitespace on either side.
+  if (scriptLanguage(text)) {
+    const { words, separators } = cueSplitter()(text);
+    const matches = words.map(word => cleanTargetWord(word).toLowerCase() === answer.toLowerCase());
+    if (matches.some(Boolean)) {
+      return separators[0] + words.map((word, i) => (matches[i] ? '____' : word) + separators[i + 1]).join('');
+    }
+  }
+
+  // Older attempts and phrase answers may span multiple current words.
   const literal = answer.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     .replace(/'/g, "['’`]").replace(/\s+/g, '\\s+');
-  const unspaced = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
   // Keep apostrophes and hyphens inside a word, but leave surrounding quotes visible.
   const letter = String.raw`[\p{L}\p{M}\p{N}]`;
   const joiner = "['’`-]?";
-  const pattern = unspaced.test(answer) ? literal
+  const pattern = scriptLanguage(answer) ? literal
     : `(?<!${letter}${joiner})${literal}(?!${joiner}${letter})`;
   return text.replace(new RegExp(pattern, 'giu'), '____');
 }
@@ -96,7 +106,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
           setReview({ completed: reviewed + 1, active: remaining > 1 });
         }}>
         <h2 className="font-bold">Missed word {reviewed + 1} of {mistakes.length}</h2>
-        <p className="text-lg">{prompt}</p>
+        <p className="text-lg whitespace-pre-wrap">{prompt}</p>
         {replayButton(active.cueText)}
         <input ref={answerInput} aria-label="Type missing word" placeholder="Type missing word"
           autoComplete="off" spellCheck={false} className="block w-full bg-slate-800 rounded-xl p-3" />

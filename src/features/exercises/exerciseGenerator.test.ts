@@ -70,6 +70,18 @@ describe('web quiz opening', () => {
     return prepareQuizCues(cues, 'Mi canción — Luna Norte');
   }
 
+  it('prefers unique targets and masks repeated clues without scoring extra words', () => {
+    const cues = lesson(['Verde verde mesa', '“Verde,” VERDE!', 'Bosque mesa papel barco']);
+    for (const seed of [1, 12345, 98765]) {
+      expect(generateMultipleChoiceQuestion(cues[0], cues, 'intermediate', seed)?.targetWord).toBe('mesa');
+      const repeated = generateMultipleChoiceQuestion(cues[1], cues, 'intermediate', seed)!;
+      expect(repeated.maskedText).toBe('“____,” ____!');
+      expect(repeated.originalText).toBe('“Verde,” VERDE!');
+      expect(repeated.targetIndices).toEqual(new Set([0]));
+      expect(repeated.items).toHaveLength(1);
+    }
+  });
+
   it('keeps the intro and still prefers Spanish vocabulary within a mixed-language line', () => {
     const cues = lesson(['¡Ay!', 'Oh-oh, oh, oh', 'Yeah!', 'Go!', 'Luna Norte', 'Oh oh DJ Sol yeah',
       'Ay, Luna Norte, la noche empieza aquí contigo']);
@@ -126,4 +138,33 @@ it('moves a two-choice retry only when it would repeat the original position', (
   expect(retryOptions(item, 1)).toEqual(['south', 'north']);
   expect(item.options).toEqual(['north', 'south']);
   expect(retryOptions({ options: ['north'], correctOptionIndex: 0 })).toEqual(['north']);
+});
+
+it('matches tagged Japanese boundaries and preserves mixed caption separators and timing', () => {
+  const text = 'Check-in  「今日は晴れです」  ！';
+  const cue = { id: 'day', index: 0, startMs: 200, endMs: 350, text, normalizedText: '' };
+  const quiz = (tag?: string) => {
+    const cues = prepareQuizCues([cue], undefined, tag);
+    expect(cues).toMatchObject([{ id: cue.id, startMs: 200, endMs: 350, text }]);
+    return generateMultipleChoiceQuestion(cues[0], cues, 'expert', 1, tag)!;
+  };
+  const tagged = quiz('ja');
+  expect(tagged.words[0]).toBe('Check-in');
+  expect(tagged.words.length).toBeGreaterThan(2);
+  expect(tagged.maskedText).toMatch(/^____  「_+」  ！$/);
+  expect(quiz('und')).toEqual(tagged);
+  expect(quiz()).toEqual(tagged);
+  expect(exercise("Don't re-enter today!").map(item => item.targetWord)).toEqual(["Don't", 're-enter', 'today']);
+});
+
+it('keeps segmentation independent of unique answer selection', () => {
+  const text = '今天，今天！明天';
+  const cue = { id: 'days', index: 0, startMs: 0, endMs: 300, text, normalizedText: '' };
+  function quiz(autoSegment: boolean, preferUnique: boolean) {
+    const cues = prepareQuizCues([cue], undefined, 'und', { autoSegment, preferUnique });
+    return generateMultipleChoiceQuestion(cues[0], cues, 'beginner', 12345, 'und')!;
+  }
+  expect(quiz(true, false).maskedText).toBe('____，____！明天');
+  expect(quiz(true, true).maskedText).toBe('今天，今天！____');
+  expect(quiz(false, true).words).toEqual([text]);
 });

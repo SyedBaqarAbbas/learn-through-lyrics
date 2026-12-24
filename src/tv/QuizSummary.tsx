@@ -2,11 +2,13 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDownUp, BookOpen, Check, CircleCheck, ListChecks, Play, RotateCcw, Trophy, X } from 'lucide-react';
 import { lookupMeaning, normalizeTerm } from '../features/transcripts/glossary';
 import { quizResult } from '../features/exercises/quizResult';
+import { starterMeaning } from './starter';
 import { points, type ReviewTarget, type Round } from './round';
 
 interface Props {
   typing?: boolean;
   canReplay?: boolean;
+  isStarter?: boolean;
   questions: number;
   round: Round;
   targets: ReviewTarget[];
@@ -17,7 +19,7 @@ interface Props {
   exit: () => void;
 }
 
-export function QuizSummary({ typing, questions, round, canReplay = !round.textOnly, targets, replay, retry, focusIndex, restart, exit }: Props) {
+export function QuizSummary({ isStarter, typing, questions, round, canReplay = !round.textOnly, targets, replay, retry, focusIndex, restart, exit }: Props) {
   const { totalAttempts, correctAnswers, mistakes, drill } = round;
   const textOnly = round.textOnly || round.practicedSilently;
   const resume = drill && drill.index < targets.length;
@@ -42,6 +44,12 @@ export function QuizSummary({ typing, questions, round, canReplay = !round.textO
 
   const [lookup, setLookup] = useState<{ index: number; trigger: HTMLButtonElement }>();
   const word = lookup && mistakes[lookup.index]?.targetWord;
+  const meanings = mistakes.map(({ targetWord }, i) => {
+    const target = byMistake.get(i);
+    return isStarter && target
+      ? starterMeaning(target.questionIndex, target.wordIndex)
+      : lookupMeaning(normalizeTerm(targetWord));
+  });
   useLayoutEffect(() => {
     if (!lookup) return;
     const previous = window.tvBack;
@@ -67,19 +75,19 @@ export function QuizSummary({ typing, questions, round, canReplay = !round.textO
         <div><dt>Questions completed</dt><dd>{questions} / {questions}</dd></div>
         <div><dt>Wrong submissions</dt><dd>{wrongAnswers}</dd></div>
       </dl>
-      {word && <div className="review-meaning" role="status">
-        <strong><bdi>{word}</bdi></strong>
-        <span>{lookupMeaning(normalizeTerm(word)) ?? 'Meaning unavailable in the offline glossary.'}</span>
-      </div>}
     </div>
     <div className="review-title">
-      <h3><BookOpen/> Words to revise{mistakes.length > 0 && ` (${mistakes.length})`}</h3>
+      {lookup && word ? <div className="review-meaning" role="status">
+        <strong><bdi>{word}</bdi></strong>
+        <span>{meanings[lookup.index]}</span>
+      </div> : <h3><BookOpen/> Words to revise{mistakes.length > 0 && ` (${mistakes.length})`}</h3>}
       {drill && <span><Check/> Practiced {drill.index} of {drill.total}</span>}
       {scrollable && <span><ArrowDownUp/> Scroll</span>}
     </div>
     {mistakes.length ? <div ref={review} role="region" aria-label="Missed words" className="review">
       {mistakes.map(({ targetWord, cueText, incorrectOptions, question, revealed }, i) => {
         const target = byMistake.get(i);
+        const unavailableId = meanings[i] ? undefined : `meaning-unavailable-${i}`;
         return <article key={i} data-row onFocus={e => e.currentTarget.scrollIntoView({ block: 'nearest' })}>
           <div>
             <h4><Check aria-label="Correct word"/><bdi>{targetWord}</bdi></h4>
@@ -92,15 +100,16 @@ export function QuizSummary({ typing, questions, round, canReplay = !round.textO
               {incorrectOptions.map(option => <s key={option}><X/><bdi>{option}</bdi></s>)}
             </div>
           </div>
-          {!canReplay ? <span/> : target ? <button onClick={() => replay(target)}
+          {!canReplay ? <span/> : target ? <button aria-describedby={unavailableId} onClick={() => replay(target)}
             aria-label={'Replay phrase for ' + targetWord + (question ? ', question ' + question : '')}>
             <Play/> Replay phrase
-          </button> : <span tabIndex={-1} data-scroll>Replay unavailable</span>}
+          </button> : <span aria-describedby={unavailableId} tabIndex={-1} data-scroll>Replay unavailable</span>}
+          {unavailableId ? <span id={unavailableId} data-scroll={!canReplay || undefined} tabIndex={canReplay ? undefined : -1}>Meaning unavailable</span> :
           <button aria-label={`Meaning of ${targetWord}`} aria-expanded={lookup?.index === i}
             onClick={event => setLookup(lookup?.index === i ? undefined : { index: i, trigger: event.currentTarget })}
             onBlur={() => setLookup(undefined)}>
             {lookup?.index === i ? 'Hide meaning' : 'Meaning'}
-          </button>
+          </button>}
         </article>;
       })}
     </div> : rating === 'perfect' ? <div className="review-message">

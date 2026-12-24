@@ -136,10 +136,10 @@ test('Home reload keeps starter review alongside a completed Typing lesson', asy
   const { container } = render(<App/>);
   const recent = await screen.findByRole('button', { name: /^Open done.csv/ });
   expect(screen.getByRole('button', { name: /Try a starter lesson/ }))
-    .toHaveTextContent('Starter complete · 1 missed word');
+    .toHaveTextContent('Starter complete · 1 corrected · 1 pending');
   const dialog = container.querySelector('dialog')!;
   dialog.showModal = () => { dialog.open = true; };
-  click('Review missed words');
+  click('Review missed words (1)');
   expect(screen.getByText('The ____ was pink above the trees.')).toBeVisible();
   click('sky');
   expect(screen.getByText('Review complete!')).toBeVisible();
@@ -164,8 +164,8 @@ test('Home preserves starter mistakes through extra practice and review until a 
   first.unmount();
 
   const reopened = await starterHome();
-  expect(reopened.start).toHaveTextContent('Starter complete · 1 missed word');
-  click('Review missed words');
+  expect(reopened.start).toHaveTextContent('Starter complete · 1 corrected · 1 pending');
+  click('Review missed words (1)');
   expect(screen.getByText(/Question 1 of 1/)).toBeVisible();
   expect(screen.getByText('The ____ was pink above the trees.')).toBeVisible();
   const retry = choices();
@@ -183,14 +183,14 @@ test('Home preserves starter mistakes through extra practice and review until a 
   reopened.unmount();
 
   const reviewed = await starterHome();
-  expect(reviewed.start).toHaveTextContent('Starter complete · 1 missed word · Reviewed');
+  expect(reviewed.start).toHaveTextContent('Starter complete · 1 corrected · 0 pending · Reviewed');
   fireEvent.click(reviewed.start);
   click('train');
   click('sky');
   expect(screen.getByText('2 of 2 correct on the first try · 0 corrected')).toBeVisible();
   click('Choose a song');
-  expect(reviewed.start).toHaveTextContent('Starter complete · 0 missed words');
-  expect(screen.queryByRole('button', { name: 'Review missed words' })).toBeNull();
+  expect(reviewed.start).toHaveTextContent('Starter complete · 0 corrected · 0 pending');
+  expect(screen.queryByRole('button', { name: 'Review missed words (1)' })).toBeNull();
 });
 
 test.each([false, true])('continue beginner English practice after starter (corrected answer: %s)', async correctMistake => {
@@ -206,10 +206,78 @@ test.each([false, true])('continue beginner English practice after starter (corr
   expect(screen.getByText('You spread a ____ across the floor.')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'map' }));
   expect(screen.getByText('Practice complete!')).toBeVisible();
+  expect(screen.getByText('2 of 2 correct on the first try · 0 corrected')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Choose a song' }));
   fireEvent.click(start);
   expect(screen.getByText('We caught the last ____ to the sea.')).toBeVisible();
   expect(saveProgress).not.toHaveBeenCalled();
+});
+
+test('a practice-only correction survives a perfect starter replay and clears on review', async () => {
+  mockStarterStorage();
+  const first = await openStarter();
+  const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+  click('train');
+  click('sky');
+  click(/Continue English practice/);
+  const options = within(screen.getByRole('button', { name: 'bag' }).parentElement!).getAllByRole('button');
+  options.filter(button => button.textContent !== 'bag').slice(0, 2).forEach(button => fireEvent.click(button));
+  click('bag');
+  click('map');
+  expect(screen.getByText('1 of 2 correct on the first try · 1 corrected')).toBeVisible();
+  fireEvent.click(within(first.dialog).getByRole('button', { name: 'Review missed words (1)' }));
+  expect(screen.getByText(/Question 1 of 1/)).toBeVisible();
+  expect(screen.getByText('I put my ____ beside the door.')).toBeVisible();
+  click('Choose a song');
+  first.unmount();
+
+  const replay = await openStarter();
+  click('train');
+  click('sky');
+  click('Back to Home');
+  click('Review missed words (1)');
+  click('bag');
+  expect(within(replay.dialog).getByText('0 pending')).toBeVisible();
+  click('Back to Home');
+  replay.unmount();
+
+  const reviewed = await starterHome();
+  expect(reviewed.start).toHaveTextContent('1 corrected · 0 pending');
+  click('Review again');
+  expect(screen.getByText('I put my ____ beside the door.')).toBeVisible();
+});
+
+test('review combines corrections from both sets once in lesson order', async () => {
+  mockStarterStorage();
+  const { dialog } = await openStarter();
+  const click = (name: string | RegExp) => fireEvent.click(within(dialog).getByRole('button', { name }));
+  click('train');
+  click('sea');
+  click('sky');
+  click(/Continue English practice/);
+  const options = within(screen.getByRole('button', { name: 'bag' }).parentElement!).getAllByRole('button');
+  fireEvent.click(options.find(button => button.textContent !== 'bag')!);
+  click('bag');
+  click('map');
+  click('Review missed words (2)');
+  expect(screen.getByText(/Question 1 of 2/)).toBeVisible();
+  click('sky');
+  expect(screen.getByText(/Question 2 of 2/)).toBeVisible();
+  click('bag');
+  expect(within(dialog).getByText('0 pending')).toBeVisible();
+  click('Back to Home');
+  expect(screen.getByText(/2 corrected · 0 pending/)).toBeVisible();
+});
+
+test.each([false, true])('older starter saves retain review status (reviewed: %s)', async reviewed => {
+  mockStarterStorage();
+  localStorage.setItem('web.starter-train.v1', JSON.stringify({
+    missed: [starter.tracks[0].cues[1].id], reviewed,
+  }));
+  const { start } = await starterHome();
+  expect(start).toHaveTextContent(`1 corrected · ${reviewed ? 0 : 1} pending`);
+  fireEvent.click(screen.getByRole('button', { name: reviewed ? 'Review again' : 'Review missed words (1)' }));
+  expect(screen.getByText('The ____ was pink above the trees.')).toBeVisible();
 });
 
 test('the starter allows retries and finishes without saving a lesson', async () => {
@@ -239,6 +307,23 @@ test('Home prioritizes the last unfinished attempt across tracks of one video', 
   fireEvent.click(resume);
   expect(await screen.findByText(/^Blank 2 of /)).toBeVisible();
   expect(useLearningStore.getState().project?.id).toBe('recent');
+});
+
+test.each([
+  ['2026-01-03', 'done.csv'],
+  ['2026-01-01', 'recent.csv'],
+])('Home ranks a review saved on %s alongside unfinished quizzes', async (updatedAt, expected) => {
+  library();
+  const read = vi.mocked(getProgress).getMockImplementation()!;
+  vi.mocked(getProgress).mockImplementation(async id => {
+    const saved = await read(id);
+    return saved && id === 'done'
+      ? { ...saved, updatedAt, review: { active: true, completed: 0 } }
+      : saved;
+  });
+  render(<App/>);
+  expect(await screen.findByRole('button', { name: /^Continue/ })).toHaveTextContent(expected);
+  expect(screen.getAllByText(/Review · Missed word 1 of 1/)).toHaveLength(expected === 'done.csv' ? 2 : 1);
 });
 
 test('TV focuses Continue and resumes the right track via the remote', async () => {

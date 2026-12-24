@@ -143,3 +143,13 @@ it.each([
   expect(preview.progress).toBeUndefined();
   expect(preview.project.tracks).toEqual(spanish.tracks);
 });
+
+it.each([2, 3, 4])('keeps independent quiz settings on version %i transfers', quizVersion => {
+  for (const autoSegment of [true, false]) {
+    const settings = { autoSegment, preferUnique: !autoSegment };
+    const { progress } = transfer({ ...attempt, ...settings, quizVersion,
+      ...(quizVersion === 4 ? { completedCueIds: ids.slice(0, 4),
+        partialAnswer: { ...attempt.partialAnswer, cueId: ids[4] } } : {}) });
+    expect(progress?.rounds?.typing).toMatchObject({ ...settings, hinted: true, draft: 'mer' });
+  }
+});

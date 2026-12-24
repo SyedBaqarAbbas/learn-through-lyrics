@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useEffectEvent, useMemo } from 'react';
 import type { SubtitleCue } from '../../types/transcript';
 import type { DifficultyLevel } from '../../stores/useLearningStore';
-import { generateMultipleChoiceQuestion, type MultipleChoiceBlank } from './exerciseGenerator';
+import { generateMultipleChoiceQuestion, promptWords, type MultipleChoiceBlank } from './exerciseGenerator';
 import { normalizeText } from '../transcripts/subtitleParser';
 import { calculateActiveWordIndex } from '../transcripts/WordHighlighter';
 import { useLearningStore } from '../../stores/useLearningStore';
@@ -147,6 +147,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
     );
   }
 
+  const displayedWords = promptWords(question.words, isAnswered ? [] : question.items.slice(activeBlankIndex));
   const { words, separators } = question;
   const opensSentence = activeItem.wordIndex === 0 ||
     /[.!?。！？][\p{Pe}\p{Pf}"']*$/u.test(words[activeItem.wordIndex - 1]);
@@ -186,9 +187,9 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
         </div>
 
         {/* Masked Sentence with Progressive Karaoke & Multi-Blank Rendering */}
-        <p className="text-xl sm:text-2xl wrap-anywhere font-extrabold text-slate-100 leading-relaxed tracking-wide">
+        <p className="whitespace-pre-wrap text-xl sm:text-2xl wrap-anywhere font-extrabold text-slate-100 leading-relaxed tracking-wide">
           {separators[0]}
-          {words.map((word, idx) => {
+          {displayedWords.map((word, idx) => {
             const isTarget = question.targetIndices.has(idx);
             const isSolved = isAnswered || idx < activeItem.wordIndex;
             const isActiveBlank = activeItem.wordIndex === idx;
@@ -210,7 +211,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
                         : 'bg-slate-950/60 text-slate-500 border-slate-800 decoration-slate-700'
                     }`}
                   >
-                    {isSolved ? word : '____'}
+                    {word}
                   </span>
                   {separators[idx + 1]}
                 </React.Fragment>

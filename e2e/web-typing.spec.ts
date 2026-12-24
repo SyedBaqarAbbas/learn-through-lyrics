@@ -38,8 +38,8 @@ test('starter review stays available after completing Typing and reloading Home'
 
   const recent = page.getByRole('button', { name: /^Open weather\.csv/ });
   await expect(recent).toBeVisible();
-  await expect(starter).toContainText('Starter complete · 1 missed word');
-  await page.getByRole('button', { name: 'Review missed words' }).click();
+  await expect(starter).toContainText('Starter complete · 1 corrected · 1 pending');
+  await page.getByRole('button', { name: 'Review missed words (1)' }).click();
   await expect(dialog).toContainText('Question 1 of 1');
   await choose('sky');
   await choose('Choose a song');

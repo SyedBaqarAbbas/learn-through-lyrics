@@ -2,6 +2,7 @@ import type { AnswerMethod } from './scoring';
 import React, { useEffect, useRef } from 'react';
 import type { SubtitleCue } from '../../types/transcript';
 import { useLearningStore, type DifficultyLevel } from '../../stores/useLearningStore';
+import { focusedMobileMode } from './modeFocus';
 import { QuizStart } from './QuizStart';
 import { QuizScore } from './QuizScore';
 import { GameCompletionSummary } from './GameCompletionSummary';
@@ -111,7 +112,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   }, [showHint, currentCue, activeItem, activeBlankIndex, partial]);
 
   useEffect(() => {
-    if (!isAnswered) inputRef.current?.focus();
+    if (!isAnswered && !focusedMobileMode()) inputRef.current?.focus();
   }, [currentCue?.id, difficulty, activeBlankIndex, isAnswered, inputRef, previewing]);
 
   useEffect(() => {
@@ -128,6 +129,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
       if (word.top < bounds.top) sentence.scrollTop += word.top - bounds.top;
       else if (word.bottom > bounds.bottom) sentence.scrollTop += word.bottom - bounds.bottom;
 
+      if (focusedMobileMode()) return;
       const overlay = form.closest<HTMLElement>('[data-focus-mode="true"]');
       const header = overlay ? null : document.querySelector('header');
       const offset = viewport?.offsetTop ?? 0;

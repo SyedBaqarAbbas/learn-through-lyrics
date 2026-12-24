@@ -47,6 +47,22 @@ async function renderLesson(startMs = 12000, lines = ['Rain falls']) {
 
 const start = () => screen.queryByRole('button', { name: /play first line/i });
 
+it('keeps focus on the selected mode when switching exercises on a phone', async () => {
+  vi.stubGlobal('innerWidth', 390);
+  try {
+    await renderLesson(0, ['Rain falls', 'Wind rises']);
+    for (const name of [/^typing$/i, /^multiple choice$/i, /^typing$/i]) {
+      const button = screen.getByRole('button', { name });
+      button.focus();
+      fireEvent.click(button);
+      expect(button).toHaveAttribute('aria-pressed', 'true');
+      expect(button).toHaveFocus();
+    }
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it.each(['multiple choice', 'typing'])('starts paused %s at the first line', async mode => {
   await renderLesson();
   act(() => media.onReady?.(player));

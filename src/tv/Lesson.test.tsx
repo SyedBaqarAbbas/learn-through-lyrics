@@ -80,3 +80,40 @@ it.each([undefined, 9, 1.5])('falls back to normal for missing or unavailable sp
   expect(result.current.canSlow).toBe(false);
   expect(adapter.setPlaybackRate).toHaveBeenLastCalledWith(0.75);
 });
+
+it('returns Back to the library handler after restarting Type from Letters', () => {
+  const back = vi.fn(() => true);
+  vi.stubGlobal('tvBack', back);
+  const showModal = vi.fn(function (this: HTMLDialogElement) {
+    this.open = true;
+    return window.tvBack;
+  });
+  Object.assign(HTMLDialogElement.prototype, { showModal, close: vi.fn() });
+  const view = open('letters');
+  try {
+    const { audio } = view;
+    fireEvent.click(button('Type'));
+    fireEvent.play(audio);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'green' } });
+    fireEvent.click(button('Check'));
+    expect(latest().totalAttempts).toBe(1);
+    fireEvent.click(button('Letters'));
+    expect(window.tvBack).not.toBe(back);
+    fireEvent.click(button('beginner'));
+    // The dialog must never capture a handler tied to the old keyed Quiz.
+    expect(showModal.mock.results[0].value).toBe(back);
+    act(() => { window.tvBack?.(); });
+    expect(button('Keyboard')).toBeVisible();
+    expect(window.tvBack).not.toBe(back);
+    fireEvent.click(button('beginner'));
+    fireEvent.click(button('Restart round'));
+    expect(latest().totalAttempts).toBe(0);
+    act(() => { window.tvBack?.(); });
+    expect(back).toHaveBeenCalledOnce();
+  } finally {
+    view.unmount();
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+    Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
+  }
+});

@@ -7,6 +7,11 @@ const duplicatePressMs = 400;
 export function handleRemote(event: KeyboardEvent) {
   const { key } = event;
   const active = document.activeElement;
+  if (key === 'Enter' && active?.matches('.letter-bank button:not([type="submit"])')) {
+    // Separate OK presses can spell doubled letters, holding OK cannot.
+    if (event.repeat || event.timeStamp < guardUntil) event.preventDefault();
+    return;
+  }
   if (key === 'Enter' && active?.matches(
     '.choices button, .exercise input, .exercise [type="submit"], .summary button, .restart-dialog button'
   )) {
@@ -28,7 +33,7 @@ export function handleRemote(event: KeyboardEvent) {
   if (!key.startsWith('Arrow')) return;
   event.preventDefault();
   const rows = Array.from(document.querySelectorAll('[data-row]'))
-    .map(row => Array.from(row.querySelectorAll<HTMLElement>('button:enabled, input:enabled, [data-scroll]')))
+    .map(row => Array.from(row.querySelectorAll<HTMLElement>(':is(button:enabled, input:enabled, [data-scroll])')))
     .map(row => row.filter(node => node.getAttribute('aria-disabled') !== 'true'))
     .filter(row => row.length > 0);
   const index = rows.findIndex(row => row.some(node => node === active));
@@ -38,7 +43,9 @@ export function handleRemote(event: KeyboardEvent) {
   }
   const row = rows[index];
   if (key === 'ArrowRight' || key === 'ArrowLeft') {
-    row[row.indexOf(active) + (key === 'ArrowRight' ? 1 : -1)]?.focus();
+    const nextIndex = row.indexOf(active) + (key === 'ArrowRight' ? 1 : -1);
+    const wrap = active.closest('.letters');
+    row[wrap ? (nextIndex + row.length) % row.length : nextIndex]?.focus();
     return;
   }
   // Reveal the rest of a tall choice or review entry before leaving the row.

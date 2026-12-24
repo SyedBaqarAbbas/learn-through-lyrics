@@ -84,6 +84,10 @@ progress::-webkit-progress-value { background: var(--mint) }
 .choices .correct { opacity: 1; background: var(--mint); color: #112233 }
 .choices .wrong { opacity: 1; background: #6e304a; color: #ffc4c4; text-decoration: line-through }
 input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
+.typing form button { padding-inline: .6em }
+.letter-bank { grid-column: 1 / -1; margin-top: .6vw }
+.letter-bank b { color: white }
+.letter-bank button { flex: 1; padding-inline: .25em; min-width: 0 }
 .receive { flex-direction: row; align-items: center; justify-content: space-between }
 .receive > div { flex: 1; max-width: 50vw }
 .receive h1 { font-size: 2.55rem; margin-top: .3em }

@@ -51,7 +51,7 @@ export function QuizSummary({ questions, round, targets, replay, retry, focusInd
   return <section className="summary">
     <div className="result">
       <div>
-        <span className="eyebrow"><Trophy/> Lesson complete{textOnly && ' · Text only'}</span>
+        <span className="eyebrow"><Trophy/> Lesson complete{round.assisted && " · Assisted"}{textOnly && ' · Text only'}</span>
         <h2>{heading}</h2>
         <p>{correctAnswers} of {totalAttempts} submissions correct</p>
       </div>

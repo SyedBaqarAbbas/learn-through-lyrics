@@ -18,6 +18,7 @@ interface Miss extends MistakeRecord {
 }
 
 export interface Round {
+  assisted?: boolean;
   difficulty: DifficultyLevel;
   // Pin the generated blanks until this question ends, including across reloads.
   questionDifficulty?: DifficultyLevel;

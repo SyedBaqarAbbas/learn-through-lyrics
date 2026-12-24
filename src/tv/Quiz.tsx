@@ -13,17 +13,20 @@ interface QuizProps {
   round: Round;
   retryWord?: number;
   available: boolean;
+  dialogOpen?: boolean;
+  onAssist?: () => void;
   onReveal: () => void;
   onAnswer: (answer: Answer) => void;
 }
 
-export function Quiz({ index, cues, mode, round, retryWord, available, onReveal, onAnswer }: QuizProps) {
+export function Quiz({ index, cues, mode, round, retryWord, available, dialogOpen, onAssist, onReveal, onAnswer }: QuizProps) {
   const cue = cues[index];
   const { blank, seed } = round;
   const difficulty = round.questionDifficulty ?? round.difficulty;
   const drill = round.drill?.active ? round.drill : undefined;
   const { rejected, solved } = drill ?? round;
   const [typed, setTyped] = useState('');
+  const [bank, setBank] = useState(false);
   const [hint, setHint] = useState(false);
   const reveal = mode === 'typing' && revealStatus(round);
   const revealed = reveal === 'revealed';
@@ -40,19 +43,32 @@ export function Quiz({ index, cues, mode, round, retryWord, available, onReveal,
     : question?.items.find(candidate => candidate.wordIndex === retryWord);
 
   useEffect(() => {
+    // Release Back before the dialog saves its previous handler. Restart replaces this Quiz.
+    if (!bank || dialogOpen) return;
+    const previous = window.tvBack;
+    window.tvBack = () => { setBank(false); return true; };
+    return () => { window.tvBack = previous; };
+  }, [bank, dialogOpen]);
+
+  useEffect(() => {
     if (!available || solved) return;
     const target = input.current || panel.current?.querySelector<HTMLButtonElement>('button:enabled');
     target?.focus();
     if (rejected.length) input.current?.select();
-    const revealGap = () => gap.current?.scrollIntoView({ block: 'nearest' });
+    const revealGap = () => {
+      gap.current?.scrollIntoView({ block: 'nearest' });
+      if (bank) panel.current?.querySelector(':focus')?.scrollIntoView({ block: 'nearest' });
+    };
     revealGap();
     // The keyboard can reflow long prompts after the input receives focus.
     if (mode !== 'typing') return;
     window.addEventListener('resize', revealGap);
     return () => window.removeEventListener('resize', revealGap);
-  }, [blank, rejected, available, solved, mode, revealed]);
+  }, [blank, rejected, available, solved, mode, bank, revealed]);
   if (!question || !item) return null;
 
+  const letters = bank ? [...new Set(item.targetWord.normalize('NFC').toLowerCase())].sort() : [];
+  const disabled = !available || solved;
   const hidden = new Set(solved ? [] : question.items.slice(drill ? 0 : blank).map(item => wordKey(item.targetWord)));
 
   function answer(choice: string) {
@@ -91,7 +107,19 @@ export function Quiz({ index, cues, mode, round, retryWord, available, onReveal,
             className={rejected.includes(option) ? 'wrong' : solved && option === item.targetWord ? 'correct' : ''}
             onClick={() => answer(option)}>{option}</button>)}
       </div>
-    ) : <form data-row onSubmit={e => { e.preventDefault(); answer(typed); }}>
+    ) : bank ? <div className="letter-bank">
+      <p>Assisted · <b dir="auto">{typed || '____'}</b></p>
+      {Array.from({ length: Math.ceil(letters.length / 6) }, (_, row) =>
+        <div key={row} data-row className="letters">
+          {letters.slice(row * 6, row * 6 + 6).map(letter =>
+            <button key={letter} disabled={disabled} onClick={() => setTyped(value => value + letter)}>{letter}</button>)}
+        </div>)}
+      <div data-row>
+        <button disabled={disabled} onClick={() => setTyped(value => [...value].slice(0, -1).join(''))}>Delete</button>
+        <button disabled={disabled} type="submit" onClick={() => answer(typed)}>Check</button>
+        <button disabled={disabled} onClick={() => setBank(false)}>Keyboard</button>
+      </div>
+    </div> : <form data-row onSubmit={e => { e.preventDefault(); answer(typed); }}>
       <input ref={input} placeholder="Missing word" value={typed} autoComplete="off" disabled={!available || solved}
         onChange={e => setTyped(e.target.value)} enterKeyHint="done" />
       <button disabled={!available || solved} type="submit">Check</button>
@@ -103,6 +131,10 @@ export function Quiz({ index, cues, mode, round, retryWord, available, onReveal,
           onReveal();
           input.current?.focus();
         }}>Reveal</button>}
+      <button disabled={disabled} type="button" onClick={() => {
+        setBank(true);
+        if (!drill && !round.assisted) onAssist?.();
+      }}>Letters</button>
     </form>}
     {!drill && <small className="scoring-rule">{scoringRule}</small>}
   </section>;

@@ -287,7 +287,8 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
       {practice && !replay ?
         <Quiz key={mode + ':' + cue.id + ':' + currentLevel + ':' + drill?.index + ':' + restartCount} mode={mode}
           index={index} cues={questions} round={round} available={textOnly || started}
-          retryWord={review?.wordIndex}
+          retryWord={review?.wordIndex} dialogOpen={!!pending}
+          onAssist={() => updateRound({ ...round, assisted: true })}
           onReveal={() => updateRound(revealAnswer(round))}
           onAnswer={answer => updateRound(drill ? submitDrill(round, answer) : submit(round, questions, index, answer))}/>
       : <section className="lyrics">
@@ -328,7 +329,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
             <ListRestart/> Restart quiz
           </button>}
           <button className="level" onClick={event => changeDifficulty(event.currentTarget)}>{currentLevel}</button>
-          <span>{points(round)} pts</span>
+          <span>{round.assisted && !drill && "Assisted · "}{points(round)} pts</span>
         </> : <button disabled={unavailable} aria-pressed={repeat} onClick={() => {
           setRepeat(!repeat);
           if (!repeat) { setLoopIndex(index); start(cue); }

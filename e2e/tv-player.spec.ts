@@ -201,7 +201,7 @@ test('Watch offers direct remote access to text practice after failure', async (
   await expect(button('Practice text')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Text only' })).toBeVisible();
-  await expect(button('Replay')).toBeDisabled();
+  await expect(button('Replay')).toHaveCount(0);
   await button('rain').click();
   await expect(button('clouds')).toBeEnabled();
 });
@@ -232,7 +232,7 @@ test('Watch text recovery resumes an active Quiz drill with its rejected choices
 
   await expect(page.getByRole('heading', { name: 'Text only' })).toBeVisible();
   await expect(page.locator('.exercise')).toContainText('Missed word 2 of 2');
-  await expect(button('Replay')).toBeDisabled();
+  await expect(button('Replay')).toHaveCount(0);
   await expect(button(rejected)).toBeDisabled();
   await button('clouds').click();
   await expect(page.getByText('Practiced 2 of 2')).toBeVisible();

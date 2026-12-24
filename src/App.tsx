@@ -862,7 +862,7 @@ export function App() {
                   <div className="flex flex-wrap items-center gap-1.5 xl:max-w-80">
                     <label htmlFor="quiz-difficulty" className="text-slate-400 font-medium">
                       {quizComplete || (showPending && pendingIndex === quizCues.length - 1)
-                        ? 'Replay difficulty' : 'Next question difficulty'}
+                        ? 'Next round difficulty' : 'Next question difficulty'}
                     </label>
                     <select
                       id="quiz-difficulty"
@@ -1086,7 +1086,8 @@ export function App() {
                       <span>{textOnly ? 'Subtitles' : 'Synchronized Subtitles'}</span>
                     </h3>
                     <span className="text-xs text-slate-400 font-mono">
-                      {transcriptIndex + 1} / {activeTrack?.cues.length ?? 0}
+                      {textOnly || activeCueIndex < 0 ? 'Subtitle' : 'Playback line'}{' '}
+                      <span>{transcriptIndex + 1} / {activeTrack?.cues.length ?? 0}</span>
                     </span>
                   </div>
 

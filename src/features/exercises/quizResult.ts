@@ -6,7 +6,7 @@ export function quizResult(correctAnswers: number, totalAttempts: number, missed
     return { accuracy, wrongAnswers, rating: 'perfect', title: 'Flawless Victory!' };
   }
   if (accuracy >= 85) {
-    return { accuracy, wrongAnswers, rating: 'outstanding', title: 'Outstanding Listening!' };
+    return { accuracy, wrongAnswers, rating: 'outstanding', title: 'Outstanding work!' };
   }
   if (accuracy >= 70) {
     return { accuracy, wrongAnswers, rating: 'great', title: 'Great Effort!' };

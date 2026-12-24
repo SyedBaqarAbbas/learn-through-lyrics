@@ -94,6 +94,7 @@ it('reopens the imported round under a new ID without changing the other mode', 
   expect(rounds.typing.draft).toBe('mer');
   expect(rounds['multiple-choice'].draft).toBeUndefined();
   expect(rounds.typing.hinted).toBe(true);
+  expect(rounds.typing.assisted).toBe(true);
   const solved = submit(rounds.typing, cues, 4, {
     value: 'mercado', target: 'mercado', wordIndex: 1, correct: true, last: true,
   });

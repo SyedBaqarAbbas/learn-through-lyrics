@@ -135,7 +135,7 @@ input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
   display: flex; align-items: center; gap: .65em;
 }
 .result, .review-title { justify-content: space-between }
-.result { position: relative; background: linear-gradient(110deg,#302a4c,#21253d); padding: 2vw 2.2vw; border-radius: 1.4vw }
+.result { position: relative; background: linear-gradient(110deg,#302a4c,#21253d); padding: 1vw 2.2vw; border-radius: 1.4vw }
 .result h2 { font-size: 1.8rem; line-height: 1.2; margin-top: .35em; letter-spacing: -.035em }
 .result p { margin: .3em 0 0; color: var(--muted); font-size: .94rem }
 .result dl { margin: 0; gap: 0 }

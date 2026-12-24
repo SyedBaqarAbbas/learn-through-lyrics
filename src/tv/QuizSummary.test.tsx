@@ -67,3 +67,29 @@ it.each([
     expect(screen.getByText('parcel')).toBeVisible();
   }
 });
+
+it('keeps perfect submission accuracy separate from assisted spelling', () => {
+  const round = { ...newRound(), assisted: true, correctAnswers: 1, totalAttempts: 1 };
+  render(<QuizSummary questions={1} round={round} targets={[]} replay={vi.fn()}
+    retry={vi.fn()} restart={vi.fn()} exit={vi.fn()}/>);
+  expect(screen.getByText('100%')).toBeVisible();
+  expect(screen.getByText(/Lesson complete · Assisted/)).toBeVisible();
+  expect(screen.queryByText(/first try|flawless|perfect/i)).toBeNull();
+});
+
+it('focuses Retry for one missed word even if the review overflows, then restores replay focus', () => {
+  const height = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(300);
+  try {
+    const mistakes = [{ targetWord: 'parcel', cueText: 'The parcel arrived.', incorrectOptions: ['letter'] }];
+    const round = { ...newRound(), correctAnswers: 6, totalAttempts: 7, mistakes };
+    const props = { questions: 6, round, targets: [{ mistakeIndex: 0, questionIndex: 0, wordIndex: 1 }],
+      replay: vi.fn(), retry: vi.fn(), restart: vi.fn(), exit: vi.fn() };
+    const { rerender } = render(<QuizSummary {...props}/>);
+    expect(screen.getByText('Scroll')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Retry 1 missed word' })).toHaveFocus();
+    rerender(<QuizSummary {...props} focusIndex={0}/>);
+    expect(screen.getByRole('button', { name: 'Replay phrase for parcel' })).toHaveFocus();
+  } finally {
+    height.mockRestore();
+  }
+});

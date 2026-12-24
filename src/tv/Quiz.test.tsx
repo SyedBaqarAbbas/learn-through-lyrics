@@ -157,7 +157,7 @@ it('keeps web segmentation and hints on resume and can retry the same missed wor
   fireEvent.change(screen.getByRole('textbox'), { target: { value: '東京' } });
   fireEvent.click(screen.getByText('Check'));
   const done = finishQuestion(submit(missed, cues, 0, answer.mock.calls[1][0]), cues);
-  expect(done).toMatchObject({ hinted: false, previousTarget: '東京' });
+  expect(done).toMatchObject({ hinted: false, assisted: true, previousTarget: '東京' });
   view.rerender(<Quiz {...props} round={beginDrill(done, 1)} retryWord={targets[0].wordIndex}/>);
   expect(screen.getByRole('heading')).toHaveTextContent('____、京都。');
 });

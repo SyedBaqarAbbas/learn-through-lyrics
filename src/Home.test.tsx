@@ -43,12 +43,38 @@ test('empty Home keeps web search and the focused TV starter', async () => {
   vi.mocked(getAllProjects).mockResolvedValue([]);
   vi.mocked(getProgress).mockResolvedValue(undefined);
   const web = render(<App/>);
+  expect(await screen.findByRole('button', { name: /Try a starter lesson/ })).toBeVisible();
   expect(screen.getByRole('searchbox')).toBeVisible();
   expect(screen.queryByRole('button', { name: /^Continue/ })).toBeNull();
   web.unmount();
   render(<TvApp/>);
   expect(screen.getByRole('button', { name: 'Open lesson' })).toHaveFocus();
   expect(screen.getByText('The Last Train')).toBeVisible();
+});
+
+test('the starter allows retries and finishes without saving a lesson', async () => {
+  vi.mocked(getAllProjects).mockResolvedValue([]);
+  vi.mocked(saveProgress).mockClear();
+  const { container } = render(<App/>);
+  const start = await screen.findByRole('button', { name: /Try a starter lesson/ });
+  // jsdom lacks the native modal methods.
+  const dialog = container.querySelector('dialog')!;
+  dialog.showModal = () => { dialog.open = true; };
+  dialog.close = () => { dialog.open = false; fireEvent(dialog, new Event('close')); };
+  fireEvent.click(start);
+  expect(screen.getByText('We caught the last ____ to the sea.')).toBeVisible();
+  const wrong = screen.getAllByRole('button').find(button =>
+    dialog.contains(button) && !['train', 'Choose a song'].includes(button.textContent!))!;
+  fireEvent.click(wrong);
+  expect(wrong).toBeDisabled();
+  expect(screen.getByText('Try another word.')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'train' }));
+  fireEvent.click(screen.getByRole('button', { name: 'sky' }));
+  expect(screen.getByText('Starter complete!')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Choose a song' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByRole('searchbox')).toBeVisible();
+  expect(saveProgress).not.toHaveBeenCalled();
 });
 
 test('Home prioritizes the last unfinished attempt across tracks of one video', async () => {
@@ -58,6 +84,7 @@ test('Home prioritizes the last unfinished attempt across tracks of one video', 
   render(<App/>);
   const resume = await screen.findByRole('button', { name: /^Continue/ });
   expect(resume).toHaveTextContent('recent.csv');
+  expect(screen.queryByRole('button', { name: /Try a starter lesson/ })).toBeNull();
   expect(resume).toHaveTextContent('English');
   expect(resume).toHaveTextContent('Typing · Question 2 of 3 · Blank 2');
   expect(resume).toHaveTextContent('1 to review');

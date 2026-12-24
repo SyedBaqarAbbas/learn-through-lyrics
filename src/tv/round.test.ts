@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  beginDrill, finishQuestion, newRound, points, questionIndex, restoreRounds, revealAnswer, revealStatus,
-  reviewTargets, submit, submitDrill,
+  beginDrill, finishQuestion, newRound, points, practiceTextFromWatch, questionIndex, restoreRounds,
+  revealAnswer, revealStatus, reviewTargets, submit, submitDrill,
 } from './round';
 import type { Answer, TvProgress } from './round';
 import { starter } from './starter';
@@ -14,6 +14,27 @@ const saved: TvProgress = { projectId: 'test', mode: 'multiple-choice', difficul
   completedCueIds: [cues[0].id], updatedAt: '' };
 
 describe('TV quiz rounds', () => {
+  it('keeps a revealed Type word and both guesses when continuing in text mode from Watch', () => {
+    const first = submit(newRound(), cues, 0, miss);
+    const second = submit(first, cues, 0, { ...miss, value: 'bus' });
+    const resumed = practiceTextFromWatch(revealAnswer(second));
+    expect(resumed.textOnly).toBe(true);
+    expect(revealStatus(resumed)).toBe('revealed');
+    const retyped = submit(resumed, cues, 0, answer);
+    expect(retyped.mistakes).toMatchObject([{ revealed: true, incorrectOptions: ['car', 'bus'] }]);
+    expect(reviewTargets(retyped.mistakes, cues)).toEqual([
+      { mistakeIndex: 0, questionIndex: 0, wordIndex: answer.wordIndex },
+    ]);
+  });
+
+  it('continues an active Quiz drill in text mode from Watch without resetting progress', () => {
+    const round = { ...newRound(), correctAnswers: 2, totalAttempts: 4,
+      drill: { active: true, index: 1, total: 2, solved: false, rejected: ['folder'], textOnly: false } };
+    expect(practiceTextFromWatch(round)).toEqual({
+      ...round, textOnly: true, drill: { ...round.drill, textOnly: true },
+    });
+  });
+
   it('blocks skipped, duplicate and already solved answers', () => {
     const round = newRound();
     expect(submit(round, cues, 1, answer)).toBe(round);

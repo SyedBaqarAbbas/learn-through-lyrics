@@ -1,16 +1,12 @@
 import { mergeShortCues, type PracticeCue } from '../features/exercises/mergeShortCues';
-import { normalizeText, sanitizeSubtitleText } from '../features/transcripts/subtitleParser';
+import { normalizeText, practiceText } from '../features/transcripts/subtitleParser';
 import type { SubtitleCue } from '../types/transcript';
 
 // Prepare saved projects here as well as fresh imports. Leave Watch and Karaoke untouched.
 export function practiceCues(track: SubtitleCue[], imported: boolean): PracticeCue[] {
   const lyrics: SubtitleCue[] = [];
   for (const cue of track) {
-    const text = sanitizeSubtitleText(cue.text)
-      .replace(/\[(?:music|instrumental|applause|laughter)\]|\((?:music|instrumental|applause|laughter)\)/gi, ' ')
-      .split(/\s+/)
-      .filter(word => /[\p{L}\p{N}]/u.test(word))
-      .join(' ');
+    const text = practiceText(cue.text);
     if (text) lyrics.push({ ...cue, text, normalizedText: normalizeText(text) });
   }
   const questions = imported ? mergeShortCues(lyrics) : lyrics.map(c => ({ ...c, sourceCount: 1 }));

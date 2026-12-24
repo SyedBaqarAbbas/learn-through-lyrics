@@ -206,32 +206,39 @@ export function parseCsvLine(line: string): string[] {
   return fields;
 }
 
-/**
- * Parses raw CSV string (e.g., from vidscript.co with Start, Duration, Text columns) into SubtitleCue[].
- */
-export function parseCsv(content: string): SubtitleCue[] {
-  const cleanContent = content.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-  const lines = cleanContent.split('\n').filter((l) => l.trim().length > 0);
+// Check the entire field before conversion. The SRT/VTT timestamp helper
+// accepts partial numbers and substitutes zero for missing clock components.
+function csvTimeMs(value = ''): number {
+  if (/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(value)) return Math.round(Number(value) * 1000);
+  if (/^\d+:(?:[0-5]?\d:)?[0-5]?\d(?:[.,]\d+)?$/.test(value)) return parseTimestampToMs(value);
+  return NaN;
+}
 
-  if (lines.length === 0) {
+export function parseCsv(content: string, recordingDurationMs?: number): SubtitleCue[] {
+  const cleanContent = content.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const lines = cleanContent.split('\n');
+  const firstRow = lines.findIndex(line => line.trim().length > 0);
+
+  if (firstRow === -1) {
     throw new Error('CSV file is empty.');
   }
 
   const cues: SubtitleCue[] = [];
+  const errors: string[] = [];
 
   // Parse header row
-  const headerFields = parseCsvLine(lines[0]).map((h) => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
-  
-  let startCol = headerFields.findIndex((h) => h.includes('start') || h.includes('time'));
+  const headerFields = parseCsvLine(lines[firstRow]).map((h) => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
+
+  let startCol = headerFields.findIndex((h) => h.includes('start') || h.startsWith('time'));
   let durationCol = headerFields.findIndex((h) => h.includes('duration') || h.includes('length'));
-  let endCol = headerFields.findIndex((h) => h.includes('end'));
+  const endCol = headerFields.findIndex((h) => h.includes('end'));
   let textCol = headerFields.findIndex((h) => h.includes('text') || h.includes('subtitle') || h.includes('transcript') || h.includes('content') || h.includes('lyric'));
 
-  let startLineIndex = 1;
+  let startLineIndex = firstRow + 1;
 
   // Fallback if header doesn't match standard names
-  if (startCol === -1 && textCol === -1) {
-    startLineIndex = 0; // No header row
+  if ((startCol === -1 && textCol === -1) || (durationCol === -1 && endCol === -1)) {
+    startLineIndex = firstRow; // No header row
     startCol = 0;
     durationCol = 1;
     textCol = 2;
@@ -242,47 +249,29 @@ export function parseCsv(content: string): SubtitleCue[] {
 
   for (let i = startLineIndex; i < lines.length; i++) {
     const fields = parseCsvLine(lines[i]);
-    if (fields.length === 0) continue;
+    if (!fields.some(Boolean)) continue;
 
-    const rawStart = fields[startCol] || '';
+    const startMs = csvTimeMs(fields[startCol]);
+    const useEnd = endCol !== -1 && !fields[durationCol];
+    const timingMs = csvTimeMs(fields[useEnd ? endCol : durationCol]);
+    const endMs = useEnd ? timingMs : startMs + timingMs;
+
+    const problems: string[] = [];
+    if (!Number.isSafeInteger(startMs)) problems.push('Start must be zero or a positive time.');
+    if (!Number.isSafeInteger(timingMs) || timingMs <= 0 || (useEnd && endMs <= startMs)) {
+      problems.push(useEnd ? 'End must be later than Start.' : 'Duration must be a positive time.');
+    } else if (Number.isSafeInteger(startMs) && !Number.isSafeInteger(endMs)) {
+      problems.push('Duration is too long.');
+    } else if (recordingDurationMs && recordingDurationMs > 0 && endMs > recordingDurationMs) {
+      problems.push('This line goes past the end of the recording (' + recordingDurationMs / 1000 + ' seconds).');
+    }
+    if (problems.length) {
+      errors.push('CSV row ' + (i + 1) + ' — ' + problems.join(' '));
+      if (errors.length === 3) break;
+      continue;
+    }
+
     const rawText = fields[textCol] || (fields.length > 2 ? fields[2] : '');
-
-    if (!rawStart && !rawText) continue;
-
-    // Parse start time (seconds or HH:MM:SS)
-    let startMs = 0;
-    if (rawStart.includes(':')) {
-      startMs = parseTimestampToMs(rawStart);
-    } else {
-      const sec = parseFloat(rawStart);
-      startMs = !isNaN(sec) ? Math.round(sec * 1000) : 0;
-    }
-
-    // Parse end / duration
-    let endMs = startMs + 3000; // default 3 seconds duration
-    if (durationCol !== -1 && fields[durationCol]) {
-      const rawDur = fields[durationCol];
-      if (rawDur.includes(':')) {
-        const durMs = parseTimestampToMs(rawDur);
-        endMs = startMs + durMs;
-      } else {
-        const durSec = parseFloat(rawDur);
-        if (!isNaN(durSec)) {
-          endMs = startMs + Math.round(durSec * 1000);
-        }
-      }
-    } else if (endCol !== -1 && fields[endCol]) {
-      const rawEnd = fields[endCol];
-      if (rawEnd.includes(':')) {
-        endMs = parseTimestampToMs(rawEnd);
-      } else {
-        const endSec = parseFloat(rawEnd);
-        if (!isNaN(endSec)) {
-          endMs = Math.round(endSec * 1000);
-        }
-      }
-    }
-
     const text = sanitizeSubtitleText(rawText);
     if (!text) continue;
 
@@ -290,19 +279,20 @@ export function parseCsv(content: string): SubtitleCue[] {
       id: `cue-csv-${cues.length + 1}-${startMs}`,
       index: cues.length,
       startMs,
-      endMs: Math.max(endMs, startMs + 500),
+      endMs,
       text,
       normalizedText: normalizeText(text),
     });
   }
 
+  if (errors.length) throw new Error(errors.join('\n') + '\nCorrect the times and upload the CSV again.');
   return cues;
 }
 
 /**
  * Auto-detects format from filename/content and parses subtitle file.
  */
-export function parseSubtitleFile(content: string, filename: string): SubtitleCue[] {
+export function parseSubtitleFile(content: string, filename: string, recordingDurationMs?: number): SubtitleCue[] {
   if (!content || !content.trim()) {
     throw new Error('Subtitle file is empty.');
   }
@@ -315,7 +305,7 @@ export function parseSubtitleFile(content: string, filename: string): SubtitleCu
   } else if (lowerName.endsWith('.srt') || content.includes('-->')) {
     cues = parseSrt(content);
   } else if (lowerName.endsWith('.csv') || content.toLowerCase().includes('start') || content.includes(',')) {
-    cues = parseCsv(content);
+    cues = parseCsv(content, recordingDurationMs);
   } else {
     throw new Error('Unsupported file format. Please upload an SRT, VTT, or CSV file.');
   }
@@ -331,4 +321,12 @@ export function parseSubtitleFile(content: string, filename: string): SubtitleCu
   });
 
   return cues;
+}
+
+export function practiceText(raw: string): string {
+  return sanitizeSubtitleText(raw)
+    .replace(/\[(?:music|instrumental|applause|laughter)\]|\((?:music|instrumental|applause|laughter)\)/gi, ' ')
+    .split(/\s+/)
+    .filter(word => /[\p{L}\p{N}]/u.test(word))
+    .join(' ');
 }

@@ -46,6 +46,11 @@ export function newRound(difficulty: DifficultyLevel = 'beginner', seed = 12345)
     correctAnswers: 0, totalAttempts: 0, mistakes: [], textOnly: false };
 }
 
+export function practiceTextFromWatch(round: Round): Round {
+  const { drill } = round;
+  return { ...round, textOnly: true, drill: drill?.active ? { ...drill, textOnly: true } : drill };
+}
+
 export function points(round: Round) {
   const { score, correct, attempts } = round.legacy ?? { score: 0, correct: 0, attempts: 0 };
   const hits = round.correctAnswers - correct;

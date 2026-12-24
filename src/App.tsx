@@ -378,7 +378,8 @@ export function App() {
   // new prompt back into view, including after a replay or focus change.
   useLayoutEffect(() => {
     const panel = exercisePanel.current;
-    if (!panel || view !== 'workspace') return;
+    // Results and missed-word review position their own focus targets.
+    if (!panel || quizComplete || view !== 'workspace') return;
     const selected = focusedMobileMode();
     if (selected && !isFocusMode) {
       selected.scrollIntoView({ block: 'nearest' });

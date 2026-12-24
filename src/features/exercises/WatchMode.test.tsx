@@ -22,8 +22,10 @@ describe('WatchMode Component', () => {
       onPrevLine: vi.fn(), onNextLine: vi.fn(), onChangeSpeed: vi.fn(),
     };
     const { rerender } = render(<WatchMode {...props} isPlaying />);
+    expect(screen.getByText(/pause.*word meanings/i)).toBeVisible();
     expect(screen.queryByRole('button', { name: /meaning/i })).toBeNull();
     rerender(<WatchMode {...props} isPlaying={false} />);
+    expect(screen.getByText(/click.*tab.*enter/i)).toBeVisible();
     const word = screen.getByRole('button', { name: /meaning of toujours/i });
     expect(word).toHaveClass('text-amber-300');
     fireEvent.click(word);

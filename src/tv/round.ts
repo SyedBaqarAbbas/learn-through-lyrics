@@ -1,4 +1,5 @@
 import type { SavedProjectProgress } from '../features/persistence/db';
+import { cleanTargetWord, quizWords } from '../features/exercises/exerciseGenerator';
 import type { DifficultyLevel, LearningMode, MistakeRecord } from '../stores/useLearningStore';
 import type { SubtitleCue } from '../types/transcript';
 
@@ -21,6 +22,8 @@ export interface Round {
   hinted?: boolean;
   activeId?: string;
   blank: number;
+  targets?: number[];
+  previousTarget?: string;
   rejected: string[];
   solved: boolean;
   completedCueIds: string[];
@@ -28,6 +31,8 @@ export interface Round {
   correctAnswers: number;
   mistakes: Miss[];
   textOnly: boolean;
+  // The completed round remains the source of truth for points and guesses.
+  drill?: { index: number; total: number; active: boolean; rejected: string[]; solved: boolean; textOnly: boolean };
   // Keep pre-upgrade points and their historical scoring rules intact.
   legacy?: { score: number; correct: number; attempts: number };
 }
@@ -37,6 +42,11 @@ export type TvProgress = SavedProjectProgress & { rounds?: Rounds };
 export function newRound(difficulty: DifficultyLevel = 'beginner', seed = 12345): Round {
   return { difficulty, seed, blank: 0, rejected: [], solved: false, completedCueIds: [],
     correctAnswers: 0, totalAttempts: 0, mistakes: [], textOnly: false };
+}
+
+export function practiceTextFromWatch(round: Round): Round {
+  const { drill } = round;
+  return { ...round, textOnly: true, drill: drill?.active ? { ...drill, textOnly: true } : drill };
 }
 
 export function points(round: Round) {
@@ -52,6 +62,38 @@ export function questionIndex(round: Round, cues: SubtitleCue[]) {
   const completed = new Set(round.completedCueIds);
   const active = cues.findIndex(c => c.id === round.activeId && !completed.has(c.id));
   return active >= 0 ? active : cues.findIndex(c => !completed.has(c.id));
+}
+
+export interface ReviewTarget {
+  mistakeIndex: number;
+  questionIndex: number;
+  wordIndex: number;
+}
+
+export function reviewTargets(mistakes: Miss[], cues: SubtitleCue[], languageCode?: string): ReviewTarget[] {
+  if (!mistakes.length) return [];
+  const byId = new Map(cues.map((cue, i) => [cue.id, i]));
+  // Older saves only identified the line by its text. Don't guess which
+  // occurrence to play if the same line or word appeared more than once.
+  const byText = new Map<string, number>();
+  cues.forEach((cue, i) => byText.set(cue.text, byText.has(cue.text) ? -1 : i));
+  const targets: ReviewTarget[] = [];
+  mistakes.forEach(({ cueId, cueText, wordIndex, targetWord }, mistakeIndex) => {
+    const index = cueId ? byId.get(cueId) : byText.get(cueText);
+    if (index === undefined || cues[index]?.text !== cueText) return;
+    const words = quizWords(cueText, languageCode).map(cleanTargetWord);
+    const word = wordIndex ?? words.indexOf(targetWord);
+    if (words[word] !== targetWord || (wordIndex === undefined && words.lastIndexOf(targetWord) !== word)) return;
+    targets.push({ mistakeIndex, questionIndex: index, wordIndex: word });
+  });
+  return targets;
+}
+
+export function beginDrill(round: Round, total: number): Round {
+  if (!total) return round;
+  const drill = round.drill;
+  if (drill && drill.index < total) return { ...round, drill: { ...drill, total, active: true } };
+  return { ...round, drill: { index: 0, total, active: true, rejected: [], solved: false, textOnly: round.textOnly } };
 }
 
 export function restoreRounds(saved: TvProgress | undefined, cues: SubtitleCue[]): Rounds {
@@ -91,6 +133,14 @@ export interface Answer {
   wordIndex: number;
   correct: boolean;
   last: boolean;
+  targets?: number[];
+}
+
+export function submitDrill(round: Round, { value, correct }: Answer): Round {
+  const { drill } = round;
+  if (!drill?.active || drill.solved || !value.trim() || drill.rejected.includes(value)) return round;
+  return { ...round, drill: { ...drill, solved: correct,
+    rejected: correct ? [] : [...drill.rejected, value] } };
 }
 
 export function submit(round: Round, cues: SubtitleCue[], index: number, answer: Answer): Round {
@@ -98,9 +148,9 @@ export function submit(round: Round, cues: SubtitleCue[], index: number, answer:
   if (round.solved || !value.trim() || round.rejected.includes(value)
     || index < 0 || questionIndex(round, cues) !== index) return round;
   const cue = cues[index];
-  const next = { ...round, activeId: cue.id, totalAttempts: round.totalAttempts + 1 };
+  const next = { ...round, targets: answer.targets, activeId: cue.id, totalAttempts: round.totalAttempts + 1 };
   if (correct) {
-    return { ...next, correctAnswers: round.correctAnswers + 1, rejected: [], hinted: false,
+    return { ...next, previousTarget: target, hinted: false, correctAnswers: round.correctAnswers + 1, rejected: [],
       blank: last ? round.blank : round.blank + 1, solved: last };
   }
   const rejected = [...round.rejected, value];
@@ -115,9 +165,14 @@ export function submit(round: Round, cues: SubtitleCue[], index: number, answer:
 // Only the final correct answer can unlock a transition. A clip may still
 // be playing after that answer, so completion is a separate, idempotent step.
 export function finishQuestion(round: Round, cues: SubtitleCue[]): Round {
+  if (round.drill?.solved) {
+    const index = round.drill.index + 1;
+    const active = index < round.drill.total;
+    return { ...round, drill: { ...round.drill, index, active, solved: false } };
+  }
   if (!round.solved || !round.activeId) return round;
   const next: Round = { ...round, completedCueIds: [...round.completedCueIds, round.activeId],
-    blank: 0, solved: false, activeId: undefined };
+    blank: 0, solved: false, activeId: undefined, targets: undefined };
   next.activeId = cues[questionIndex(next, cues)]?.id;
   return next;
 }

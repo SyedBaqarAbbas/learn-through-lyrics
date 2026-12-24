@@ -47,6 +47,7 @@ interface TypingModeProps {
   correctAnswers: number;
   onAnswerSubmit: (isCorrect: boolean, method: AnswerMethod) => void;
   textOnly?: boolean;
+  onNextQuestion?: () => void;
   onReplayLine: () => void;
   onReplayPhrase?: (cue: SubtitleCue) => void;
   onRestartGame?: () => void;
@@ -68,6 +69,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   correctAnswers,
   onAnswerSubmit,
   textOnly,
+  onNextQuestion,
   onReplayLine,
   onReplayPhrase,
   onRestartGame,
@@ -75,6 +77,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
 }) => {
   const localInputRef = useRef<HTMLInputElement>(null);
   const inputRef = externalInputRef ?? localInputRef;
+  const nextButtonRef = useRef<HTMLButtonElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const gapRef = useRef<HTMLSpanElement>(null);
   const completedCueIds = useLearningStore(state => state.completedCueIds);
@@ -111,7 +114,8 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   }, [showHint, currentCue, activeItem, activeBlankIndex, partial]);
 
   useEffect(() => {
-    if (!isAnswered) inputRef.current?.focus();
+    if (isAnswered) nextButtonRef.current?.focus();
+    else inputRef.current?.focus();
   }, [currentCue?.id, difficulty, activeBlankIndex, isAnswered, inputRef, previewing]);
 
   useEffect(() => {
@@ -302,7 +306,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
 
       {/* Typing Form */}
       <form ref={formRef} onSubmit={handleSubmit} className="space-y-3">
-        <div className="flex items-center gap-2 p-2 bg-slate-900 border border-slate-800 rounded-2xl focus-within:border-indigo-500/60 focus-within:ring-2 focus-within:ring-indigo-500/20 transition-all shadow-xl">
+        <div hidden={isAnswered && !!onNextQuestion} className="flex items-center gap-2 p-2 bg-slate-900 border border-slate-800 rounded-2xl focus-within:border-indigo-500/60 focus-within:ring-2 focus-within:ring-indigo-500/20 transition-all shadow-xl">
           <input
             ref={inputRef}
             type="text"
@@ -364,6 +368,17 @@ export const TypingMode: React.FC<TypingModeProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {isAnswered && onNextQuestion && (
+              <button
+                ref={nextButtonRef}
+                type="button"
+                onClick={onNextQuestion}
+                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-500 cursor-pointer"
+              >
+                Next question
+                <ArrowRightIcon className="w-4 h-4" />
+              </button>
+            )}
             {!isAnswered && partial && hintLetter && spellingMiss && !spellingMiss.shown && (
               <button
                 type="button"

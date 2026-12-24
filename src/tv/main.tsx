@@ -72,7 +72,8 @@ export function TvApp() {
     setError('');
     const store = useLearningStore.getState();
     store.setProject(project);
-    store.setMode((saved?.mode || 'watch') as LearningMode);
+    const exercise = saved && tvExercise(project, saved);
+    store.setMode((exercise?.mode || saved?.mode || 'watch') as LearningMode);
     store.setPlayerState('loading');
     if (saved) store.setCurrentTimeMs(saved.currentTimeMs);
     setProgress(saved);

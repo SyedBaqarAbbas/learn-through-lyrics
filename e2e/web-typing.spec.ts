@@ -47,6 +47,46 @@ test('starter review stays available after completing Typing and reloading Home'
   await expect(recent).toBeVisible();
 });
 
+test('phone mode switches keep keyboard focus above the restored question', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('https://**', route => route.abort());
+  await openTyping(page, '0,6,rain falls near town\n6,6,wind rises');
+  const input = page.getByRole('textbox', { name: /type missing word/i });
+  await input.fill('draft');
+  await page.reload();
+  await page.getByRole('button', { name: /^Open weather\.csv/ }).click();
+  await expect(input).toHaveValue('draft');
+
+  const typing = page.getByRole('button', { name: /^typing$/i });
+  const choice = page.getByRole('button', { name: /^multiple choice$/i });
+  const question = page.getByText('Question 1 of 2', { exact: true });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await typing.focus();
+  const initialTop = (await typing.boundingBox())!.y;
+  for (const selected of [choice, typing, choice, typing]) {
+    await page.keyboard.press(selected === choice ? 'Shift+Tab' : 'Tab');
+    await expect(selected).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(selected).toHaveAttribute('aria-pressed', 'true');
+    await expect(selected).toBeFocused();
+    await expect(question).toBeInViewport({ ratio: 1 });
+    const header = await page.locator('header').evaluate(el => el.getBoundingClientRect().bottom);
+    const prompt = (await question.boundingBox())!;
+    for (const button of [typing, choice]) {
+      await expect(button).toBeInViewport({ ratio: 1 });
+      const box = (await button.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(header);
+      expect(box.y + box.height).toBeLessThan(prompt.y);
+      expect(prompt.y - box.y - box.height).toBeLessThan(120);
+    }
+    expect((await typing.boundingBox())!.y).toBeCloseTo(initialTop, 0);
+    if (selected === typing) {
+      await expect(input).toBeInViewport({ ratio: 1 });
+      await expect(page.getByText('____', { exact: true }).first()).toBeInViewport({ ratio: 1 });
+    }
+  }
+});
+
 test('the typing field and Submit fit side by side on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openTyping(page, '0,6,rain falls');

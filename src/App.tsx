@@ -17,6 +17,7 @@ import { WatchMode } from './features/exercises/WatchMode';
 import { KaraokeMode } from './features/exercises/KaraokeMode';
 import { MultipleChoiceMode } from './features/exercises/MultipleChoiceMode';
 import { StarterLesson } from './features/exercises/StarterLesson';
+import { focusedMobileMode } from './features/exercises/modeFocus';
 import { TypingMode } from './features/exercises/TypingMode';
 import { LineRepeatControls, CUE_REPLAY_LEAD_IN_MS } from './features/exercises/LineRepeatControls';
 import { generateMultipleChoiceQuestion, prepareQuizCues } from './features/exercises/exerciseGenerator';
@@ -370,7 +371,7 @@ export function App() {
     typingInput.current?.focus();
   }, [isFocusMode]);
 
-  const typingFirst = mode === 'typing' && pendingIndex >= 0;
+  const exerciseFirst = exercise && pendingIndex >= 0;
   const exercisePanel = useRef<HTMLDivElement>(null);
   const quizComplete = pendingIndex < 0;
   // The results and the first question have different heights. Bring the
@@ -378,6 +379,11 @@ export function App() {
   useLayoutEffect(() => {
     const panel = exercisePanel.current;
     if (!panel || view !== 'workspace') return;
+    const selected = focusedMobileMode();
+    if (selected && !isFocusMode) {
+      selected.scrollIntoView({ block: 'nearest' });
+      return;
+    }
     const rect = panel.getBoundingClientRect();
     const top = isFocusMode ? 0 : 100;
     if (rect.top < top || rect.bottom > window.innerHeight) {
@@ -848,15 +854,15 @@ export function App() {
 
         {/* VIEW 3: LEARNING WORKSPACE */}
         {view === 'workspace' && project && !playerError && (
-          <div className={typingFirst ? 'grid grid-cols-1 gap-6' : 'space-y-6'}>
+          <div className={exerciseFirst ? 'grid grid-cols-1 gap-6' : 'space-y-6'}>
             {saveFailed && (
               <p role="alert" className="text-sm text-amber-300">
                 Progress could not be saved in this browser. Download the project to keep a backup.
               </p>
             )}
             {/* Top Workspace Header Bar */}
-            <div inert={isFocusMode} className={`flex flex-col xl:flex-row xl:items-center justify-between gap-4 p-4 bg-slate-900/80 border border-slate-800 rounded-2xl shadow-lg ${typingFirst ? 'max-lg:order-1' : ''}`}>
-              <div className="min-w-0 flex-1">
+            <div inert={isFocusMode} className={`flex flex-col xl:flex-row xl:items-center justify-between gap-4 p-4 bg-slate-900/80 border border-slate-800 rounded-2xl shadow-lg ${exerciseFirst ? 'max-lg:contents' : ''}`}>
+              <div className={`min-w-0 flex-1 ${exerciseFirst ? 'max-lg:order-1' : ''}`}>
                 <h2 className="text-base font-bold text-slate-100 line-clamp-2 wrap-anywhere">
                   {project.title || `YouTube Video (${project.youtubeVideoId})`}
                 </h2>
@@ -873,7 +879,7 @@ export function App() {
                     onClick={() => changeMode(m)}
                     data-mode={m}
                     aria-pressed={mode === m}
-                    className={`px-2 sm:px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition cursor-pointer ${
+                    className={`scroll-mt-24 max-sm:px-1 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-300 ${
                       mode === m
                         ? 'bg-indigo-600 text-white shadow-md'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
@@ -888,7 +894,7 @@ export function App() {
               </div>
 
               {/* Difficulty selector & Focus Mode button for workspace */}
-              <div className="flex flex-wrap items-center gap-3 text-xs">
+              <div className={`flex flex-wrap items-center gap-3 text-xs ${exerciseFirst ? 'max-lg:order-1' : ''}`}>
                 {(mode === 'multiple-choice' || mode === 'typing') && (
                   <div className="flex flex-wrap items-center gap-1.5 xl:max-w-80">
                     <label htmlFor="quiz-difficulty" className="text-slate-400 font-medium">
@@ -941,7 +947,7 @@ export function App() {
               </div>
             </div>
 
-            <div className={`grid grid-cols-1 gap-6 ${typingFirst ? 'max-lg:contents' : ''}`}>
+            <div className={`grid grid-cols-1 gap-6 ${exerciseFirst ? 'max-lg:contents' : ''}`}>
               {/* Keep one player and one set of answer handlers mounted across focus changes. */}
               <div data-focus-mode={isFocusMode} className={isFocusMode
                 ? 'fixed inset-0 z-50 bg-slate-950 p-4 sm:p-8 flex flex-col overflow-y-auto'
@@ -1042,7 +1048,7 @@ export function App() {
                   )}
 
                   {exercise && (
-                    <div ref={exercisePanel} className={`${typingFirst ? 'max-lg:order-first' : ''} lg:col-start-2 lg:row-start-1 lg:row-span-2 min-w-0 space-y-2 ${isFocusMode ? 'scroll-mt-2' : 'scroll-mt-28'}`}>
+                    <div ref={exercisePanel} className={`${exerciseFirst ? 'max-lg:order-first' : ''} lg:col-start-2 lg:row-start-1 lg:row-span-2 min-w-0 space-y-2 ${isFocusMode ? 'scroll-mt-2' : 'scroll-mt-28'}`}>
                       {!quizComplete && (
                         <p className="text-xs font-semibold text-indigo-300">
                           Question {Math.max(1, pendingIndex + (showPending ? 1 : 0))} of {quizCues.length}
@@ -1116,7 +1122,7 @@ export function App() {
               </div>
 
               {/* Synchronized Transcript */}
-              <div inert={isFocusMode} className={typingFirst ? 'min-w-0 max-lg:order-2' : 'min-w-0'}>
+              <div inert={isFocusMode} className={exerciseFirst ? 'min-w-0 max-lg:order-2' : 'min-w-0'}>
                 <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
                   <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                     <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">

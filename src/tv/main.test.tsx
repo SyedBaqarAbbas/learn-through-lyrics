@@ -22,7 +22,7 @@ afterEach(() => {
 it('keeps the illustrated starter and resumes question three with 20 points offline', async () => {
   HTMLElement.prototype.scrollIntoView = vi.fn();
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
-  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+  const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
   vi.mocked(getProgress).mockImplementation(async () => structuredClone(vi.mocked(saveProgress).mock.calls.at(-1)?.[0]));
 
   const { container } = render(<TvApp/>);
@@ -31,8 +31,15 @@ it('keeps the illustrated starter and resumes question three with 20 points offl
   const description = 'English · 6 lines · 22 seconds';
   expect(card()).toHaveTextContent(description);
   const button = (name: string) => screen.findByRole('button', { name });
-  fireEvent.click(await button('Open lesson'));
+  // Opening reads progress asynchronously. Flush the recording's connection
+  // effect before switching modes or advancing the playback clock.
+  async function openLesson(name: string) {
+    const trigger = await button(name);
+    await act(async () => { fireEvent.click(trigger); });
+  }
+  await openLesson('Open lesson');
   fireEvent.click(await button('Quiz'));
+  expect(play).toHaveBeenCalledTimes(1);
   const audio = container.querySelector('audio')!;
   vi.useFakeTimers();
   fireEvent.play(audio);
@@ -53,7 +60,7 @@ it('keeps the illustrated starter and resumes question three with 20 points offl
   expect(card()).not.toHaveTextContent('train.csv');
   expect(card()).toHaveClass('starter');
   expect(card()).toHaveTextContent('Quiz · Question 3 of 6');
-  fireEvent.click(await button('Continue'));
+  await openLesson('Continue');
   expect(await screen.findByText(/Question 3\/6/)).toBeVisible();
   expect(screen.getByText('20 pts')).toBeVisible();
 });

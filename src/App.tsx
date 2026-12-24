@@ -373,7 +373,14 @@ export function App() {
     typingInput.current?.focus();
   }, [isFocusMode]);
 
+  const [narrow, setNarrow] = useState(() => window.innerWidth < 1024);
+  useEffect(() => {
+    const updateLayout = () => setNarrow(window.innerWidth < 1024);
+    window.addEventListener('resize', updateLayout);
+    return () => window.removeEventListener('resize', updateLayout);
+  }, []);
   const exerciseFirst = exercise && pendingIndex >= 0;
+  const stackedExercise = narrow && exerciseFirst;
   const exercisePanel = useRef<HTMLDivElement>(null);
   const quizComplete = pendingIndex < 0;
   // The results and the first question have different heights. Bring the
@@ -702,6 +709,120 @@ export function App() {
     return () => window.removeEventListener('keydown', listener);
   }, []);
 
+  // Keep native Tab order aligned with the stacked layout without moving the player.
+  const settings = (
+    <div inert={isFocusMode} className="flex flex-wrap items-center gap-3 text-xs max-lg:order-1">
+      {(mode === 'multiple-choice' || mode === 'typing') && (
+        <div className="flex flex-wrap items-center gap-1.5 xl:max-w-80">
+          <label htmlFor="quiz-difficulty" className="text-slate-400 font-medium">
+            {quizComplete || (showPending && pendingIndex === quizCues.length - 1)
+              ? 'Next round difficulty' : 'Next question difficulty'}
+          </label>
+          <select
+            id="quiz-difficulty"
+            onFocus={event => event.currentTarget.scrollIntoView({ block: 'nearest' })}
+            aria-describedby="blank-percentage"
+            value={difficulty}
+            onChange={(e) => setDifficulty(e.target.value as DifficultyLevel)}
+            className="bg-slate-950 border border-slate-800 text-indigo-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold scroll-mt-28 scroll-mb-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-300 cursor-pointer"
+          >
+            <option value="beginner">Beginner (10%)</option>
+            <option value="intermediate">Intermediate (25%)</option>
+            <option value="advanced">Advanced (50%)</option>
+            <option value="expert">Expert (100%)</option>
+          </select>
+          <span id="blank-percentage" className="text-slate-400">
+            {singleGapStart && difficulty === 'beginner'
+              ? 'One blank to start, then 10% of words (minimum one).'
+              : 'Percent of words hidden per question (rounded down, minimum one).'}
+          </span>
+        </div>
+      )}
+      {exercise && pendingCue && (
+        <button
+          type="button"
+          onClick={requestRestart}
+          className="px-3 py-2 bg-slate-800 text-slate-200 hover:bg-slate-700 rounded-xl font-semibold cursor-pointer"
+        >
+          Restart quiz
+        </button>
+      )}
+
+      <button
+        onClick={() => {
+          if (playerAdapterRef.current && playerState === 'playing') {
+            lineSeek.cancel();
+            playerAdapterRef.current.pause();
+          }
+          setIsFocusMode(true);
+        }}
+        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-indigo-600/90 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold shadow-md transition cursor-pointer shrink-0"
+        title="Focus Mode (Only Video & MCQ Screen)"
+      >
+        <MaximizeIcon className="w-3.5 h-3.5" />
+        <span>Focus Mode</span>
+      </button>
+    </div>
+  );
+
+  const questionPanel = exercise && (
+    <div key="question-panel" ref={exercisePanel} className={`lg:col-start-2 lg:row-start-1 lg:row-span-2 min-w-0 space-y-2 ${isFocusMode ? 'scroll-mt-2' : 'scroll-mt-28'}`}>
+      {!quizComplete && (
+        <p className="text-xs font-semibold text-indigo-300">
+          Question {Math.max(1, pendingIndex + (showPending ? 1 : 0))} of {quizCues.length}
+        </p>
+      )}
+      {mode === 'multiple-choice' && (
+        <MultipleChoiceMode
+          inputRef={typingInput}
+          key={roundNumber}
+          shortcutsDisabled={showRestartModal || isCopyrightModalOpen}
+          firstPlay={firstPlay}
+          preparedQuestion={firstQuestion}
+          textOnly={textOnly}
+          currentCue={currentQuestion}
+          languageCode={activeTrack?.languageCode}
+          allCues={quizCues}
+          difficulty={currentDifficulty}
+          seed={exerciseSeed}
+          score={score}
+          totalAttempts={totalAttempts}
+          correctAnswers={correctAnswers}
+          onAnswerSubmit={handleAnswerSubmit}
+          onNextLine={handleNextLine}
+          onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+          onReplayPhrase={textOnly ? undefined : handleReplayPhrase}
+          onRestartGame={requestRestart}
+          onSwitchMode={changeMode}
+        />
+      )}
+
+      {mode === 'typing' && (
+        <TypingMode
+          inputRef={typingInput}
+          key={roundNumber}
+          firstPlay={firstPlay}
+          preparedQuestion={firstQuestion}
+          textOnly={textOnly}
+          currentCue={currentQuestion}
+          languageCode={activeTrack?.languageCode}
+          allCues={quizCues}
+          difficulty={currentDifficulty}
+          seed={exerciseSeed}
+          score={score}
+          totalAttempts={totalAttempts}
+          correctAnswers={correctAnswers}
+          onAnswerSubmit={handleAnswerSubmit}
+          onNextQuestion={canAdvance ? handleNextLine : undefined}
+          onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
+          onReplayPhrase={textOnly ? undefined : handleReplayPhrase}
+          onRestartGame={requestRestart}
+          onSwitchMode={changeMode}
+        />
+      )}
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
       {/* App Header */}
@@ -868,7 +989,7 @@ export function App() {
 
         {/* VIEW 3: LEARNING WORKSPACE */}
         {view === 'workspace' && project && !playerError && (
-          <div className={exerciseFirst ? 'grid grid-cols-1 gap-6' : 'space-y-6'}>
+          <div className={exerciseFirst ? 'grid grid-cols-1 gap-6 [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-indigo-300 [&_:focus-visible]:scroll-mt-28' : 'space-y-6'}>
             {saveFailed && (
               <p role="alert" className="text-sm text-amber-300">
                 Progress could not be saved in this browser. Download the project to keep a backup.
@@ -914,58 +1035,7 @@ export function App() {
                 </p>
               </div>
 
-              {/* Difficulty selector & Focus Mode button for workspace */}
-              <div className={`flex flex-wrap items-center gap-3 text-xs ${exerciseFirst ? 'max-lg:order-1' : ''}`}>
-                {(mode === 'multiple-choice' || mode === 'typing') && (
-                  <div className="flex flex-wrap items-center gap-1.5 xl:max-w-80">
-                    <label htmlFor="quiz-difficulty" className="text-slate-400 font-medium">
-                      {quizComplete || (showPending && pendingIndex === quizCues.length - 1)
-                        ? 'Next round difficulty' : 'Next question difficulty'}
-                    </label>
-                    <select
-                      id="quiz-difficulty"
-                      aria-describedby="blank-percentage"
-                      value={difficulty}
-                      onChange={(e) => setDifficulty(e.target.value as DifficultyLevel)}
-                      className="bg-slate-950 border border-slate-800 text-indigo-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold focus:outline-none cursor-pointer"
-                    >
-                      <option value="beginner">Beginner (10%)</option>
-                      <option value="intermediate">Intermediate (25%)</option>
-                      <option value="advanced">Advanced (50%)</option>
-                      <option value="expert">Expert (100%)</option>
-                    </select>
-                    <span id="blank-percentage" className="text-slate-400">
-                      {singleGapStart && difficulty === 'beginner'
-                        ? 'One blank to start, then 10% of words (minimum one).'
-                        : 'Percent of words hidden per question (rounded down, minimum one).'}
-                    </span>
-                  </div>
-                )}
-                {exercise && pendingCue && (
-                  <button
-                    type="button"
-                    onClick={requestRestart}
-                    className="px-3 py-2 bg-slate-800 text-slate-200 hover:bg-slate-700 rounded-xl font-semibold cursor-pointer"
-                  >
-                    Restart quiz
-                  </button>
-                )}
-
-                <button
-                  onClick={() => {
-                    if (playerAdapterRef.current && playerState === 'playing') {
-                      lineSeek.cancel();
-                      playerAdapterRef.current.pause();
-                    }
-                    setIsFocusMode(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-indigo-600/90 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold shadow-md transition cursor-pointer shrink-0"
-                  title="Focus Mode (Only Video & MCQ Screen)"
-                >
-                  <MaximizeIcon className="w-3.5 h-3.5" />
-                  <span>Focus Mode</span>
-                </button>
-              </div>
+              {!stackedExercise && settings}
             </div>
 
             <div className={`grid grid-cols-1 gap-6 ${exerciseFirst ? 'max-lg:contents' : ''}`}>
@@ -1000,6 +1070,7 @@ export function App() {
                   </div>
                 )}
                 <div className={`grid items-start lg:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4 lg:gap-6 ${isFocusMode ? 'w-full max-w-7xl mx-auto my-auto' : ''}`}>
+                  {stackedExercise && questionPanel}
                   <div className="min-w-0 space-y-3">
                     {silent ? <AudioPanel/> : practiceWithoutAudio ? (
                       <div className="rounded-xl bg-slate-900 p-4">
@@ -1068,63 +1139,7 @@ export function App() {
                     </div>
                   )}
 
-                  {exercise && (
-                    <div ref={exercisePanel} className={`${exerciseFirst ? 'max-lg:order-first' : ''} lg:col-start-2 lg:row-start-1 lg:row-span-2 min-w-0 space-y-2 ${isFocusMode ? 'scroll-mt-2' : 'scroll-mt-28'}`}>
-                      {!quizComplete && (
-                        <p className="text-xs font-semibold text-indigo-300">
-                          Question {Math.max(1, pendingIndex + (showPending ? 1 : 0))} of {quizCues.length}
-                        </p>
-                      )}
-                      {mode === 'multiple-choice' && (
-                        <MultipleChoiceMode
-                          inputRef={typingInput}
-                          key={roundNumber}
-                          shortcutsDisabled={showRestartModal || isCopyrightModalOpen}
-                          firstPlay={firstPlay}
-                          preparedQuestion={firstQuestion}
-                          textOnly={textOnly}
-                          currentCue={currentQuestion}
-                          languageCode={activeTrack?.languageCode}
-                          allCues={quizCues}
-                          difficulty={currentDifficulty}
-                          seed={exerciseSeed}
-                          score={score}
-                          totalAttempts={totalAttempts}
-                          correctAnswers={correctAnswers}
-                          onAnswerSubmit={handleAnswerSubmit}
-                          onNextLine={handleNextLine}
-                          onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
-                          onReplayPhrase={textOnly ? undefined : handleReplayPhrase}
-                          onRestartGame={requestRestart}
-                          onSwitchMode={changeMode}
-                        />
-                      )}
-
-                      {mode === 'typing' && (
-                        <TypingMode
-                          inputRef={typingInput}
-                          key={roundNumber}
-                          firstPlay={firstPlay}
-                          preparedQuestion={firstQuestion}
-                          textOnly={textOnly}
-                          currentCue={currentQuestion}
-                          languageCode={activeTrack?.languageCode}
-                          allCues={quizCues}
-                          difficulty={currentDifficulty}
-                          seed={exerciseSeed}
-                          score={score}
-                          totalAttempts={totalAttempts}
-                          correctAnswers={correctAnswers}
-                          onAnswerSubmit={handleAnswerSubmit}
-                          onNextQuestion={canAdvance ? handleNextLine : undefined}
-                          onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
-                          onReplayPhrase={textOnly ? undefined : handleReplayPhrase}
-                          onRestartGame={requestRestart}
-                          onSwitchMode={changeMode}
-                        />
-                      )}
-                    </div>
-                  )}
+                  {!stackedExercise && questionPanel}
 
                   {!textOnly && <LineRepeatControls
                     currentCue={currentCue}
@@ -1141,6 +1156,8 @@ export function App() {
                   />}
                 </div>
               </div>
+
+              {stackedExercise && settings}
 
               {/* Synchronized Transcript */}
               <div inert={isFocusMode} className={exerciseFirst ? 'min-w-0 max-lg:order-2' : 'min-w-0'}>

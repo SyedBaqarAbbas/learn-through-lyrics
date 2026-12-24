@@ -63,6 +63,51 @@ it('keeps pointer focus on the selected mode when switching exercises on a phone
   }
 });
 
+it('orders phone exercise controls before media and settings, keeping desktop order on resize', async () => {
+  vi.stubGlobal('innerWidth', 390);
+  try {
+    await renderLesson(0, ['Rain falls', 'Wind rises']);
+    const typing = screen.getByRole('button', { name: /^typing$/i });
+    fireEvent.click(typing);
+    const difficulty = screen.getByRole('combobox', { name: 'Next question difficulty' });
+    const mediaButton = screen.getByRole('button', { name: 'No video' });
+    const answer = () => screen.getByRole('textbox', { name: 'Type missing word' });
+    const precedes = (a: HTMLElement, b: HTMLElement) =>
+      expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    precedes(typing, answer());
+    precedes(answer(), mediaButton);
+    precedes(mediaButton, difficulty);
+
+    vi.stubGlobal('innerWidth', 1024);
+    fireEvent(window, new Event('resize'));
+    precedes(typing, screen.getByRole('combobox', { name: 'Next question difficulty' }));
+    precedes(screen.getByRole('combobox', { name: 'Next question difficulty' }), mediaButton);
+    precedes(mediaButton, answer());
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('keeps the Typing preview open across the desktop breakpoint in both directions', async () => {
+  vi.stubGlobal('innerWidth', 390);
+  try {
+    await renderLesson(0, ['Rain falls', 'Wind rises']);
+    fireEvent.click(screen.getByRole('button', { name: /^typing$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Preview line/i }));
+
+    const back = screen.getByRole('button', { name: 'Back to Typing' });
+    expect(back).toHaveFocus();
+    for (const width of [1024, 390]) {
+      vi.stubGlobal('innerWidth', width);
+      fireEvent(window, new Event('resize'));
+      expect(back).toBeVisible();
+      expect(back).toHaveFocus();
+    }
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it('moves keyboard focus from Multiple Choice to the typing answer on a phone', async () => {
   vi.stubGlobal('innerWidth', 390);
   try {

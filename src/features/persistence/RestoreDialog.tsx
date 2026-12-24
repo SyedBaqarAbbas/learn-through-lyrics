@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { exercisePosition } from './webProgress';
+import { completedPractice, exercisePosition } from './webProgress';
 import type { VideoProject } from '../../types/transcript';
 import { progressSchema, type SavedProjectProgress } from './db';
 
@@ -14,9 +14,11 @@ function describeAttempt({ project, progress }: Snapshot) {
   if (!parsed.success) return 'Unreadable progress';
   const { difficulty, mode, score } = parsed.data;
   const { completed, total, partial } = exercisePosition(project, parsed.data);
-  const status = total && completed.size === total ? 'Complete' : `${completed.size} of ${total} lines done`;
+  const complete = total > 0 && completed.size === total;
+  const practice = complete ? completedPractice(parsed.data) : mode.replace('-', ' ');
+  const status = complete ? 'Complete' : `${completed.size} of ${total} lines done`;
   const blank = partial ? ` · Blank ${partial.activeBlankIndex + 1}` : '';
-  return `${difficulty} · ${mode.replace('-', ' ')} · ${status}${blank} · Score ${score}`;
+  return `${difficulty} · ${practice} · ${status}${blank} · Score ${score}`;
 }
 
 interface RestoreDialogProps {

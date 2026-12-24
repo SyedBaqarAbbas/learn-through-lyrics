@@ -1,3 +1,4 @@
+import { RestoreDialog } from './features/persistence/RestoreDialog';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
@@ -635,4 +636,56 @@ it('explains each offline mixed-mode answer before and after missed-word review'
   type('rain');
   click('Check answer');
   checkResults();
+});
+
+it('compares original offline practice and help after typed review and export', async () => {
+  async function finish(mixed: boolean) {
+    await renderLesson(0, ['rain', 'clouds', 'sunshine', 'wind']);
+    const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+    const type = (value: string) => fireEvent.change(screen.getByRole('textbox', { name: 'Type missing word' }), { target: { value } });
+    click('No video');
+    click(/^multiple choice$/i);
+    click(/^\d\s*clouds$/i);
+    click(/^\d\s*rain$/i);
+    if (mixed) {
+      click(/^typing$/i);
+      click(/Show spelling hint/i);
+      type('clouds');
+      click('Submit');
+      click(/^multiple choice$/i);
+    } else {
+      click(/^\d\s*clouds$/i);
+    }
+    click(/^\d\s*sunshine$/i);
+    click(/^\d\s*wind$/i);
+    const project = useLearningStore.getState().project!;
+    const { submissionMode, outcomes, score, totalAttempts } = structuredClone(captureProgress()!);
+    expect(submissionMode).toBe(mixed ? 'mixed' : 'multiple-choice');
+    expect(outcomes?.assisted).toBe(mixed ? 1 : 0);
+    click('Type missed words');
+    type('rain');
+    click('Check answer');
+    expect(screen.getByText('Review complete!')).toBeVisible();
+    const snapshot = importProjectFromJson(exportProjectToJson(project, captureProgress()));
+    expect(snapshot.progress).toMatchObject({ submissionMode, outcomes, score, totalAttempts, review: { completed: 1 } });
+    cleanup();
+    return snapshot;
+  }
+
+  const local = await finish(false);
+  const backup = await finish(true);
+  const mixed = 'Mixed practice · Multiple Choice and Typing · Assisted';
+  expect(webExercise(backup.project, backup.progress!)?.text).toBe(mixed + ' · Complete · 4 of 4 · 0 to review');
+  expect(webExercise(local.project, local.progress!)?.text).toBe('Multiple Choice · Complete · 4 of 4 · 0 to review');
+
+  const prototype = HTMLDialogElement.prototype;
+  const original = prototype.showModal;
+  try {
+    prototype.showModal = function () { this.open = true; };
+    render(<RestoreDialog local={local} backup={backup} onCancel={vi.fn()} onRestore={vi.fn()} />);
+    expect(screen.getByText('Local progress').parentElement).toHaveTextContent('Multiple Choice · Complete · Score 40');
+    expect(screen.getByText('Backup progress').parentElement).toHaveTextContent(mixed + ' · Complete · Score 40');
+  } finally {
+    prototype.showModal = original;
+  }
 });

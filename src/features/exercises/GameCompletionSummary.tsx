@@ -4,7 +4,7 @@ import { cueSplitter, scriptLanguage } from '../transcripts/wordBoundaries';
 import { normalizeText } from '../transcripts/subtitleParser';
 import { WordMeaning } from '../transcripts/WordMeaning';
 import { ScoringNote } from './QuizScore';
-import { quizResult } from './quizResult';
+import { practiceLabels, quizResult } from './quizResult';
 import React from 'react';
 import { useLearningStore } from '../../stores/useLearningStore';
 import { TrophyIcon, StarIcon, BookOpenIcon, RefreshCwIcon, ArrowRightIcon, CheckIcon } from '../../components/icons';
@@ -131,11 +131,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
   const displayMistakes = reviewed && remaining ? [...mistakes.slice(reviewed), ...mistakes.slice(0, reviewed)] : mistakes;
   const missingDetails = correctAnswers - solvedBlanks.length;
   const { accuracy, rating, wrongAnswers, title: ratingTitle } = quizResult(correctAnswers, totalAttempts, mistakes.length);
-  const assisted = outcomes.assisted > 0 || outcomes.revealed > 0;
-  const practice = submissionMode === 'mixed' ? 'Mixed practice · Multiple Choice and Typing'
-    : submissionMode === 'multiple-choice' ? 'Multiple Choice · Word recognition'
-    : submissionMode === 'typing' ? (assisted ? 'Assisted typing' : 'Typing practice')
-    : 'Quiz practice';
+  const { practice, assisted, suffix } = practiceLabels(submissionMode, outcomes);
   let ratingColor = 'from-amber-400 to-orange-500';
   let badgeText = 'Practice complete';
   let IconComponent = BookOpenIcon;
@@ -185,7 +181,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
         )}
         <p className="text-sm font-semibold text-indigo-300">
           <span>{practice}</span>
-          {assisted && submissionMode !== 'typing' && ' · Assisted'}
+          {suffix}
           {textOnly && ' · Text only'}
         </p>
         <p className="text-sm text-slate-400 max-w-md mx-auto">

@@ -1,3 +1,4 @@
+import { practiceLabels } from '../exercises/quizResult';
 import { DEFAULT_WEB_DIFFICULTY, useLearningStore } from '../../stores/useLearningStore';
 import type { SubtitleCue, VideoProject } from '../../types/transcript';
 import {
@@ -156,12 +157,19 @@ export function exercisePosition(project: VideoProject, saved: Progress) {
   return { completed, pending, partial, questionDifficulty, exerciseLockedCueId, index, total: cues.length, review, misses, mistakes };
 }
 
+export function completedPractice({ mode, submissionMode, outcomes }: Progress) {
+  // Older saves only recorded the selected mode.
+  const method = submissionMode ?? (mode === 'multiple-choice' || mode === 'typing' ? mode : null);
+  return method ? practiceLabels(method, outcomes).summary : mode;
+}
+
 export function webExercise(project: VideoProject, saved: SavedProjectProgress) {
   if (saved.mode !== 'multiple-choice' && saved.mode !== 'typing') return;
   const progress = progressSchema.safeParse(saved);
   if (!progress.success) return;
   const { index, total, partial, review, misses } = exercisePosition(project, progress.data);
-  const mode = saved.mode === 'multiple-choice' ? 'Multiple Choice' : 'Typing';
+  const mode = index < 0 ? completedPractice(progress.data)
+    : saved.mode === 'multiple-choice' ? 'Multiple Choice' : 'Typing';
   const remaining = misses - (review?.completed ?? 0);
   if (review?.active && remaining > 0) {
     return {

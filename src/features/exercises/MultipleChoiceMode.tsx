@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useEffectEvent, useMemo } from 'react';
 import type { SubtitleCue } from '../../types/transcript';
 import type { DifficultyLevel } from '../../stores/useLearningStore';
-import { generateMultipleChoiceQuestion, type MultipleChoiceBlank } from './exerciseGenerator';
+import { generateMultipleChoiceQuestion, promptWords, type MultipleChoiceBlank } from './exerciseGenerator';
 import { normalizeText } from '../transcripts/subtitleParser';
 import { calculateActiveWordIndex } from '../transcripts/WordHighlighter';
 import { useLearningStore } from '../../stores/useLearningStore';
@@ -127,6 +127,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = (props) => 
   if (isGameComplete) {
     return (
       <GameCompletionSummary
+        textOnly={textOnly}
         totalCues={allCues.length}
         allCues={allCues}
         onReplayPhrase={onReplayPhrase}
@@ -145,7 +146,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = (props) => 
   if (!currentCue || !question || !activeItem) {
     return (
       <div className="p-8 text-center bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl">
-        <QuizStart available={!currentCue && allCues.length > 0} onPlay={onReplayLine} />
+        <QuizStart available={!textOnly && !currentCue && allCues.length > 0} onPlay={onReplayLine} />
       </div>
     );
   }
@@ -154,6 +155,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = (props) => 
     return <TypingMode recall {...props} preparedQuestion={question} />;
   }
 
+  const displayedWords = promptWords(question.words, isAnswered ? [] : question.items.slice(activeBlankIndex));
   const { words, separators } = question;
   const opensSentence = activeItem.wordIndex === 0 ||
     /[.!?。！？][\p{Pe}\p{Pf}"']*$/u.test(words[activeItem.wordIndex - 1]);
@@ -193,9 +195,9 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = (props) => 
         </div>
 
         {/* Masked Sentence with Progressive Karaoke & Multi-Blank Rendering */}
-        <p className="text-xl sm:text-2xl wrap-anywhere font-extrabold text-slate-100 leading-relaxed tracking-wide">
+        <p className="whitespace-pre-wrap text-xl sm:text-2xl wrap-anywhere font-extrabold text-slate-100 leading-relaxed tracking-wide">
           {separators[0]}
-          {words.map((word, idx) => {
+          {displayedWords.map((word, idx) => {
             const isTarget = question.targetIndices.has(idx);
             const isSolved = isAnswered || idx < activeItem.wordIndex;
             const isActiveBlank = activeItem.wordIndex === idx;
@@ -217,7 +219,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = (props) => 
                         : 'bg-slate-950/60 text-slate-500 border-slate-800 decoration-slate-700'
                     }`}
                   >
-                    {isSolved ? word : '____'}
+                    {word}
                   </span>
                   {separators[idx + 1]}
                 </React.Fragment>
@@ -303,12 +305,11 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = (props) => 
 
       {/* Action Controls */}
       <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-        {firstPlay ? <QuizStart available onPlay={onReplayLine} /> : (
+        {textOnly ? null : firstPlay ? <QuizStart available onPlay={onReplayLine} /> : (
           <button
-            disabled={textOnly}
             onClick={onReplayLine}
             className="disabled:opacity-50 disabled:cursor-not-allowed px-5 py-3 bg-indigo-600/90 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition shadow-lg cursor-pointer"
-            title={textOnly ? undefined : 'Listen to this line again'}
+            title="Listen to this line again"
           >
             <RotateCcwIcon className="w-4 h-4" />
             <span>Replay Line (R)</span>

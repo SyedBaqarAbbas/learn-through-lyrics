@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mockTvPlayer } from './tvPlayer';
+import { delaySeek, mockTvPlayer } from './tvPlayer';
 
 async function lesson(page: Page, csv = '0,6,rain falls\n6,6,clouds gather\n12,6,winds blow', autoReady = true) {
   await mockTvPlayer(page, autoReady);
@@ -41,10 +41,45 @@ test('entering Multiple Choice while Watch is playing holds the first unanswered
   await expect(page.getByTitle('Next Subtitle', { exact: true })).toBeDisabled();
 });
 
+test('a fresh long caption starts with one gap and remembers an explicit higher level', async ({ page }) => {
+  await page.route('https://**', route => route.abort());
+  const line = 'Visitors should leave their coats beside the front desk before entering today';
+  await lesson(page, `0,6,${line}\n6,1,Welcome`);
+  await quiz(page);
+  const level = page.getByRole('combobox', { name: 'Next question difficulty' });
+  await expect(level).toBeVisible();
+  await expect(level).toHaveValue('beginner');
+  await expect(page.getByText('Question 1 of 2', { exact: true })).toBeVisible();
+  const prompt = page.locator('[data-focus-mode] p:visible').filter({ hasText: '____' });
+  await expect(prompt).toBeVisible();
+  const words = (await prompt.textContent())!.trim().split(/\s+/);
+  expect(words.filter(word => word === '____')).toHaveLength(1);
+  const original = line.split(' ');
+  const answer = original[words.indexOf('____')];
+  words[words.indexOf('____')] = answer;
+  expect(words).toEqual(original);
+  await expect(option(page, answer)).toBeEnabled();
+
+  await level.selectOption('intermediate');
+  await expect(page.getByText(/beginner \(1 blank\)/i)).toBeVisible();
+  await page.getByRole('button', { name: 'Restart quiz' }).click();
+  await page.getByRole('button', { name: 'Confirm & Restart' }).click();
+  await expect(page.getByText('Blank 1 of 3')).toBeVisible();
+  const chosen = await prompt.textContent();
+  await page.getByRole('button', { name: 'Home' }).click();
+  await expect(page.getByRole('button', { name: /^Open weather\.csv/ })).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: /^Open weather\.csv/ }).click();
+  await expect(level).toHaveValue('intermediate');
+  await expect(page.getByText('Blank 1 of 3')).toBeVisible();
+  await expect(prompt).toHaveText(chosen!);
+});
+
 test('two short subtitles stay separate and the first question is ready during player startup', async ({ page }) => {
   await lesson(page, '12,0.2,Oh\n12.2,0.3,rain\n12.5,2,clouds', false);
   await quiz(page);
   await expect(page.getByText('Question 1 of 3', { exact: true })).toBeVisible();
+  await expect(page.getByText(/beginner \(1 blank\)/i)).toBeVisible();
   await expect(option(page, 'Oh')).toBeEnabled();
   await expect(page.getByText('Loading video…')).toBeVisible();
   await page.getByRole('button', { name: /^typing$/i }).click();
@@ -159,6 +194,7 @@ test('Watch and Karaoke retain normal playback and navigation after leaving a qu
   await page.getByRole('button', { name: 'karaoke', exact: true }).click();
   await at(page, 8);
   await expect(page.getByTitle('Next Subtitle', { exact: true })).toBeEnabled();
+  await expect(page.getByText('2 / 3', { exact: true }).locator('..').filter({ hasText: 'Playback line' })).toBeVisible();
   await expect(page.getByText('2 / 3')).toBeVisible();
   expect(await state(page)).toBe(1);
   await page.getByRole('button', { name: 'watch', exact: true }).click();
@@ -219,6 +255,9 @@ test('a single-question replay starts unsolved', async ({ page }) => {
   await expect(option(page, 'sun')).toHaveCount(0);
   await input.fill('sun');
   await input.press('Enter');
+  await expect(page.getByText('Multiple Choice · Word recognition')).toBeVisible();
+  await expect(page.getByText(/1 of 1 answers correct/)).toBeVisible();
+  await expect(page.getByText(/listening|master listener/i)).toHaveCount(0);
   await page.getByRole('button', { name: /play again/i }).click();
   await page.getByRole('button', { name: 'Confirm & Restart' }).click();
   await expect(input).toBeEnabled();
@@ -297,6 +336,21 @@ test('phone replay returns from the review to the prompt and the score counts in
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
+test('one short text-only question reports recognition without listening claims', async ({ page }) => {
+  await lesson(page, '0,6,sun');
+  await page.evaluate(() => window.tvPlayer.fail(100));
+  await page.getByRole('button', { name: 'Practice text' }).click();
+  await expect(page.getByRole('button', { name: /replay/i })).toHaveCount(0);
+  const input = page.getByRole('textbox', { name: 'Type missing word' });
+  await input.fill('sun');
+  await input.press('Enter');
+  await expect(page.getByText('All submissions correct')).toBeVisible();
+  await expect(page.getByText('Multiple Choice · Word recognition').locator('..')).toContainText('Text only');
+  await expect(page.getByText(/1 of 1 answers correct/)).toBeVisible();
+  await expect(page.getByText('100%', { exact: true })).toBeVisible();
+  await expect(page.getByText(/listening|master listener/i)).toHaveCount(0);
+});
+
 test('narrow text-only questions give reading clues after each mistake', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await lesson(page, '0,6,It rains\n6,6,It snows\n12,6,It freezes');
@@ -319,6 +373,13 @@ test('narrow text-only questions give reading clues after each mistake', async (
     await correct.click();
   }
   await expect(page.getByText('Question 3 of 3', { exact: true })).toBeVisible();
+  await option(page, 'freezes').click();
+  await expect(page.getByText(/3 of 5 answers correct/)).toBeVisible();
+  await expect(page.getByText('Multiple Choice · Word recognition').locator('..')).toContainText('Text only');
+  await expect(page.getByText(/listening|master listener/i)).toHaveCount(0);
+  await expect(page.getByText('60%', { exact: true })).toBeVisible();
+  await expect(page.getByText('Retry without a hint').locator('..').locator('dd')).toHaveText('2');
+  await expect(page.getByRole('button', { name: /replay/i })).toHaveCount(0);
 });
 
 test.describe('phone quiz navigation', () => {
@@ -366,9 +427,81 @@ for (const lines of [['Hola'], ['Hola', 'Hola'], ['¡Hola!', 'HOLA.']]) {
       await page.keyboard.press('1');
       await expect(page.getByText('Question ' + (i + 1) + ' of ' + lines.length, { exact: true })).toBeVisible();
       await expect(page.getByText('Score: ' + i * 10, { exact: true })).toBeVisible();
+      await expect(page.getByText(i ? 'Submission Accuracy: 100% (1/1)' : 'Submission Accuracy: —', { exact: true })).toBeVisible();
       await input.fill('hola');
       await page.getByRole('button', { name: 'Submit', exact: true }).click();
     }
     await expect(page.getByText('Final Score').locator('..')).toHaveText('Final Score' + lines.length * 10);
   });
 }
+
+test('preloads word blanks in a short mixed-script lesson without a matching tag', async ({ page }) => {
+  await lesson(page, '0,0.3,今天，明天！\n0.3,1,Next 今天', false);
+  await quiz(page);
+  await expect(page.getByText('Question 1 of 2', { exact: true })).toBeVisible();
+  const sentence = page.locator('p').filter({ hasText: /^(____，明天！|今天，____！)$/ });
+  await expect(sentence).toBeVisible();
+  const answer = (await sentence.textContent())!.startsWith('____') ? '今天' : '明天';
+  await expect(option(page, answer)).toBeEnabled();
+  await page.getByRole('button', { name: /^typing$/i }).click();
+  await expect(page.getByRole('textbox', { name: 'Type missing word' })).toBeEnabled();
+  await expect(sentence).toBeVisible();
+});
+
+for (const mode of ['Multiple Choice', 'Typing']) {
+  test(`${mode} hides repeated clues through retries and solved Expert blanks`, async ({ page }) => {
+    await lesson(page, '0,6,Verde azul verde azul\n6,6,Bosque mesa papel barco');
+    if (mode === 'Typing') await page.getByRole('button', { name: /^typing$/i }).click();
+    else await quiz(page);
+    await expect(page.getByText('Question 1 of 2', { exact: true })).toBeVisible();
+    const prompt = page.locator('[data-focus-mode] p:visible').filter({ hasText: '____' });
+    await expect(prompt).toHaveText(/^(____ azul ____ azul|Verde ____ verde ____)$/);
+
+    async function answer(word: string) {
+      if (mode === 'Typing') {
+        const input = page.getByRole('textbox', { name: /type missing word/i });
+        await input.fill(word);
+        await input.press('Enter');
+      } else {
+        await option(page, word).click();
+      }
+    }
+
+    await page.getByRole('combobox').selectOption('expert');
+    await page.getByRole('button', { name: 'Restart quiz' }).click();
+    await page.getByRole('button', { name: 'Confirm & Restart' }).click();
+    await expect(page.getByText('Blank 1 of 4', { exact: true })).toBeVisible();
+    await answer('Verde');
+    await answer('azul');
+    await expect(page.getByText('Blank 3 of 4', { exact: true })).toBeVisible();
+    await expect(prompt).toHaveText('____ ____ ____ ____');
+    if (mode === 'Typing') await answer('mesa');
+    else await page.getByRole('button', { name: /^[1-4] (?!verde$)/i }).first().click();
+    await expect(prompt).toHaveText('____ ____ ____ ____');
+    await answer('verde');
+    await expect(prompt).toHaveText('Verde ____ verde ____');
+  });
+}
+
+test('buffering replay seeks once immediately and stops at the new short line end', async ({ page }) => {
+  await page.clock.install();
+  await lesson(page, '1,0.2,rain\n1.2,2,clouds');
+  await quiz(page);
+  await page.getByRole('button', { name: 'Play first line' }).click();
+  await at(page, 1.2);
+  await expect.poll(() => state(page)).toBe(2);
+  await delaySeek(page);
+  await page.evaluate(() => window.tvPlayer.signal(3));
+  const replay = page.getByRole('button', { name: /Replay Line/ });
+  await replay.click();
+  await replay.click();
+  const calls = () => page.evaluate(() => window.tvPlayer.calls);
+  expect(await calls()).toEqual([0.75, 'play']);
+  await page.clock.runFor(400);
+  expect(await calls()).toEqual([0.75, 'play']);
+  expect(await page.evaluate(() => window.tvPlayer.time)).toBe(0.75);
+  await at(page, 1.2);
+  await page.clock.runFor(100);
+  expect(await calls()).toEqual([0.75, 'play', 'pause']);
+  await expect(page.getByText('Question 1 of 2', { exact: true })).toBeVisible();
+});

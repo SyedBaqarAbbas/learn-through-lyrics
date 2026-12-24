@@ -238,3 +238,17 @@ it.each([['Hola'], ['Hola', 'Hola'], ['¡Hola!', 'HOLA.'], ['안녕', 'Hola']])(
     expect(submit).toHaveBeenCalledWith(true);
   },
 );
+
+it.each(['Hola', 'A'])('keeps the full recall answer hidden after misses for %s', word => {
+  useLearningStore.getState().resetProgress();
+  const cues = prepareQuizCues(parseCsv('Start,Duration,Text\n0,1,' + word));
+  render(<MultipleChoiceMode currentCue={cues[0]} allCues={cues} difficulty="beginner"
+    seed={12345} score={0} totalAttempts={0} correctAnswers={0}
+    onAnswerSubmit={vi.fn()} onReplayLine={vi.fn()} />);
+  for (const guess of ['uno', 'dos']) {
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: guess } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  }
+  expect(screen.queryByText(word)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Reveal Answer' })).toBeNull();
+});

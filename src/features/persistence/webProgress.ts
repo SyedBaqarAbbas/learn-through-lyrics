@@ -1,4 +1,4 @@
-import { useLearningStore } from '../../stores/useLearningStore';
+import { DEFAULT_WEB_DIFFICULTY, useLearningStore } from '../../stores/useLearningStore';
 import type { SubtitleCue, VideoProject } from '../../types/transcript';
 import {
   cleanTargetWord, generateMultipleChoiceQuestion, legacyWebQuestions, LEGACY_EXERCISE_SEED, prepareQuizCues, quizWords,
@@ -13,9 +13,18 @@ import { progressSchema, type SavedProjectProgress } from './db';
 export const QUIZ_VERSION = 4;
 type Progress = ReturnType<typeof progressSchema.parse>;
 
-function questions(project: VideoProject) {
+// A Watch-only save has no answer layout to retain.
+function usesScriptDetection(saved: Progress) {
+  return saved.autoSegment ?? !(saved.partialAnswer || saved.exerciseLockedCueId ||
+    saved.completedCueIds.length || saved.totalAttempts || saved.mistakes?.length);
+}
+
+function questions(project: VideoProject, saved: Progress) {
   const track = project.tracks[0];
-  return prepareQuizCues(track?.cues ?? [], project.title, track?.languageCode);
+  return prepareQuizCues(track?.cues ?? [], project.title, track?.languageCode, {
+    autoSegment: usesScriptDetection(saved), preferUnique: saved.preferUnique ?? !saved.partialAnswer,
+    singleGapStart: saved.singleGapStart,
+  });
 }
 
 function translateBlank(
@@ -72,7 +81,7 @@ function translateMistakes(saved: Progress, groups: PracticeCue[], lines: Subtit
     if (!group) return mistake;
     const answer = cleanTargetWord(mistake.targetWord).toLowerCase();
     const matches = group.sourceIds.map(id => byId.get(id)).filter(line => line &&
-      quizWords(line.text, language).some(word => cleanTargetWord(word).toLowerCase() === answer));
+      quizWords(line.text, language, false).some(word => cleanTargetWord(word).toLowerCase() === answer));
     return matches.length === 1 ? { ...mistake, cueText: matches[0]!.text } : mistake;
   });
 }
@@ -120,12 +129,12 @@ function translateLegacy(project: VideoProject, saved: Progress, lines: Subtitle
 export function migrateWebProgress(project: VideoProject, saved: Progress): Progress | null {
   if (saved.quizVersion === QUIZ_VERSION) return saved;
   if (saved.quizVersion !== 2 && saved.quizVersion !== 3) return null;
-  const { valid, progress } = translateLegacy(project, saved, questions(project));
+  const { valid, progress } = translateLegacy(project, saved, questions(project, saved));
   return valid ? progress : null;
 }
 
 export function exercisePosition(project: VideoProject, saved: Progress) {
-  const cues = questions(project);
+  const cues = questions(project, saved);
   const legacy = saved.quizVersion === undefined || saved.quizVersion === 2 || saved.quizVersion === 3;
   const progress = legacy ? translateLegacy(project, saved, cues).progress : saved;
   const { completedCueIds, partialAnswer, difficulty, exerciseLockedCueId } = progress;
@@ -152,8 +161,15 @@ export function webExercise(project: VideoProject, saved: SavedProjectProgress) 
   const progress = progressSchema.safeParse(saved);
   if (!progress.success) return;
   const { index, total, partial, review, misses } = exercisePosition(project, progress.data);
-  return exerciseStatus(saved.mode === 'multiple-choice' ? 'Multiple Choice' : 'Typing',
-    index, total, partial?.activeBlankIndex ?? 0, misses - (review?.completed ?? 0));
+  const mode = saved.mode === 'multiple-choice' ? 'Multiple Choice' : 'Typing';
+  const remaining = misses - (review?.completed ?? 0);
+  if (review?.active && remaining > 0) {
+    return {
+      unfinished: true,
+      text: `${mode} · Review · Missed word ${review.completed + 1} of ${misses} · ${remaining} to review`,
+    };
+  }
+  return exerciseStatus(mode, index, total, partial?.activeBlankIndex ?? 0, remaining);
 }
 
 export function captureProgress(): SavedProjectProgress | undefined {
@@ -176,6 +192,9 @@ export function captureProgress(): SavedProjectProgress | undefined {
     mistakes: state.mistakes,
     review: state.review,
     quizVersion: QUIZ_VERSION,
+    autoSegment: state.autoSegment,
+    preferUnique: state.preferUnique,
+    singleGapStart: state.singleGapStart,
     exerciseSeed: state.exerciseSeed,
     partialAnswer: state.partialAnswer,
     exerciseLockedCueId: state.exerciseLockedCueId,
@@ -192,7 +211,7 @@ export function openLesson(project: VideoProject, saved?: SavedProjectProgress) 
     store.setProject(project);
     store.setPlaybackSpeed(1);
     store.setMode('watch');
-    store.setDifficulty('intermediate');
+    store.setDifficulty(DEFAULT_WEB_DIFFICULTY);
     return;
   }
 
@@ -205,7 +224,11 @@ export function openLesson(project: VideoProject, saved?: SavedProjectProgress) 
   const resumeTyping = mode === 'typing' && index > 0;
 
   useLearningStore.setState({
+    autoSegment: usesScriptDetection(progress.data),
     mode, difficulty, questionDifficulty, score, totalAttempts, correctAnswers,
+    // Keep pre-upgrade drafts and disabled option indices on their original targets.
+    preferUnique: progress.data.preferUnique ?? !partial,
+    singleGapStart: progress.data.singleGapStart ?? false,
     playbackSpeed: progress.data.playbackSpeed ?? 1,
     completedCueIds: completed,
     mistakes, review,

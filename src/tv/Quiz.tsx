@@ -38,7 +38,7 @@ export function Quiz({ isStarter, index, cues, mode, round, retryWord, retryMist
     setHint(hinted);
     onEdit?.(draft, hinted);
   }
-  const [bank, setBankOpen] = useState(initialBank ?? false);
+  const [bankOpen, setBankOpen] = useState(initialBank ?? false);
   const setBank = useCallback((open: boolean) => {
     setBankOpen(open);
     onBankChange?.(open);
@@ -52,7 +52,10 @@ export function Quiz({ isStarter, index, cues, mode, round, retryWord, retryMist
     : question?.items.find(candidate => candidate.wordIndex === retryWord);
 
   const typing = mode === 'typing' || (item?.options.length ?? 0) < 2;
-  const reveal = typing && revealStatus(round);
+  // For a one-character recall prompt, even the letter bank gives the full answer.
+  const canHint = mode === 'typing' || [...(item?.targetWord ?? '').normalize('NFC')].length > 1;
+  const bank = bankOpen && typing && canHint;
+  const reveal = mode === 'typing' && revealStatus(round);
   const revealed = reveal === 'revealed';
 
   useEffect(() => {
@@ -100,16 +103,17 @@ export function Quiz({ isStarter, index, cues, mode, round, retryWord, retryMist
     }
   }
 
-  const gapText = revealed ? item.targetWord : (hint ? item.targetWord[0] : '') + '____';
-  const guidance = typing && hint && !revealed && !solved
-    ? <small id="word-guidance">Enter the whole word, including “{item.targetWord[0]}”.</small>
+  const initial = hint && canHint ? [...item.targetWord][0] : '';
+  const gapText = revealed ? item.targetWord : initial + '____';
+  const guidance = typing && initial && !revealed && !solved
+    ? <small id="word-guidance">Enter the whole {question.isPhrase ? 'phrase' : 'word'}, including “{initial}”.</small>
     : null;
   const starterQuiz = isStarter && !typing;
   return <section className={starterQuiz ? 'exercise starter-quiz' : 'exercise'} ref={panel}>
     {drill ? <span className="eyebrow">Missed word {drill.index + 1} of {drill.total}</span>
     : <span className="eyebrow">Question {index + 1}/{cues.length}
       {' · Blank ' + (blank + 1) + '/' + question.items.length}</span>}
-    <h2 dir="auto" className={cue.text.length > 85 ? 'long' : ''}>
+    <h2 dir="auto" style={{ whiteSpace: 'pre-wrap' }} className={cue.text.length > 85 ? 'long' : ''}>
       {question.words.map((word, i) => <span key={i}>
         {question.separators[i]}
         {i === item.wordIndex ? <strong ref={gap}>{solved ? word : gapText}</strong>
@@ -118,8 +122,8 @@ export function Quiz({ isStarter, index, cues, mode, round, retryWord, retryMist
       </span>)}{question.separators[question.words.length]}
     </h2>
     <span role="status" className="eyebrow">
-      {!available ? 'Waiting for playback' : solved ? 'Correct!' : revealed ? 'Retype the word'
-        : !rejected.length ? (typing && mode === 'multiple-choice' ? 'Type the missing word' : 'Fill the gap')
+      {!available ? 'Waiting for playback' : solved ? 'Correct!' : revealed ? (question.isPhrase ? 'Retype the phrase' : 'Retype the word')
+        : !rejected.length ? (question.isPhrase ? 'Fill the whole phrase' : typing && mode === 'multiple-choice' ? 'Type the missing word' : 'Fill the gap')
         : typing && typed.trim() !== rejected.at(-1) ? 'Previous answer incorrect · Try again' : 'Try again'}
     </span>
     {!bank && guidance}
@@ -144,10 +148,10 @@ export function Quiz({ isStarter, index, cues, mode, round, retryWord, retryMist
       </div>
     </div> : <form data-row onSubmit={e => { e.preventDefault(); answer(typed); }}>
       <input ref={input} aria-describedby={guidance ? 'word-guidance' : undefined}
-        placeholder="Missing word" value={typed} autoComplete="off" disabled={!available || solved}
+        placeholder={question.isPhrase ? 'Whole phrase' : 'Missing word'} value={typed} autoComplete="off" disabled={!available || solved}
         onChange={e => edit(e.target.value)} enterKeyHint="done" />
       <button disabled={!available || solved} type="submit">Check</button>
-      <button disabled={!available || solved || hint || revealed} type="button"
+      <button disabled={!available || solved || !canHint || hint || revealed} type="button"
         onClick={() => { edit(typed, true); input.current?.focus(); }}>Hint</button>
       {reveal === 'available' && <button type="button" disabled={!available}
         onClick={() => {
@@ -155,7 +159,7 @@ export function Quiz({ isStarter, index, cues, mode, round, retryWord, retryMist
           onReveal();
           input.current?.focus();
         }}>Reveal</button>}
-      <button disabled={disabled} type="button" onClick={() => {
+      <button disabled={disabled || !canHint} type="button" onClick={() => {
         setBank(true);
         if (!drill && !round.assisted) onAssist?.();
       }}>Letters</button>

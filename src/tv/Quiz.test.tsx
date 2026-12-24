@@ -1,4 +1,4 @@
-import { practiceLines } from '../features/exercises/exerciseGenerator';
+import { practiceLines, prepareQuizCues } from '../features/exercises/exerciseGenerator';
 import { starter } from './starter';
 import { useState } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
@@ -161,7 +161,7 @@ it('keeps web segmentation and hints on resume and can retry the same missed wor
   fireEvent.change(screen.getByRole('textbox'), { target: { value: '東京' } });
   fireEvent.click(screen.getByText('Check'));
   const done = finishQuestion(submit(missed, cues, 0, answer.mock.calls[1][0]), cues);
-  expect(done).toMatchObject({ hinted: false, previousTarget: '東京' });
+  expect(done).toMatchObject({ hinted: false, assisted: true, previousTarget: '東京' });
   view.rerender(<Quiz {...props} round={beginDrill(done, 1)} retryWord={targets[0].wordIndex}/>);
   expect(screen.getByRole('heading')).toHaveTextContent('____、京都。');
 });
@@ -357,7 +357,7 @@ it('moves the missed starter answer once and keeps the quiz result after retry',
   expect(done).toMatchObject({ ...saved, drill: { active: false, index: 1 } });
 });
 
-it.each([['Hola'], ['Hola', 'Hola'], ['¡Hola!', 'HOLA.'], ['안녕', 'Hola']])(
+it.each([['Hola'], ['Hola', 'Hola'], ['¡Hola!', 'HOLA.'], ['안녕', 'Hola'], ['אור'.repeat(27)]])(
   'focuses recall without a distinct choice for %s', (...lines) => {
     const onAnswer = vi.fn();
     render(<Quiz cues={lesson(lines)} index={0} round={newRound()} mode="multiple-choice"
@@ -371,3 +371,84 @@ it.each([['Hola'], ['Hola', 'Hola'], ['¡Hola!', 'HOLA.'], ['안녕', 'Hola']])(
     expect(onAnswer).toHaveBeenCalledWith(expect.objectContaining({ correct: true, last: true }));
   },
 );
+
+it('grades the same untagged TV word after a miss and finds it again for review', () => {
+  const cues = lesson(['今天阳光很好！', '好'], 300);
+  const round = newRound('expert');
+  const onAnswer = vi.fn<(answer: Answer) => void>();
+  const props = { cues, index: 0, mode: 'multiple-choice' as const, available: true, onAnswer, onReveal: vi.fn() };
+  const view = render(<Quiz {...props} round={round} />);
+  fireEvent.click(screen.getByRole('button', { name: '阳光' }));
+  const missed = submit(round, cues, 0, onAnswer.mock.calls[0][0]);
+  view.rerender(<Quiz {...props} round={missed} />);
+  expect(reviewTargets(missed.mistakes, cues)).toEqual([{ mistakeIndex: 0, questionIndex: 0, wordIndex: 0 }]);
+  fireEvent.click(screen.getByRole('button', { name: '今天' }));
+  expect(onAnswer.mock.calls[1][0]).toMatchObject({ target: '今天', correct: true, last: false });
+});
+
+it('labels an untagged TV phrase when segmentation is unavailable', () => {
+  vi.stubGlobal('Intl', Object.create(Intl, { Segmenter: { value: undefined } }));
+  try {
+    const cues = lesson(['「今天阳光很好！」']);
+    render(<Quiz cues={cues} index={0} round={newRound()} mode="typing"
+      available onAnswer={vi.fn()} onReveal={vi.fn()} />);
+    expect(screen.getByRole('heading').textContent).toBe('「____！」');
+    expect(screen.getByPlaceholderText('Whole phrase')).toBeVisible();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('resumes the second whitespace blank of an older untagged TV attempt', () => {
+  const cues = lesson(['今天阳光很好 next']);
+  const saved = { ...newRound('expert'), autoSegment: undefined, blank: 1, draft: 'ne', targets: [0, 1] };
+  const onAnswer = vi.fn();
+  render(<Quiz cues={cues} index={0} round={saved} mode="typing"
+    available onAnswer={onAnswer} onReveal={vi.fn()} />);
+  expect(screen.getByRole('heading').textContent).toBe('今天阳光很好 ____');
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'next' } });
+  fireEvent.click(screen.getByText('Check'));
+  expect(onAnswer).toHaveBeenCalledWith(expect.objectContaining({ correct: true, last: true }));
+});
+
+it('keeps an assisted retry on the repeated untagged word even when a unique word exists', () => {
+  const cues = prepareQuizCues(lesson(['今天，今天！明天']), undefined, 'und');
+  const round = beginDrill({ ...newRound(), webLanguage: 'und', preferUnique: true, assisted: true }, 1);
+  const onAnswer = vi.fn();
+  render(<Quiz cues={cues} index={0} round={round} retryWord={1} mode="typing"
+    available onAnswer={onAnswer} onReveal={vi.fn()} />);
+  expect(screen.getByRole('heading').textContent).toBe('…，____！明天');
+  for (const name of ['Letters', '今', '天', 'Check']) fireEvent.click(screen.getByRole('button', { name }));
+  expect(onAnswer).toHaveBeenCalledWith(expect.objectContaining({ wordIndex: 1, correct: true, last: true }));
+});
+
+it.each(['Hola', 'A'])('keeps the full TV recall answer hidden after misses for %s', word => {
+  const round = { ...newRound(), rejected: ['uno', 'dos'] };
+  render(<Quiz cues={lesson([word])} index={0} round={round} mode="multiple-choice"
+    available onAnswer={vi.fn()} onReveal={vi.fn()} />);
+  fireEvent.click(screen.getByText('Hint'));
+  expect(screen.getByRole('heading')).not.toHaveTextContent(word);
+  expect(screen.queryByRole('button', { name: 'Reveal' })).toBeNull();
+});
+
+it('keeps long Hebrew labels selectable when the lesson supplies another Hebrew word', () => {
+  const word = 'אור'.repeat(135);
+  render(<Quiz cues={lesson([word, 'צל'])} index={0} round={newRound()} mode="multiple-choice"
+    available onAnswer={vi.fn()} onReveal={vi.fn()} />);
+  expect(screen.getByRole('button', { name: word })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'צל' })).toBeEnabled();
+});
+
+it('does not offer the whole single-character recall answer as a Letters button', () => {
+  const onAnswer = vi.fn();
+  render(<Quiz cues={lesson(['A'])} index={0} round={newRound()} mode="multiple-choice"
+    available onAnswer={onAnswer} onReveal={vi.fn()} />);
+  expect(screen.getByText('Letters')).toBeDisabled();
+  const input = screen.getByRole('textbox');
+  expect(input).toHaveFocus();
+  fireEvent.keyDown(input, { key: '1' });
+  expect(onAnswer).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { value: 'a' } });
+  fireEvent.click(screen.getByText('Check'));
+  expect(onAnswer).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ correct: true }));
+});

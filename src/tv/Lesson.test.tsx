@@ -233,3 +233,35 @@ it('resumes letters and Hint after Back without resubmitting the draft', () => {
   expect(button('Hint')).toBeEnabled();
   next.unmount();
 });
+
+it('keeps Letters across Type questions and missed words while clearing each draft and hint', async () => {
+  const first = open('colors');
+  const saved = latest();
+  first.unmount();
+  saved.rounds!.typing.textOnly = true;
+  const view = open('colors', saved);
+  fireEvent.click(button('Type'));
+
+  for (const retry of [false, true]) {
+    if (retry) fireEvent.click(button('Retry 2 missed words'));
+    fireEvent.click(button('Hint'));
+    fireEvent.click(button('Letters'));
+    for (const word of ['red', 'blue']) {
+      const key = await screen.findByRole('button', { name: word === 'red' ? 'd' : 'b' });
+      expect(key).toHaveFocus();
+      expect(key).toBeEnabled();
+      expect(view.container.querySelector('.letter-bank b')).toHaveTextContent(/^____$/);
+      if (!retry) {
+        fireEvent.click(key);
+        fireEvent.click(button('Check'));
+        fireEvent.click(button('Delete'));
+      }
+      for (const letter of word) fireEvent.click(button(letter));
+      const round = latest().rounds!.typing;
+      expect((retry ? round.drill : round)?.hinted).toBe(word === 'red');
+      fireEvent.click(button('Check'));
+    }
+    await screen.findByRole('button', { name: retry ? 'Repeat review · 2 words' : 'Retry 2 missed words' });
+  }
+  view.unmount();
+}, 10000);

@@ -4,7 +4,7 @@ import { useLearningStore, type DifficultyLevel } from '../../stores/useLearning
 import { QuizStart } from './QuizStart';
 import { QuizScore } from './QuizScore';
 import { GameCompletionSummary } from './GameCompletionSummary';
-import { cleanTargetWord, generateMultipleChoiceQuestion, type MultipleChoiceBlank } from './exerciseGenerator';
+import { generateMultipleChoiceQuestion, promptWords, type MultipleChoiceBlank } from './exerciseGenerator';
 import { normalizeText } from '../transcripts/subtitleParser';
 import { RotateCcwIcon, CheckIcon, AlertCircleIcon, ArrowRightIcon } from '../../components/icons';
 
@@ -91,9 +91,14 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   const activeBlankIndex = partial?.activeBlankIndex ?? 0;
   const typedInput = isAnswered ? '' : partial?.draft ?? '';
   const attempts = partial?.typingAttempts ?? 0;
-  const revealed = partial?.revealed;
+  const revealed = !recall && partial?.revealed;
+  const [previewCueId, setPreviewCueId] = React.useState<string | null>(null);
+  const canPreview = !isAnswered && activeBlankIndex === 0 && !attempts && !partial?.disabledOptions.length;
+  const previewing = canPreview && previewCueId === currentCue?.id;
   const activeItem = question?.items[activeBlankIndex];
-  const showHint = !isAnswered && difficulty !== 'expert' && ((!recall && difficulty === 'beginner') || attempts > 0);
+  const characters = splitCharacters(activeItem?.targetWord ?? '');
+  const canHint = !recall || characters.length > 1;
+  const showHint = canHint && !isAnswered && difficulty !== 'expert' && ((!recall && difficulty === 'beginner') || attempts > 0);
 
   // A beginner can see a hint and switch modes before submitting anything.
   useEffect(() => {
@@ -106,7 +111,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
 
   useEffect(() => {
     if (!isAnswered) inputRef.current?.focus();
-  }, [currentCue?.id, difficulty, activeBlankIndex, isAnswered, inputRef]);
+  }, [currentCue?.id, difficulty, activeBlankIndex, isAnswered, inputRef, previewing]);
 
   useEffect(() => {
     const form = formRef.current;
@@ -144,11 +149,12 @@ export const TypingMode: React.FC<TypingModeProps> = ({
       window.removeEventListener('resize', keepAnswerVisible);
       viewport?.removeEventListener('resize', keepAnswerVisible);
     };
-  }, [currentCue?.id, activeBlankIndex, isAnswered, attempts, revealed, firstPlay]);
+  }, [currentCue?.id, activeBlankIndex, isAnswered, attempts, revealed, firstPlay, previewing]);
 
   if (allCues.length > 0 && completedCueIds.size >= allCues.length) {
     return (
       <GameCompletionSummary
+        textOnly={textOnly}
         totalCues={allCues.length}
         allCues={allCues}
         onReplayPhrase={onReplayPhrase}
@@ -161,15 +167,33 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   if (!currentCue || !question || !activeItem) {
     return (
       <div className="p-8 text-center bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl">
-        <QuizStart available={!currentCue && allCues.length > 0} onPlay={onReplayLine} />
+        <QuizStart available={!textOnly && !currentCue && allCues.length > 0} onPlay={onReplayLine} />
       </div>
     );
   }
 
+  if (previewing) {
+    return (
+      <section aria-label="Line preview" className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-4 text-center">
+        <h3 className="font-semibold text-indigo-300">Unscored preview</h3>
+        <p className="max-h-40 overflow-y-auto wrap-anywhere text-xl font-bold text-slate-100">{currentCue.text}</p>
+        <p className="text-sm text-slate-300">Use the original words when you return. This line counts as assisted.</p>
+        <button
+          type="button"
+          autoFocus
+          onClick={() => setPreviewCueId(null)}
+          className="rounded-xl bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-500 cursor-pointer"
+        >
+          Back to Typing
+        </button>
+      </section>
+    );
+  }
+
+  const displayedWords = promptWords(question.words, isAnswered ? [] : question.items.slice(activeBlankIndex));
   const { targetWord } = activeItem;
-  const characters = splitCharacters(targetWord);
   const spellingMiss = difficulty === 'expert' ? partial?.spellingMiss : undefined;
-  const hintLetter = spellingMiss && spellingMiss.count >= 3
+  const hintLetter = canHint && spellingMiss && spellingMiss.count >= 3
     ? splitCharacters(normalizeText(targetWord))[spellingMiss.index] : undefined;
   const prompt = question.isPhrase
     ? 'Type the whole phrase from the original line'
@@ -232,16 +256,28 @@ export const TypingMode: React.FC<TypingModeProps> = ({
               )}
             </span>
           </span>
+          {canPreview && (
+            <button
+              type="button"
+              className="rounded-lg bg-indigo-500/15 px-3 py-2 font-semibold text-indigo-200 hover:bg-indigo-500/30 cursor-pointer"
+              onClick={() => {
+                useLearningStore.getState().setPartialAnswer({
+                  ...(partial ?? { cueId: currentCue.id, activeBlankIndex, disabledOptions: [] }),
+                  previewed: true,
+                });
+                setPreviewCueId(currentCue.id);
+              }}
+            >
+              Preview line · Unscored
+            </button>
+          )}
           <QuizScore score={score} correctAnswers={correctAnswers} totalAttempts={totalAttempts} />
         </div>
 
-        <p className="w-full max-lg:max-h-24 max-lg:overflow-y-auto wrap-anywhere text-xl sm:text-2xl font-extrabold text-slate-100 leading-relaxed tracking-wide">
-          {question.words.map((word, index) => {
+        <p className="whitespace-pre-wrap w-full max-lg:max-h-24 max-lg:overflow-y-auto wrap-anywhere text-xl sm:text-2xl font-extrabold text-slate-100 leading-relaxed tracking-wide">
+          {displayedWords.map((word, index) => {
             const solved = isAnswered || index < activeItem.wordIndex;
             const active = index === activeItem.wordIndex;
-            // A repeated word elsewhere in the prompt would give away the recall answer.
-            const copy = recall && !active && !isAnswered &&
-              normalizeText(cleanTargetWord(word)) === normalizeText(targetWord);
             return (
               <React.Fragment key={index}>
                 {question.separators[index]}
@@ -253,9 +289,9 @@ export const TypingMode: React.FC<TypingModeProps> = ({
                       ? 'bg-amber-500/20 text-amber-300 border-amber-500/70 decoration-amber-400'
                       : 'bg-slate-950 text-slate-500 border-slate-700 decoration-slate-700'
                   }`}>
-                    {solved && !copy ? word : '____'}
+                    {word}
                   </span>
-                ) : copy ? '…' : word}
+                ) : word}
               </React.Fragment>
             );
           })}
@@ -342,7 +378,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
                 Show spelling hint
               </button>
             )}
-            {partial && showHint && attempts >= 2 && !revealed && (
+            {!recall && partial && showHint && attempts >= 2 && !revealed && (
               <button
                 type="button"
                 onClick={() => {
@@ -355,10 +391,9 @@ export const TypingMode: React.FC<TypingModeProps> = ({
               </button>
             )}
 
-            {firstPlay ? <QuizStart available onPlay={onReplayLine} /> : (
+            {textOnly ? null : firstPlay ? <QuizStart available onPlay={onReplayLine} /> : (
               <button
                 type="button"
-                disabled={textOnly}
                 onClick={onReplayLine}
                 className="disabled:opacity-50 disabled:cursor-not-allowed px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl inline-flex items-center gap-1.5 cursor-pointer font-medium"
               >

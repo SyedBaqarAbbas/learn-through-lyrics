@@ -1,3 +1,4 @@
+import { cueSplitter, scriptLanguage } from '../transcripts/wordBoundaries';
 import type { PracticeCue } from './mergeShortCues';
 import type { SubtitleCue } from '../../types/transcript';
 import type { DifficultyLevel } from '../../stores/useLearningStore';
@@ -97,46 +98,14 @@ export function getBlankCount(wordCount: number, difficulty: DifficultyLevel): n
   return Math.max(1, Math.floor(wordCount * pct));
 }
 
-function wordSegmenter(languageCode?: string) {
-  const language = languageCode?.split(/[-_]/)[0].toLowerCase();
-  if (!language || !['zh', 'ja', 'th', 'lo', 'km', 'my', 'yue'].includes(language)) return;
-  if (typeof Intl.Segmenter === 'function') {
-    return new Intl.Segmenter(language, { granularity: 'word' });
-  }
-  // Without word boundaries, present the entire cue as a phrase.
-  return null;
+export function quizWords(text: string, languageCode?: string, autoSegment = true) {
+  return cueSplitter(languageCode, autoSegment)(text).words;
 }
 
-// Keep punctuation and whitespace between words outside the selectable indices.
-function splitCue(text: string, segmenter: Intl.Segmenter | null | undefined) {
-  const words: string[] = [];
-  const separators: string[] = [];
-  let end = 0;
-  function add(word: string, index: number) {
-    separators.push(text.slice(end, index));
-    words.push(word);
-    end = index + word.length;
-  }
-  if (segmenter) {
-    for (const part of segmenter.segment(text)) {
-      if (part.isWordLike) add(part.segment, part.index);
-    }
-  } else if (segmenter === undefined) {
-    for (const match of text.matchAll(/\S+/g)) add(match[0], match.index);
-  }
-  if (!words.length && text.trim()) add(text.trim(), text.search(/\S/));
-  separators.push(text.slice(end));
-  return { words, separators };
-}
-
-export function quizWords(text: string, languageCode?: string) {
-  return splitCue(text, wordSegmenter(languageCode)).words;
-}
-
-export function extractTranscriptVocabulary(cues: SubtitleCue[], segmenter?: Intl.Segmenter | null): string[] {
+export function extractTranscriptVocabulary(cues: SubtitleCue[], splitCue = cueSplitter()): string[] {
   const vocabSet = new Set<string>();
   for (const cue of cues) {
-    const { words } = splitCue(cue.text, segmenter);
+    const { words } = splitCue(cue.text);
     for (const rawWord of words) {
       const cleaned = cleanTargetWord(rawWord);
       if (/[\p{L}\p{N}]/u.test(cleaned)) {
@@ -222,16 +191,17 @@ function distractorsFor(target: string, vocabulary: string[], random: () => numb
   return chosen;
 }
 
-type QuizCue = SubtitleCue & { preferredIndices?: number[] };
+type QuizOptions = { autoSegment?: boolean; preferUnique?: boolean; singleGapStart?: boolean };
+type QuizCue = SubtitleCue & QuizOptions & { preferredIndices?: number[] };
 
 const adLib = /^(?:a+h*|a+y+|o+h*|u+h+|wo+a+h*|ye+a+h*|hey+|yo+|go|la+|na+|ha+|mm+|eh+|let's)$/i;
 
 // Keep every practice line, including one-word and overlapping captions.
 // Normalize a copy so the transcript retains the original text and timing.
-export function practiceLines(cues: SubtitleCue[]): SubtitleCue[] {
+export function practiceLines(cues: SubtitleCue[], autoSegment = true): SubtitleCue[] {
   const lines: SubtitleCue[] = [];
   for (const cue of cues) {
-    const text = practiceText(cue.text);
+    const text = practiceText(cue.text, autoSegment && !!scriptLanguage(cue.text));
     if (text) lines.push({ ...cue, text, normalizedText: normalizeText(text) });
   }
 
@@ -254,13 +224,13 @@ export function assignQuestionIds<T extends SubtitleCue>(lines: T[]): T[] {
   return lines;
 }
 
-function wordPreferences(title?: string, languageCode?: string) {
-  const segmenter = wordSegmenter(languageCode);
+function wordPreferences(title?: string, languageCode?: string, autoSegment = true) {
+  const splitCue = cueSplitter(languageCode, autoSegment);
   // Music search saves the project title as “song — artist”.
   const credit = title?.split(' — ')[1] ?? '';
   const artist = new Set(normalizeText(credit).split(' '));
   return (cue: SubtitleCue) => {
-    const { words } = splitCue(cue.text, segmenter);
+    const { words } = splitCue(cue.text);
     const vocabulary = new Set<string>();
     const preferredIndices: number[] = [];
     words.forEach((raw, i) => {
@@ -276,23 +246,48 @@ function wordPreferences(title?: string, languageCode?: string) {
 }
 
 // Web Typing and Multiple Choice share progress and use the same cue IDs.
-export function prepareQuizCues(cues: SubtitleCue[], title?: string, languageCode?: string): QuizCue[] {
-  const preferences = wordPreferences(title, languageCode);
-  return practiceLines(cues).map(cue => ({ ...cue, preferredIndices: preferences(cue).preferredIndices }));
+export function prepareQuizCues(
+  cues: SubtitleCue[], title?: string, languageCode?: string,
+  { autoSegment = true, preferUnique = true, singleGapStart = false }: QuizOptions = {},
+): QuizCue[] {
+  const preferences = wordPreferences(title, languageCode, autoSegment);
+  return practiceLines(cues, autoSegment).map((cue, index) => ({
+    ...cue, autoSegment, preferUnique, preferredIndices: preferences(cue).preferredIndices,
+    singleGapStart: singleGapStart && index === 0,
+  }));
 }
 
 // Versions 2 and 3 skipped some opening groups before generating answer choices.
 // Reconstruct their vocabulary only when translating a previous attempt.
 export function legacyWebQuestions(groups: PracticeCue[], title?: string, languageCode?: string) {
-  const preferences = wordPreferences(title, languageCode);
+  const preferences = wordPreferences(title, languageCode, false);
   let first = -1;
   const questions = groups.map((cue, index) => {
     const { preferredIndices, wordCount, unique } = preferences(cue);
     const meaningful = wordCount === 1 || (unique >= 2 && unique * 2 >= wordCount);
     if (first < 0 && meaningful && preferredIndices.length) first = index;
-    return { ...cue, preferredIndices };
+    return { ...cue, autoSegment: false, preferredIndices };
   });
   return first > 0 ? questions.slice(first) : questions;
+}
+
+function answerKey(word: string) {
+  return normalizeText(cleanTargetWord(word));
+}
+
+// Only items count towards scoring. Hide matching context and solved words
+// until the last occurrence of that answer has been solved.
+export function promptWords(words: string[], pending: MultipleChoiceBlankItem[]) {
+  if (!pending.length) return words;
+  const keys = new Set(pending.map(item => answerKey(item.rawWord)));
+  const targets = new Set(pending.map(item => item.wordIndex));
+  return words.map((word, index) => {
+    const key = answerKey(word);
+    if (!targets.has(index) && (!key || !keys.has(key))) return word;
+    return /[\p{L}\p{N}]/u.test(word)
+      ? word.replace(/[\p{L}\p{N}](?:[\s\S]*[\p{L}\p{N}\p{M}])?/u, '____')
+      : '____';
+  });
 }
 
 /**
@@ -308,15 +303,15 @@ export function generateMultipleChoiceQuestion(
 ): MultipleChoiceBlank | null {
   if (!cue || !cue.text.trim()) return null;
 
-  const segmenter = wordSegmenter(languageCode);
-  const { words: rawWords, separators } = splitCue(cue.text, segmenter);
+  const splitCue = cueSplitter(languageCode, cue.autoSegment ?? layout !== 'legacy');
+  const { words: rawWords, separators, isPhrase } = splitCue(cue.text);
   if (rawWords.length === 0) return null;
 
   // Combine cue index and seed for deterministic per-cue randomization
   const prng = createPRNG(seed + cue.index * 1337);
 
-  // Calculate blank count
-  const targetCount = getBlankCount(rawWords.length, difficulty);
+  // Even 10% can yield multiple targets on a long opening caption.
+  const targetCount = cue.singleGapStart && difficulty === 'beginner' ? 1 : getBlankCount(rawWords.length, difficulty);
 
   // Determine which word indices to blank out
   let selectedIndices: number[] = [];
@@ -337,10 +332,20 @@ export function generateMultipleChoiceQuestion(
       const chosen = available.splice(randIdx, 1)[0];
       selectedIndices.push(chosen);
     }
+    // Keep the seeded layout wherever possible, including explicit retry targets.
+    if (cue.preferUnique) {
+      const keys = rawWords.map(answerKey);
+      const counts = new Map<string, number>();
+      for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
+      const selected = new Set(selectedIndices);
+      const candidates = new Set([...preferred, ...keys.keys()]);
+      const unique = [...candidates].filter(i => !selected.has(i) && keys[i] && counts.get(keys[i]) === 1);
+      selectedIndices = selectedIndices.map(i => counts.get(keys[i]) === 1 ? i : unique.shift() ?? i);
+    }
     selectedIndices.sort((a, b) => a - b);
   }
 
-  const allVocab = extractTranscriptVocabulary(allCues, segmenter);
+  const allVocab = extractTranscriptVocabulary(allCues, splitCue);
   const items: MultipleChoiceBlankItem[] = [];
   const targetIndicesSet = new Set<number>(selectedIndices);
 
@@ -366,10 +371,7 @@ export function generateMultipleChoiceQuestion(
   if (items.length === 0) return null;
 
   // Build masked text
-  const maskedWords = [...rawWords];
-  for (const idx of selectedIndices) {
-    maskedWords[idx] = '____';
-  }
+  const maskedWords = promptWords(rawWords, items);
   const maskedText = maskedWords.map((word, i) => separators[i] + word).join('') + separators[rawWords.length];
 
   const firstItem = items[0];
@@ -380,7 +382,7 @@ export function generateMultipleChoiceQuestion(
     maskedText,
     words: rawWords,
     separators,
-    isPhrase: segmenter !== undefined && rawWords.length === 1,
+    isPhrase,
     targetWord: firstItem.targetWord,
     targetWordIndex: firstItem.wordIndex,
     options: firstItem.options,

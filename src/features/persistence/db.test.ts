@@ -27,6 +27,47 @@ describe('Project Persistence & JSON Export/Import', () => {
     ],
   };
 
+  it('keeps saved whitespace targets until restart, then persists script detection', () => {
+    const project = structuredClone(dummyProject);
+    const track = project.tracks[0];
+    track.languageCode = 'und';
+    track.cues[0].text = '今天阳光很好 next';
+    openLesson(project);
+    const partialAnswer = { cueId: 'c1', activeBlankIndex: 1, disabledOptions: [], draft: 'ne' };
+    openLesson(project, { ...captureProgress()!, mode: 'typing', difficulty: 'expert', partialAnswer,
+      quizVersion: 4, autoSegment: undefined });
+    function targets() {
+      const { autoSegment, preferUnique } = useLearningStore.getState();
+      const cues = prepareQuizCues(track.cues, project.title, track.languageCode, { autoSegment, preferUnique });
+      return generateMultipleChoiceQuestion(cues[0], cues, 'expert', 1, track.languageCode)!.words;
+    }
+    expect(targets()).toEqual(['今天阳光很好', 'next']);
+    expect(captureProgress()?.partialAnswer).toMatchObject(partialAnswer);
+    useLearningStore.getState().resetProgress();
+    openLesson(project, captureProgress());
+    expect(targets()[0]).toBe('今天');
+  });
+
+  it('keeps old drafts on their original target and uses unique targets after restart', () => {
+    const project = structuredClone(dummyProject);
+    project.tracks[0].cues[0].text = 'Verde verde mesa';
+    openLesson(project);
+    const saved = { ...captureProgress()!, exerciseSeed: 12345, preferUnique: undefined,
+      partialAnswer: { cueId: 'c1', activeBlankIndex: 0, disabledOptions: [], draft: 'Ver' } };
+    function question() {
+      const { autoSegment, preferUnique, exerciseSeed } = useLearningStore.getState();
+      const cues = prepareQuizCues(project.tracks[0].cues, project.title, 'en', { autoSegment, preferUnique });
+      return generateMultipleChoiceQuestion(cues[0], cues, 'intermediate', exerciseSeed);
+    }
+    openLesson(project, saved);
+    expect(question()?.maskedText).toBe('____ ____ mesa');
+    openLesson(project, captureProgress());
+    expect(question()?.targetWord).toBe('Verde');
+    expect(useLearningStore.getState().partialAnswer?.draft).toBe('Ver');
+    useLearningStore.getState().resetProgress();
+    expect(question()?.targetWord).toBe('mesa');
+  });
+
   it('exports project to valid JSON string', () => {
     const jsonStr = exportProjectToJson(dummyProject);
     expect(jsonStr).toContain('test-proj-1');
@@ -90,6 +131,50 @@ describe('Project Persistence & JSON Export/Import', () => {
     return { ...dummyProject, tracks: [{ ...dummyProject.tracks[0], cues }] };
   }
 
+  it('starts fresh lessons with one gap and restores an explicit Intermediate attempt', () => {
+    const line = 'Visitors should leave their coats beside the front desk before entering today';
+    const project = projectWithLyrics(line, 'Welcome');
+    const cues = prepareQuizCues(project.tracks[0].cues);
+    function question() {
+      const { difficulty, exerciseSeed } = useLearningStore.getState();
+      return generateMultipleChoiceQuestion(cues[0], cues, difficulty, exerciseSeed)!;
+    }
+
+    openLesson(project);
+    expect(question().items).toHaveLength(1);
+    const store = useLearningStore.getState();
+    store.setMode('typing');
+    store.setDifficulty('intermediate');
+    const chosen = question();
+    expect(chosen.items).toHaveLength(3);
+    store.setPartialAnswer({ cueId: 'c1', activeBlankIndex: 1, disabledOptions: [], draft: 'draft' });
+    const saved = captureProgress();
+    openLesson({ ...project, id: 'fresh' });
+    expect(useLearningStore.getState().difficulty).toBe('beginner');
+    openLesson(project, saved);
+    expect(question()).toEqual(chosen);
+    expect(useLearningStore.getState().partialAnswer).toEqual(saved!.partialAnswer);
+  });
+
+  it('limits only the opening Beginner question and preserves older multi-gap drafts', () => {
+    const line = 'Please return all borrowed equipment to the front office before leaving campus for the long weekend after your final class';
+    const project = projectWithLyrics(line, 'Welcome', line);
+    openLesson(project);
+    useLearningStore.getState().setMode('typing');
+    const saved = captureProgress()!;
+    const backup = importProjectFromJson(exportProjectToJson(project, saved));
+    openLesson(backup.project, backup.progress);
+    const { autoSegment, preferUnique, singleGapStart, exerciseSeed } = useLearningStore.getState();
+    const cues = prepareQuizCues(project.tracks[0].cues, project.title, 'en', { autoSegment, preferUnique, singleGapStart });
+    expect(cues.map(cue => cue.text)).toEqual([line, 'Welcome', line]);
+    expect(cues.map(cue => generateMultipleChoiceQuestion(cue, cues, 'beginner', exerciseSeed)?.items.length))
+      .toEqual([1, 1, 2]);
+
+    const partialAnswer = { cueId: 'c1', activeBlankIndex: 1, disabledOptions: [], draft: 'ret' };
+    openLesson(project, { ...saved, singleGapStart: undefined, partialAnswer });
+    expect(useLearningStore.getState()).toMatchObject({ singleGapStart: false, partialAnswer });
+  });
+
   it('varies fresh offline questions and restores the exact interrupted attempt', () => {
     const project = { ...projectWithLyrics('Garden tools need care', 'Metal forks stay dry'),
       youtubeVideoId: '', youtubeUrl: '', title: 'Notes' };
@@ -147,6 +232,13 @@ describe('Project Persistence & JSON Export/Import', () => {
     store.recordAnswer('c1', true);
     const original = captureProgress()!;
     expect(webExercise(project, original)?.text).toContain('2 to review');
+    expect(webExercise(project, original)?.unfinished).toBe(false);
+    const status = (completed: number, active: boolean) =>
+      webExercise(project, { ...original, review: { completed, active } });
+    expect(status(0, true)?.unfinished).toBe(true);
+    expect(status(1, false)?.unfinished).toBe(false);
+    expect(status(2, true)?.unfinished).toBe(false);
+    expect(status(3, true)?.unfinished).toBe(false);
     const stale = { ...original, review: { completed: 3, active: true } };
     expect(webExercise(project, stale)?.text).toContain('2 to review');
     openLesson(project, stale);
@@ -154,7 +246,9 @@ describe('Project Persistence & JSON Export/Import', () => {
 
     store.setReview({ completed: 1, active: true });
     const backup = importProjectFromJson(exportProjectToJson(project, captureProgress()));
-    expect(webExercise(project, backup.progress!)?.text).toContain('1 to review');
+    expect(webExercise(project, backup.progress!)).toEqual({
+      unfinished: true, text: 'Typing · Review · Missed word 2 of 2 · 1 to review',
+    });
     openLesson(project, backup.progress);
     expect(useLearningStore.getState().review).toEqual({ completed: 1, active: true });
     store.setReview({ completed: 2, active: false });
@@ -299,6 +393,9 @@ describe('Project Persistence & JSON Export/Import', () => {
         { targetWord: 'stops', cueText: 'rain falls Rain stops.', incorrectOptions: ['starts', 'stopped'] },
       ],
     };
+    expect(webExercise(project, saved)).toEqual({
+      unfinished: true, text: 'Typing · Review · Missed word 2 of 2 · 1 to review',
+    });
     openLesson(project, saved);
     expect(captureProgress()).toMatchObject({
       mistakes: [saved.mistakes[0], { ...saved.mistakes[1], cueText: 'Rain stops.' }],

@@ -12,6 +12,7 @@ function nextSubmissionMode({ mode, submissionMode }: LearningStore): Submission
   return submissionMode && submissionMode !== mode ? 'mixed' : mode;
 }
 
+export const DEFAULT_WEB_DIFFICULTY = 'beginner';
 export type DifficultyLevel = 'beginner' | 'intermediate' | 'advanced' | 'expert';
 
 export interface RepeatModeState {
@@ -41,6 +42,7 @@ export interface PartialAnswer {
   typingAttempts?: number;
   spellingMiss?: { count: number; index: number; shown: boolean };
   hinted?: boolean;
+  previewed?: boolean;
   revealed?: boolean;
   unknownHistory?: boolean;
 }
@@ -51,7 +53,7 @@ export type BlankOutcomes = typeof emptyOutcomes;
 function countSolvedBlank({ outcomes, partialAnswer: partial }: LearningStore) {
   if (partial?.unknownHistory && !partial.revealed) return outcomes;
   const retried = partial?.typingAttempts || partial?.disabledOptions.length;
-  const key = partial?.revealed ? 'revealed' : partial?.hinted ? 'assisted' : retried ? 'retry' : 'firstTry';
+  const key = partial?.revealed ? 'revealed' : (partial?.hinted || partial?.previewed) ? 'assisted' : retried ? 'retry' : 'firstTry';
   return { ...outcomes, [key]: outcomes[key] + 1 };
 }
 
@@ -81,6 +83,9 @@ interface LearningStore {
   correctAnswers: number;
   submissionMode: SubmissionMode | null;
   outcomes: BlankOutcomes;
+  autoSegment: boolean;
+  preferUnique: boolean;
+  singleGapStart: boolean;
   exerciseSeed: number;
   mistakes: MistakeRecord[];
   review: ReviewProgress | null;
@@ -114,7 +119,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
   activeTrackId: null,
 
   mode: 'watch',
-  difficulty: 'intermediate',
+  difficulty: DEFAULT_WEB_DIFFICULTY,
   subtitlesVisible: true,
   playbackSpeed: 1,
 
@@ -131,6 +136,9 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
   correctAnswers: 0,
   submissionMode: null,
   outcomes: emptyOutcomes,
+  autoSegment: true,
+  preferUnique: true,
+  singleGapStart: true,
   exerciseSeed: LEGACY_EXERCISE_SEED,
   mistakes: [],
   review: null,
@@ -140,6 +148,9 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
     const defaultTrackId = project?.tracks[0]?.id || null;
     set({
       project,
+      autoSegment: true,
+      preferUnique: true,
+      singleGapStart: true,
       exerciseSeed,
       activeTrackId: defaultTrackId,
       activeCueIndex: (project?.tracks[0]?.cues[0]?.startMs ?? 0) > 0 ? -1 : 0,
@@ -221,7 +232,11 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
   setRepeatMode: (repeatMode) => set({ repeatMode }),
   setExerciseLockedCueId: (exerciseLockedCueId) => set({ exerciseLockedCueId }),
 
-  setPartialAnswer: (partialAnswer) => set({ partialAnswer }),
+  // Both quiz modes clear per-blank hints when advancing. A preview exposed the entire line.
+  setPartialAnswer: (partialAnswer) => set(state => ({
+    partialAnswer: partialAnswer && state.partialAnswer?.previewed && state.partialAnswer.cueId === partialAnswer.cueId
+      ? { ...partialAnswer, previewed: true } : partialAnswer,
+  })),
 
   // Individual blanks count towards accuracy. Points and completion are
   // awarded only when recordAnswer handles the final blank of a question.
@@ -287,6 +302,9 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
 
   resetProgress: () => {
     set({
+      autoSegment: true,
+      preferUnique: true,
+      singleGapStart: true,
       exerciseSeed: freshExerciseSeed(),
       completedCueIds: new Set<string>(),
       score: 0,

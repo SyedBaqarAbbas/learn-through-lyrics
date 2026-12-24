@@ -3,7 +3,9 @@ import {
   beginDrill, finishQuestion, newRound, points, practiceTextFromWatch, questionIndex, restoreRounds,
   revealAnswer, revealStatus, reviewTargets, selectDifficulty, submit, submitDrill,
 } from './round';
-import type { Answer, TvProgress } from './round';
+import type { Answer, Round, TvProgress } from './round';
+import { practiceLines } from '../features/exercises/exerciseGenerator';
+import { tvExercise } from './home';
 import { starter } from './starter';
 
 const cues = starter.tracks[0].cues;
@@ -227,6 +229,39 @@ describe('TV quiz rounds', () => {
     expect(reviewTargets(rounds.typing.mistakes, lines)).toEqual([{ mistakeIndex: 0, questionIndex: 3, wordIndex: 1 }]);
     expect(rounds['multiple-choice']).toMatchObject({ completedCueIds: ['0', '1'], activeId: '2', blank: 0 });
     expect(restoreRounds({ ...saved, rounds, quizVersion: 4 }, lines, project)).toEqual(rounds);
+  });
+
+  it('counts a legacy correction on Home until it has been practiced', () => {
+    const track = [{ ...cues[0], text: '今天 ， 阳光' }];
+    const project = { ...starter, tracks: [{ ...starter.tracks[0], cues: track }] };
+    const quiz = { ...newRound(), autoSegment: false, completedCueIds: [track[0].id], mistakes: [
+      { cueId: track[0].id, cueText: '今天 阳光', wordIndex: 0, targetWord: '今天', incorrectOptions: ['昨天'] },
+    ] };
+    const status = (round: Round) => tvExercise(project, {
+      ...saved, quizVersion: 4, rounds: { 'multiple-choice': round, typing: newRound() },
+    });
+    expect(status(quiz)?.text).toBe('Quiz · Complete · 1 of 1 · 1 to review');
+    const drill = beginDrill(quiz, 1).drill!;
+    expect(status({ ...quiz, drill: { ...drill, index: 1, active: false } })?.text).toContain('0 to review');
+  });
+
+  it('counts legacy words across standalone punctuation when restoring merged Expert rounds', () => {
+    const track = ['今天 ， 阳光', '明天 很好'].map((text, i) => ({
+      ...cues[i], id: String(i), text, startMs: i * 3000, endMs: (i + 1) * 3000,
+    }));
+    const project = { ...starter, youtubeVideoId: 'abcdefghijk', tracks: [{ ...starter.tracks[0], cues: track }] };
+    const quiz = { ...newRound('expert'), autoSegment: undefined, activeId: '0+1', blank: 2,
+      targets: [0, 1, 2, 3], mistakes: [
+        { cueId: '0+1', cueText: '今天 阳光 明天 很好', targetWord: '明天', wordIndex: 2, incorrectOptions: ['今天'] },
+      ] };
+    const rounds = restoreRounds({ ...saved, rounds: { 'multiple-choice': quiz, typing: { ...quiz, draft: '明' } } },
+      practiceLines(track), project);
+    for (const round of Object.values(rounds)) {
+      expect(round).toMatchObject({ completedCueIds: ['0'], activeId: '1', blank: 0, targets: undefined });
+      expect(reviewTargets(round.mistakes, practiceLines(track, false), undefined, false))
+        .toEqual([{ mistakeIndex: 0, questionIndex: 1, wordIndex: 0 }]);
+    }
+    expect(rounds.typing.draft).toBe('明');
   });
 
   it('retains completed pieces of a legacy merged question', () => {

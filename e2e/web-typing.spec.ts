@@ -7,12 +7,12 @@ async function openTyping(page: Page, csv: string) {
   await importTyping(page, csv);
 }
 
-async function importTyping(page: Page, csv: string) {
+async function importTyping(page: Page, csv: string, filename = 'weather.csv', videoId = 'abcdefghijk') {
   await page.getByRole('button', { name: /paste link/i }).click();
-  await page.getByPlaceholder(/paste a public youtube video url/i).fill('https://youtu.be/abcdefghijk');
+  await page.getByPlaceholder(/paste a public youtube video url/i).fill(`https://youtu.be/${videoId}`);
   await page.getByRole('button', { name: /upload subtitles/i }).click();
   await page.locator('input[type=file][accept*=".csv"]').setInputFiles({
-    name: 'weather.csv', mimeType: 'text/csv', buffer: Buffer.from('Start,Duration,Text\n' + csv),
+    name: filename, mimeType: 'text/csv', buffer: Buffer.from('Start,Duration,Text\n' + csv),
   });
   await page.getByRole('button', { name: /^typing$/i }).click();
 }
@@ -38,8 +38,8 @@ test('starter review stays available after completing Typing and reloading Home'
 
   const recent = page.getByRole('button', { name: /^Open weather\.csv/ });
   await expect(recent).toBeVisible();
-  await expect(starter).toContainText('Starter complete · 1 missed word');
-  await page.getByRole('button', { name: 'Review missed words' }).click();
+  await expect(starter).toContainText('Starter complete · 1 corrected · 1 pending');
+  await page.getByRole('button', { name: 'Review missed words (1)' }).click();
   await expect(dialog).toContainText('Question 1 of 1');
   await choose('sky');
   await choose('Choose a song');
@@ -65,15 +65,53 @@ async function typeAnswer(page: Page, answer: string) {
   await input.press('Enter');
 }
 
-async function chooseExpert(page: Page) {
-  await page.getByRole('combobox').selectOption('expert');
+async function restartAtLevel(page: Page, level: 'intermediate' | 'expert') {
+  await page.getByRole('combobox').selectOption(level);
   await page.getByRole('button', { name: 'Restart quiz' }).click();
   await page.getByRole('button', { name: /confirm & restart/i }).click();
 }
 
+test('text Typing allows direct recall and resumes a previewed draft without grading it', async ({ page }) => {
+  await page.route('https://**', route => route.abort());
+  await openTyping(page, '0,6,rain\n6,6,clouds gather');
+  await restartAtLevel(page, 'intermediate');
+  await page.waitForFunction(() => !!window.tvPlayer);
+  await page.evaluate(() => window.tvPlayer.fail(100));
+  await page.getByRole('button', { name: 'Practice text' }).click();
+
+  const preview = page.getByRole('button', { name: /Preview line · Unscored/ });
+  const input = page.getByRole('textbox', { name: /type missing word/i });
+  await expect(preview).toBeVisible();
+  await expect(page.getByText(/Starts with/)).toHaveCount(0);
+  await expect(input).toBeEnabled();
+  await typeAnswer(page, 'rain');
+  await expect(page.getByText('Question 2 of 2', { exact: true })).toBeVisible();
+  await input.fill('cl');
+  await preview.click();
+  const study = page.getByRole('region', { name: 'Line preview' });
+  await expect(study).toContainText('clouds gather');
+  await expect(input).toHaveCount(0);
+  await study.getByRole('button', { name: 'Back to Typing' }).click();
+  await expect(study).toHaveCount(0);
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('cl');
+  await expect(page.getByText('100% (1/1)')).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('button', { name: /^Open weather\.csv/ }).click();
+  await expect(input).toHaveValue('cl');
+  await expect(page.getByRole('combobox')).toHaveValue('intermediate');
+  await expect(page.getByText('100% (1/1)')).toBeVisible();
+  await expect(page.getByText(/Score:\s*10/)).toBeVisible();
+  const sentence = page.getByText(/^(?:____ gather|clouds ____)$/);
+  await typeAnswer(page, (await sentence.innerText()).includes('clouds') ? 'gather' : 'clouds');
+  await expect(page.locator('dl div').filter({ hasText: 'First try' }).locator('dd')).toHaveText('1');
+  await expect(page.locator('dl div').filter({ hasText: 'With a hint or preview' }).locator('dd')).toHaveText('1');
+});
+
 test('Typing waits for every blank and reviews the word the learner actually missed', async ({ page }) => {
   await openTyping(page, '0,6,rain falls\n6,6,sun');
-  await chooseExpert(page);
+  await restartAtLevel(page, 'expert');
   await page.evaluate(() => { window.tvPlayer.time = 7; });
   const playback = () => page.evaluate(() => window.tvPlayer.getPlayerState());
   await expect.poll(playback).toBe(2);
@@ -102,7 +140,7 @@ test('Typing waits for every blank and reviews the word the learner actually mis
 test('desktop review shows the first missed sentence and focused answer below the header', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 600 });
   await openTyping(page, '0,6,rain falls');
-  await chooseExpert(page);
+  await restartAtLevel(page, 'expert');
   for (const answer of ['hail', 'rain', 'fell', 'falls']) await typeAnswer(page, answer);
 
   const retry = page.getByRole('button', { name: 'Retry missed words' });
@@ -121,12 +159,92 @@ test('desktop review shows the first missed sentence and focused answer below th
   }
 });
 
+test('English practice and final-set review preserve an unfinished Typing lesson', async ({ page }) => {
+  await page.route('https://**', route => route.abort());
+  await openTyping(page, '0,6,clouds gather');
+  await restartAtLevel(page, 'expert');
+  await typeAnswer(page, 'clouds');
+  await page.getByRole('button', { name: 'Home' }).click();
+  const resume = page.getByRole('button', { name: /^Continue/ });
+  await expect(resume).toContainText('Blank 2');
+  await page.reload();
+
+  const starter = page.getByRole('button', { name: /Try a starter lesson.*English/ });
+  await expect(starter).toContainText('No audio or files needed');
+  await starter.click();
+  const lesson = page.getByRole('dialog');
+  const choose = (name: string) => lesson.getByRole('button', { name, exact: true }).click();
+  const more = lesson.getByRole('button', { name: /Continue English practice/ });
+  await choose('train');
+  await choose('sky');
+  await more.click();
+  await choose('bag');
+  await choose('map');
+  await more.click();
+  await expect(lesson).toContainText('We missed our ____ by half a mile.');
+  const stop = lesson.getByRole('button', { name: 'stop', exact: true });
+  await stop.locator('..').getByRole('button').filter({ hasNotText: /^stop$/ }).first().click();
+  await choose('Show clue');
+  await expect(lesson.getByRole('note')).toContainText('passengers');
+  await choose('stop');
+  await expect(lesson).toContainText('And ____ back slowly.');
+  await choose('walked');
+  await expect(lesson).toContainText('1 of 2 correct on the first try · 1 corrected');
+  await expect(lesson.getByRole('button', { name: 'Repeat this set' })).toBeVisible();
+  await choose('Back to Home');
+  await page.reload();
+  await expect(starter).toContainText('1 corrected · 1 pending');
+  await page.getByRole('button', { name: 'Review missed words (1)' }).click();
+  await expect(lesson).toContainText('Question 1 of 1');
+  await choose('stop');
+  await expect(lesson).toContainText('Review complete!');
+  await choose('Choose a song');
+  await expect(starter).toContainText('Reviewed');
+  await expect(resume).toContainText('Blank 2');
+  await resume.click();
+  await typeAnswer(page, 'gather');
+  await expect(page.getByRole('button', { name: /play again/i })).toBeVisible();
+});
+
+test('Continue resumes the latest review then returns to the older unfinished quiz', async ({ page }) => {
+  await page.route('https://**', route => route.abort());
+  await openTyping(page, '0,6,clouds gather');
+  await restartAtLevel(page, 'expert');
+  await typeAnswer(page, 'clouds');
+  const button = (name: string | RegExp) => page.getByRole('button', { name });
+  const resume = button(/^Continue/);
+  await button('Home').click();
+  await expect(resume).toContainText('weather.csv');
+  await page.reload();
+  await importTyping(page, '0,6,rain falls outside', 'garden.csv', 'lmnopqrstuv');
+  await restartAtLevel(page, 'expert');
+  for (const answer of ['hail', 'rain', 'fell', 'falls', 'inside', 'outside']) await typeAnswer(page, answer);
+  await button('Retry missed words').click();
+  await typeAnswer(page, 'rain');
+  await typeAnswer(page, 'falls');
+  await button('Home').click();
+  await expect(resume).toContainText('garden.csv');
+  await page.reload();
+
+  const status = 'Typing · Review · Missed word 3 of 3 · 1 to review';
+  await expect(resume).toContainText('garden.csv');
+  await expect(resume).toContainText(status);
+  await expect(page.getByText(status, { exact: true }).filter({ visible: true })).toHaveCount(2);
+  await resume.click();
+  await expect(page.getByRole('heading', { name: 'Missed word 3 of 3', exact: true })).toBeVisible();
+  await typeAnswer(page, 'outside');
+  await expect(page.getByRole('heading', { name: 'Review complete!' })).toBeVisible();
+  await button('Home').click();
+  await expect(resume).toContainText('weather.csv');
+  await expect(resume).toContainText('Blank 2');
+});
+
 test('missed words resume after reload and stay separate across attempts', async ({ page }) => {
   await openTyping(page, '0,6,rain falls');
-  await chooseExpert(page);
+  await restartAtLevel(page, 'expert');
   const button = (name: string | RegExp) => page.getByRole('button', { name });
   const completed = page.getByRole('heading', { name: 'Review complete!' });
-  const status = (count: number) => page.getByText(`Typing · Complete · 1 of 1 · ${count} to review`);
+  const finished = page.getByText('Typing · Complete · 1 of 1 · 0 to review');
 
   for (const answer of ['hail', 'snow', 'rain', 'fell', 'falls']) await typeAnswer(page, answer);
   await button('Retry missed words').click();
@@ -134,39 +252,41 @@ test('missed words resume after reload and stay separate across attempts', async
   await typeAnswer(page, 'wrong');
   await expect(page.getByText('Try again.')).toBeVisible();
   await button('Home').click();
-  await expect(status(1)).toBeVisible();
+  await expect(page.getByText('Typing · Review · Missed word 2 of 2 · 1 to review').filter({ visible: true })).toHaveCount(2);
   await page.reload();
   await button(/^Open weather.csv/).click();
-  await expect(page.getByText('Missed word 2 of 2')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Missed word 2 of 2', exact: true })).toBeVisible();
   await typeAnswer(page, 'falls');
   await expect(completed).toBeInViewport();
   await expect(page.getByText('2 incorrect attempts')).toBeVisible();
   await expect(page.getByText(/2 of 5 answers correct/)).toBeVisible();
 
   await button('Home').click();
-  await expect(status(0)).toBeVisible();
+  await expect(finished).toBeVisible();
   await page.reload();
-  await expect(status(0)).toBeVisible();
+  await expect(finished).toBeVisible();
   await button('New attempt').click();
   await button(/^typing$/i).click();
-  await chooseExpert(page);
+  await restartAtLevel(page, 'expert');
   for (const answer of ['rain', 'fell', 'falls']) await typeAnswer(page, answer);
   await button('Retry missed words').click();
-  await expect(page.getByText('Missed word 1 of 1')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Missed word 1 of 1', exact: true })).toBeVisible();
   await typeAnswer(page, 'fell');
   await page.reload();
-  await expect(status(0)).toBeVisible();
-  await expect(status(1)).toBeVisible();
+  await expect(finished).toBeVisible();
+  await expect(page.getByText('Typing · Review · Missed word 1 of 1 · 1 to review').filter({ visible: true })).toHaveCount(2);
+  await expect(button(/^Continue/)).toContainText('Attempt 2');
   await button(/^Open weather.csv.*Attempt 2/).click();
   await typeAnswer(page, 'falls');
   await expect(completed).toBeInViewport();
   await button('Home').click();
-  await expect(status(0)).toHaveCount(2);
+  await expect(finished).toHaveCount(2);
+  await expect(button(/^Continue/)).toHaveCount(0);
 });
 
 test('switching between Typing and Multiple Choice preserves each unfinished blank', async ({ page }) => {
   await openTyping(page, '0,6,rain falls outside');
-  await chooseExpert(page);
+  await restartAtLevel(page, 'expert');
   await typeAnswer(page, 'rain');
   await page.getByRole('button', { name: /multiple choice/i }).click();
   await expect(page.getByText('Blank 2 of 3')).toBeVisible();
@@ -308,3 +428,37 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     await checkQuestion();
   });
 }
+
+for (const silent of [false, true]) {
+  test(`beginner typing reports hinted spelling with ${silent ? 'text only' : 'playback'}`, async ({ page }) => {
+    await openTyping(page, '0,6,parcel');
+    await expect(page.getByRole('combobox')).toHaveValue('beginner');
+    if (silent) {
+      await page.waitForFunction(() => !!window.tvPlayer);
+      await page.evaluate(() => window.tvPlayer.fail(100));
+      await page.getByRole('button', { name: 'Practice text' }).click();
+      await expect(page.getByRole('button', { name: /replay/i })).toHaveCount(0);
+    }
+    await expect(page.getByText(/Starts with/)).toBeVisible();
+    await typeAnswer(page, 'parcel');
+    const practice = page.getByText('Assisted typing', { exact: true });
+    await expect(practice).toBeVisible();
+    await expect(practice.locator('..')).toHaveText(silent ? 'Assisted typing · Text only' : 'Assisted typing');
+    await expect(page.getByText(/1 of 1 answers correct/)).toBeVisible();
+    await expect(page.getByText('100%', { exact: true })).toBeVisible();
+    await expect(page.getByText('First try').locator('..').locator('dd')).toHaveText('0');
+    await expect(page.getByText('With a hint or preview', { exact: true }).locator('..').locator('dd')).toHaveText('1');
+    await expect(page.getByText(/flawless|first attempt|master listener|listening/i)).toHaveCount(0);
+  });
+}
+
+test('mixed-script review hides both copies of a missed word beside unspaced text', async ({ page }) => {
+  await openTyping(page, '0,6,今天desk，明天desk！');
+  await restartAtLevel(page, 'expert');
+  await expect(page.getByText('Blank 1 of 4')).toBeVisible();
+  for (const answer of ['今天', 'table', 'desk', '明天', 'desk']) await typeAnswer(page, answer);
+  await page.getByRole('button', { name: 'Retry missed words' }).click();
+  await expect(page.getByText('今天____，明天____！', { exact: true })).toBeVisible();
+  await typeAnswer(page, 'desk');
+  await expect(page.getByRole('heading', { name: 'Review complete!' })).toBeVisible();
+});

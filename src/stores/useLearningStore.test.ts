@@ -33,7 +33,7 @@ describe('Learning Store (Zustand)', () => {
     const state = useLearningStore.getState();
     expect(state.project).toBeNull();
     expect(state.mode).toBe('watch');
-    expect(state.difficulty).toBe('intermediate');
+    expect(state.difficulty).toBe('beginner');
   });
 
   it('sets active project and finds active track', () => {

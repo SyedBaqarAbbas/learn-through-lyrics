@@ -94,6 +94,7 @@ it('reopens the imported round under a new ID without changing the other mode', 
   expect(rounds.typing.draft).toBe('mer');
   expect(rounds['multiple-choice'].draft).toBeUndefined();
   expect(rounds.typing.hinted).toBe(true);
+  expect(rounds.typing.assisted).toBe(true);
   const solved = submit(rounds.typing, cues, 4, {
     value: 'mercado', target: 'mercado', wordIndex: 1, correct: true, last: true,
   });
@@ -118,10 +119,10 @@ it('keeps a partial Quiz blank with web word selection', () => {
 });
 
 it('opens a current single-line web attempt at its one-word blank', () => {
-  const { progress } = transfer({ ...attempt, quizVersion: 4, exerciseSeed: 67890, completedCueIds: ids.slice(0, 4),
+  const { progress } = transfer({ ...attempt, quizVersion: 4, singleGapStart: true, exerciseSeed: 67890, completedCueIds: ids.slice(0, 4),
     partialAnswer: { cueId: ids[4], activeBlankIndex: 0, disabledOptions: [], hinted: true, draft: 'mer' } });
   expect(progress).toMatchObject({ quizVersion: 4, activeCueIndex: 4, currentTimeMs: 12000, score: 14,
-    rounds: { typing: { seed: 67890, activeId: ids[4], draft: 'mer', hinted: true } } });
+    rounds: { typing: { seed: 67890, singleGapStart: true, activeId: ids[4], draft: 'mer', hinted: true } } });
 });
 
 it('describes plain subtitles and projects without progress as fresh copies', () => {
@@ -141,4 +142,14 @@ it.each([
   expect(preview.message).not.toContain('Lesson only');
   expect(preview.progress).toBeUndefined();
   expect(preview.project.tracks).toEqual(spanish.tracks);
+});
+
+it.each([2, 3, 4])('keeps independent quiz settings on version %i transfers', quizVersion => {
+  for (const autoSegment of [true, false]) {
+    const settings = { autoSegment, preferUnique: !autoSegment };
+    const { progress } = transfer({ ...attempt, ...settings, quizVersion,
+      ...(quizVersion === 4 ? { completedCueIds: ids.slice(0, 4),
+        partialAnswer: { ...attempt.partialAnswer, cueId: ids[4] } } : {}) });
+    expect(progress?.rounds?.typing).toMatchObject({ ...settings, hinted: true, draft: 'mer' });
+  }
 });

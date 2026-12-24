@@ -86,6 +86,18 @@ it.each(['multiple choice', 'typing'])('preloads %s and accepts an answer before
   expect(useLearningStore.getState().score).toBe(10);
 });
 
+it('preloads one shared Beginner gap even when ten percent would hide two words', async () => {
+  const line = 'Please return all borrowed equipment to the front office before leaving campus for the long weekend after your final class';
+  await renderLesson(12000, [line, 'Thanks']);
+  for (const mode of ['multiple choice', 'typing']) {
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(mode, 'i') }));
+    expect(screen.getByRole('combobox', { name: 'Next question difficulty' })).toHaveValue('beginner');
+    expect(screen.getByText('Question 1 of 2')).toBeVisible();
+    expect(screen.getByText('____')).toBeVisible();
+    expect(screen.getByText(/loading video/i)).toBeVisible();
+  }
+});
+
 it('distinguishes loading, a playing intro and an unavailable video', async () => {
   await renderLesson();
   fireEvent.click(screen.getByRole('button', { name: /multiple choice/i }));
@@ -153,7 +165,7 @@ it('retries the same recording and can practice without playback after another f
   fireEvent.click(screen.getByRole('button', { name: 'Practice text' }));
   expect(screen.getByText(/text only/i)).toBeVisible();
   expect(screen.getByText('Select an option to proceed')).toBeVisible();
-  expect(screen.getByRole('button', { name: /replay line/i })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: /replay line/i })).toBeNull();
   expect(start()).toBeNull();
 });
 
@@ -178,7 +190,7 @@ it('continues saved answers from Watch without waiting for the clock', async () 
   expect(screen.getByText('Question 3 of 3')).toBeVisible();
   expect(screen.getByText('3 / 3')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: /typing/i }));
-  expect(screen.getByRole('button', { name: /replay audio/i })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: /replay audio/i })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Retry recording' }));
   act(() => media.onReady?.(player));
   expect(useLearningStore.getState().project).toBe(lesson);
@@ -296,4 +308,52 @@ it('requires a separate recall submission for each identical offline subtitle', 
   }
   expect(screen.getByText('Final Score').parentElement).toHaveTextContent('20');
   expect(useLearningStore.getState().completedCueIds).toEqual(new Set(['line-0', 'line-1']));
+});
+
+it('reports text recognition for a perfect single-option question', async () => {
+  await renderLesson(12000, ['parcel']);
+  act(() => media.onError?.('Offline'));
+  fireEvent.click(screen.getByRole('button', { name: 'Practice text' }));
+  expect(screen.queryByRole('button', { name: /replay/i })).toBeNull();
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'parcel' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  expect(screen.getByText('Multiple Choice · Word recognition').parentElement).toHaveTextContent('Text only');
+  expect(screen.getByText('100%')).toBeVisible();
+  expect(screen.getByText('First try').nextElementSibling).toHaveTextContent('1');
+  expect(screen.queryByText(/listen|flawless/i)).toBeNull();
+});
+
+it.each([0, 300])('replays a short quiz line with a %i ms clock delay', async delay => {
+  await renderLesson(17800);
+  act(() => media.onReady?.(player));
+  fireEvent.click(screen.getByRole('button', { name: /multiple choice/i }));
+  vi.useFakeTimers();
+  try {
+    player.getCurrentTime.mockReturnValue(18);
+    act(() => media.onStateChange?.('playing'));
+    act(() => vi.advanceTimersByTime(100));
+    expect(player.pause).toHaveBeenCalledOnce();
+    act(() => media.onStateChange?.('paused'));
+    act(() => media.onStateChange?.('buffering'));
+    vi.clearAllMocks();
+    if (!delay) player.seekTo.mockImplementationOnce(() => player.getCurrentTime.mockReturnValue(17.55));
+    const replay = screen.getByRole('button', { name: /Replay Line/ });
+    fireEvent.click(replay);
+    fireEvent.click(replay);
+    expect(player.seekTo).toHaveBeenCalledExactlyOnceWith(17.55);
+    expect(player.play).toHaveBeenCalledOnce();
+    expect(player.seekTo.mock.invocationCallOrder[0]).toBeLessThan(player.play.mock.invocationCallOrder[0]);
+    act(() => media.onStateChange?.('playing'));
+    if (delay) {
+      act(() => vi.advanceTimersByTime(delay));
+      player.getCurrentTime.mockReturnValue(17.55);
+      act(() => vi.advanceTimersByTime(100));
+    }
+    expect(player.pause).not.toHaveBeenCalled();
+    player.getCurrentTime.mockReturnValue(18);
+    act(() => vi.advanceTimersByTime(100));
+    expect(player.pause).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { calculateActiveWordIndex, WordHighlighter } from './WordHighlighter';
 
 describe('WordHighlighter Component', () => {
@@ -55,4 +55,21 @@ describe('WordHighlighter Component', () => {
       expect(wordTwo.className).toContain('text-amber-300');
     });
   });
+});
+
+it('preserves punctuation and avoids offering an unsegmented phrase for lookup', () => {
+  const text = '「今天，阳光很好！」';
+  const cue = { text, id: 'day', index: 0, startMs: 0, endMs: 500, normalizedText: '' };
+  const view = render(<WordHighlighter cue={cue} currentTimeMs={0} lookupEnabled />);
+  expect(view.container.textContent).toBe(text);
+  expect(screen.getByRole('button', { name: 'Meaning of 阳光' })).toBeVisible();
+  view.unmount();
+  vi.stubGlobal('Intl', Object.create(Intl, { Segmenter: { value: undefined } }));
+  try {
+    const fallback = render(<WordHighlighter cue={cue} currentTimeMs={0} lookupEnabled />);
+    expect(fallback.container.textContent).toBe(text);
+    expect(screen.queryByRole('button')).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

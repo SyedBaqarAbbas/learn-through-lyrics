@@ -246,3 +246,97 @@ test('simultaneous cues start in order and resume on the correct unfinished ID',
   await expect(question(page)).toContainText('Question 2/2');
   await expect(page.getByText('10 pts')).toBeVisible();
 });
+
+test('untagged TV quiz grades each word and keeps the next short cue separate', async ({ page }) => {
+  await quiz(page, 'Start,Duration,Text\n0,6,今天，明天！\n6,0.3,好');
+  for (let i = 0; i < 3; i++) await level(page).click();
+  await expect(question(page)).toHaveText('Question 1/2 · Blank 1/2');
+  await expect(page.locator('.exercise h2')).toHaveText('____，____！');
+  await button(page, '今天').click();
+  await expect(question(page)).toHaveText('Question 1/2 · Blank 2/2');
+  await expect(page.locator('.exercise h2')).toHaveText('今天，____！');
+  await expect(button(page, '明天')).toBeEnabled();
+});
+
+test('legacy Expert progress resumes after a caption with a standalone comma', async ({ page }) => {
+  await quiz(page, 'Start,Duration,Text\n0,3,今天 ， 阳光\n3,3,明天 很好');
+  await button(page, 'Library').click();
+  await expect(page.locator('.project')).toBeVisible();
+
+  // Recreate the old merged question using the IDs assigned during import.
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open('LTL_Database_v1');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction(['projects', 'progress'], 'readwrite');
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onabort = () => reject(tx.error);
+      const projects = tx.objectStore('projects').getAll();
+      projects.onsuccess = () => {
+        const [project] = projects.result;
+        const progress = tx.objectStore('progress');
+        const read = progress.get(project.id);
+        read.onsuccess = () => {
+          const saved = read.result;
+          delete saved.quizVersion;
+          const round = saved.rounds['multiple-choice'];
+          delete round.autoSegment;
+          const [first, second] = project.tracks[0].cues;
+          Object.assign(round, { difficulty: 'expert', activeId: first.id + '+' + second.id,
+            blank: 2, targets: [0, 1, 2, 3], mistakes: [
+              { cueId: first.id + '+' + second.id, cueText: '今天 阳光 明天 很好',
+                targetWord: '今天', wordIndex: 0, incorrectOptions: ['昨天'] },
+            ] });
+          progress.put(saved);
+        };
+      };
+    };
+  }));
+
+  await page.locator('.project').click();
+  await expect(question(page)).toHaveText('Question 2/2 · Blank 1/2');
+  await button(page, '明天').click();
+  await expect(question(page)).toHaveText('Question 2/2 · Blank 2/2');
+  await expect(button(page, '很好')).toBeEnabled();
+  await page.context().setOffline(true);
+  await button(page, '很好').click();
+  await finishClip(page);
+  await expect(button(page, 'Retry 1 missed word')).toBeVisible();
+  await button(page, 'Done').click();
+  const project = page.locator('.project');
+  await expect(project).toContainText('1 to review');
+  await project.focus();
+  await page.keyboard.press('Enter');
+  await button(page, 'Retry 1 missed word').click();
+  await button(page, '今天').click();
+  await finishClip(page);
+  await expect(page.getByRole('heading', { name: 'Review complete' })).toBeVisible();
+  await button(page, 'Done').click();
+  await expect(project).toContainText('0 to review');
+});
+
+test('offline single-character Quiz requires typing and keeps Check in reach above the keyboard', async ({ page }) => {
+  await page.route('https://**/*', route => route.abort());
+  await mockTvPlayer(page);
+  await openTvLesson(page, 'Start,Duration,Text\n0,1,A');
+  await button(page, 'No video').click();
+  await button(page, 'Quiz').click();
+  const input = page.getByPlaceholder('Missing word');
+  await expect(input).toBeFocused();
+  await expect(button(page, 'Letters')).toBeDisabled();
+  await expect(button(page, 'Hint')).toBeDisabled();
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await page.keyboard.press('1');
+  await expect(input).toHaveValue('1');
+  await expect(page.getByText('0 pts')).toBeVisible();
+  const check = button(page, 'Check');
+  for (const item of [page.locator('.exercise strong'), input, check]) {
+    await expect(item).toBeInViewport({ ratio: 1 });
+  }
+  await input.fill('a');
+  await page.keyboard.press('ArrowRight');
+  await expect(check).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.result dd')).toHaveText(['10', '100%', '1 / 1', '0']);
+});

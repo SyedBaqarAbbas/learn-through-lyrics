@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { finishClip, mockTvPlayer, openTvLesson } from './tvPlayer';
+import { delaySeek, finishClip, mockTvPlayer, openTvLesson } from './tvPlayer';
 
 test.use({ viewport: { width: 960, height: 540 } });
 
@@ -201,7 +201,7 @@ test('Watch offers direct remote access to text practice after failure', async (
   await expect(button('Practice text')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Text only' })).toBeVisible();
-  await expect(button('Replay')).toBeDisabled();
+  await expect(button('Replay')).toHaveCount(0);
   await button('rain').click();
   await expect(button('clouds')).toBeEnabled();
 });
@@ -232,7 +232,7 @@ test('Watch text recovery resumes an active Quiz drill with its rejected choices
 
   await expect(page.getByRole('heading', { name: 'Text only' })).toBeVisible();
   await expect(page.locator('.exercise')).toContainText('Missed word 2 of 2');
-  await expect(button('Replay')).toBeDisabled();
+  await expect(button('Replay')).toHaveCount(0);
   await expect(button(rejected)).toBeDisabled();
   await button('clouds').click();
   await expect(page.getByText('Practiced 2 of 2')).toBeVisible();
@@ -244,4 +244,44 @@ test('Watch keeps retry available when there are no words to practice', async ({
   await page.evaluate(() => window.tvPlayer.fail(150));
   await expect(page.getByRole('button', { name: 'Retry' })).toBeFocused();
   await expect(page.getByRole('button', { name: 'Practice text' })).toHaveCount(0);
+});
+
+test('TV Replay waits for the new clock on a short line', async ({ page }) => {
+  await page.clock.install();
+  await mockTvPlayer(page);
+  await openTvLesson(page, 'Start,Duration,Text\n0,0.2,rain\n0.2,2,clouds');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const end = () => page.evaluate(() => { window.tvPlayer.time = 0.2; });
+  const calls = () => page.evaluate(() => window.tvPlayer.calls);
+  await button('Quiz').click();
+  await expect(button('Pause')).toBeVisible();
+  await end();
+  await expect(button('Play')).toBeVisible();
+  await delaySeek(page);
+  await button('Replay').click();
+  await button('Replay').click();
+  expect(await calls()).toEqual([0, 'play']);
+  await page.clock.runFor(360);
+  expect(await calls()).toEqual([0, 'play']);
+  await end();
+  await page.clock.runFor(45);
+  expect(await calls()).toEqual([0, 'play', 'pause']);
+  await expect(page.locator('.exercise')).toContainText('Question 1/2');
+});
+
+test('Watch Loop sends only one seek per short line with a delayed clock', async ({ page }) => {
+  await page.clock.install();
+  await mockTvPlayer(page);
+  await openTvLesson(page, 'Start,Duration,Text\n0,0.2,rain\n0.2,2,clouds');
+  await page.getByRole('button', { name: 'Loop', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  await delaySeek(page);
+  const end = () => page.evaluate(() => { window.tvPlayer.time = 0.2; });
+  const calls = () => page.evaluate(() => window.tvPlayer.calls);
+  await end();
+  await page.clock.runFor(405);
+  expect(await calls()).toEqual([0]);
+  await end();
+  await page.clock.runFor(45);
+  expect(await calls()).toEqual([0, 0]);
 });

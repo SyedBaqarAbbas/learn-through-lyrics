@@ -1,3 +1,4 @@
+import { LineSeek } from './features/video/lineSeek';
 import { Activity, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { PRODUCT_NAME, PRODUCT_FULL_NAME } from './config/branding';
 import { useLearningStore } from './stores/useLearningStore';
@@ -61,8 +62,12 @@ export function App() {
   const [playerError, setPlayerError] = useState<string | null>(null);
   const [pendingVideo, setPendingVideo] = useState<ProjectVideo | null>(null);
   const [library, setLibrary] = useState<HomeLibrary>();
+  const hasLessons = !!library?.projects.length;
   const resume = library?.resume;
   const identity = resume && lessonIdentity(resume);
+  const backupInput = useRef<HTMLInputElement>(null);
+  const [backupError, setBackupError] = useState<string | null>(null);
+
   const [conflict, setConflict] = useState<{ local: Snapshot; backup: Snapshot } | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
   const [isFocusMode, setIsFocusMode] = useState<boolean>(false);
@@ -95,7 +100,10 @@ export function App() {
     partialAnswer,
     totalAttempts,
     correctAnswers,
+    autoSegment,
     exerciseSeed,
+    preferUnique,
+    singleGapStart,
     exerciseLockedCueId,
     setProject,
     setMode,
@@ -113,6 +121,8 @@ export function App() {
   } = useLearningStore();
   const [view, setView] = useLessonNavigation(Boolean(project));
 
+  const [lineSeek] = useState(() => new LineSeek());
+
   function positionMs() {
     const player = playerAdapterRef.current;
     const time = player?.isReady() ? player.getCurrentTime() : undefined;
@@ -120,6 +130,7 @@ export function App() {
   }
 
   function beginSourceSwitch() {
+    lineSeek.cancel();
     const timeMs = positionMs();
     const playing = sourceSwitch.current?.playing || resumeAfterPicker.current || playerState === 'playing' || playerState === 'buffering';
     resumeAfterPicker.current = false;
@@ -155,6 +166,7 @@ export function App() {
   }, [silent, setPlayerState]);
 
   function playerReady(adapter: VideoPlayerAdapter) {
+    lineSeek.cancel();
     const previous = sourceSwitch.current;
     sourceSwitch.current = null;
     playerAdapterRef.current = adapter;
@@ -169,6 +181,7 @@ export function App() {
 
   function playerChanged(state: PlayerState) {
     if (!playerAdapterRef.current?.isReady()) return;
+    if (state !== 'playing' && state !== 'buffering') lineSeek.cancel();
     if (state === 'playing') setHasPlayed(true);
     setPlayerState(state === 'unstarted' ? 'paused' : state);
   }
@@ -271,7 +284,7 @@ export function App() {
       setView('workspace');
       refreshProjects();
     } catch {
-      alert('Could not restore this backup. Please try again.');
+      setBackupError('Could not save this backup. Please try again.');
     }
   };
 
@@ -279,8 +292,16 @@ export function App() {
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = '';
+    setBackupError(null);
     try {
-      const backup = importProjectFromJson(await file.text());
+      const text = await file.text();
+      let backup: Snapshot;
+      try {
+        backup = importProjectFromJson(text);
+      } catch (err) {
+        setBackupError(err instanceof Error ? err.message : 'Could not recognize this backup.');
+        return;
+      }
       const existing = await getProjectById(backup.project.id);
       if (existing) {
         const saved = await getProgress(existing.id);
@@ -292,8 +313,8 @@ export function App() {
         return;
       }
       await restoreBackup(backup, 'replace');
-    } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to import JSON project.');
+    } catch {
+      setBackupError('Could not read this backup or compare it with your saved lesson. Please try again.');
     }
   };
 
@@ -304,7 +325,9 @@ export function App() {
   const nextCue = silent && !cueState.currentCue ? activeTrack?.cues[1] ?? null : cueState.nextCue;
   const previousCue = cueState.previousCue;
   const exercise = mode === 'multiple-choice' || mode === 'typing';
-  const quizCues = useMemo(() => prepareQuizCues(activeTrack?.cues ?? [], project?.title, activeTrack?.languageCode), [activeTrack, project?.title]);
+  const quizCues = useMemo(() => prepareQuizCues(activeTrack?.cues ?? [], project?.title, activeTrack?.languageCode, {
+    autoSegment, preferUnique, singleGapStart,
+  }), [activeTrack, project?.title, autoSegment, preferUnique, singleGapStart]);
 
   // Only a completed answer can move the stop point. Clock jumps, replay
   // lead-in and switching out of Watch must never replace an open question.
@@ -368,12 +391,14 @@ export function App() {
     reviewTarget.current = null;
   }, [mode, view, project, roundNumber]);
 
-  const repeatSeekDeadline = useRef(0);
+  useLayoutEffect(() => {
+    lineSeek.cancel();
+  }, [lineSeek, mode, view, project, exerciseCue?.id, roundNumber]);
   const changeRepeat = useCallback((state: RepeatModeState) => {
     repeatTarget.current = state.mode === 'off' ? null : getActiveCueState().currentCue;
-    repeatSeekDeadline.current = 0;
+    lineSeek.cancel();
     setRepeatMode(state);
-  }, [getActiveCueState, setRepeatMode]);
+  }, [getActiveCueState, setRepeatMode, lineSeek]);
 
   useEffect(() => {
     if (exercise || view !== 'workspace') changeRepeat({ mode: 'off', count: 0 });
@@ -385,11 +410,17 @@ export function App() {
       const player = playerAdapterRef.current;
       if (!player) return;
       const timeMs = Math.round(player.getCurrentTime() * 1000);
+      const seek = lineSeek.check(player, timeMs);
+      if (seek === 'waiting') return;
+      if (seek === 'failed') {
+        clearInterval(interval);
+        player.pause();
+        return;
+      }
       const stopCue = exerciseCue ?? reviewTarget.current;
       if (exercise && stopCue) {
         const stopMs = Math.max(stopCue.startMs, stopCue.endMs - 50);
         if (timeMs >= stopMs) {
-          if (!exerciseCue && performance.now() < repeatSeekDeadline.current) return;
           // Clamp before publishing the clock so the transcript cannot flash
           // the next lyric while YouTube acknowledges the pause.
           setCurrentTimeMs(stopMs);
@@ -403,11 +434,8 @@ export function App() {
       const target = repeatTarget.current;
       if (!exercise && target && repeatMode.mode !== 'off') {
         if (timeMs >= target.endMs) {
-          // Ignore stale YouTube ticks until the seek actually takes effect.
-          if (performance.now() < repeatSeekDeadline.current) return;
           const start = Math.max(0, target.startMs - CUE_REPLAY_LEAD_IN_MS);
-          player.seekTo(start / 1000);
-          repeatSeekDeadline.current = player.getCurrentTime() * 1000 >= target.endMs ? performance.now() + 1000 : 0;
+          lineSeek.seek(player, target.id, start);
           setCurrentTimeMs(start);
           if (repeatMode.mode !== 'loop') {
             if (repeatMode.count <= 1) changeRepeat({ mode: 'off', count: 0 });
@@ -415,13 +443,12 @@ export function App() {
           }
           return;
         }
-        repeatSeekDeadline.current = 0;
       }
       setCurrentTimeMs(timeMs);
     }, 100);
 
     return () => clearInterval(interval);
-  }, [view, playerState, exercise, exerciseCue, repeatMode, changeRepeat, setCurrentTimeMs, setRepeatMode]);
+  }, [lineSeek, view, playerState, exercise, exerciseCue, repeatMode, changeRepeat, setCurrentTimeMs, setRepeatMode]);
 
   // Save every answer or pause, plus a periodic checkpoint during playback.
   // Reading the clock directly as an effect dependency would write at 10 Hz.
@@ -459,6 +486,7 @@ export function App() {
   }
 
   function changeMode(next: LearningMode) {
+    lineSeek.cancel();
     if (practiceWithoutAudio && (next === 'watch' || next === 'karaoke')) retryRecording();
     setMode(next);
   }
@@ -480,19 +508,18 @@ export function App() {
     const player = playerAdapterRef.current;
     if (!player) return;
     reviewTarget.current = cue;
-    player.seekTo(Math.max(0, cue.startMs - CUE_REPLAY_LEAD_IN_MS) / 1000);
-    repeatSeekDeadline.current = player.getCurrentTime() * 1000 >= cue.endMs - 50 ? performance.now() + 1000 : 0;
-    player.play();
+    if (lineSeek.seek(player, cue.id, Math.max(0, cue.startMs - CUE_REPLAY_LEAD_IN_MS))) player.play();
   };
 
   const handleReplayLine = (leadInMs: number = 0) => {
     typingInput.current?.focus();
     const cue = exercise ? currentQuestion ?? pendingCue : repeatTarget.current ?? getActiveCueState().currentCue;
     if (!cue || !playerAdapterRef.current) return;
-    if (exercise && (!playerAdapterRef.current.isReady() || playerState === 'error' || playerState === 'buffering')) return;
+    if (exercise && (!playerAdapterRef.current.isReady() || playerState === 'error')) return;
     const startMs = firstPlay ? cue.startMs : Math.max(0, cue.startMs - leadInMs);
-    playerAdapterRef.current.seekTo(startMs / 1000);
-    playerAdapterRef.current.play();
+    if (lineSeek.seek(playerAdapterRef.current, cue.id, startMs, playerState === 'buffering')) {
+      playerAdapterRef.current.play();
+    }
   };
 
   const handlePrevLine = () => {
@@ -504,6 +531,7 @@ export function App() {
   const handleNextLine = () => {
     if (exercise) {
       if (!canAdvance) return;
+      lineSeek.cancel();
       setExerciseLockedCueId(pendingCue.id);
       if (!playerAdapterRef.current) return;
       playerAdapterRef.current.seekTo(pendingCue.startMs / 1000);
@@ -517,6 +545,7 @@ export function App() {
   const handleTogglePlay = () => {
     if (!playerAdapterRef.current) return;
     if (playerState === 'playing' || (audio.file && playerState === 'buffering')) {
+      lineSeek.cancel();
       playerAdapterRef.current.pause();
     } else {
       playerAdapterRef.current.play();
@@ -588,6 +617,7 @@ export function App() {
   const requestRestart = () => {
     resumeOnCancel.current = playerState === 'playing';
     if (resumeOnCancel.current) {
+      lineSeek.cancel();
       playerAdapterRef.current?.pause();
     }
     setShowRestartModal(true);
@@ -735,12 +765,12 @@ export function App() {
                 <span className="block mt-2 font-semibold">{library.statuses.get(resume.id)?.text}</span>
               </button>
             )}
-            <div className="text-center space-y-3 sm:space-y-4 max-w-3xl mx-auto">
-              <h1 className={resume ? "sr-only" : "text-[22px] sm:text-4xl text-balance font-black text-slate-100 tracking-tight leading-tight"}>
+            <div className={`text-center ${hasLessons ? "space-y-2" : "space-y-3"} sm:space-y-4 max-w-3xl mx-auto`}>
+              <h1 className={resume ? "sr-only" : `${hasLessons ? "max-sm:sr-only" : ""} text-[22px] sm:text-4xl text-balance font-black text-slate-100 tracking-tight leading-tight`}>
                 Master Any Language Through <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">Song Lyrics & Videos</span>
               </h1>
-              {library && <StarterLesson hasLessons={library.projects.length > 0} />}
-              <ProjectStarter projects={library?.projects ?? []} onImport={startImport} onCreate={openSearchResult} />
+              {library && <StarterLesson hasLessons={hasLessons} />}
+              <ProjectStarter library={library} onResume={resumeProject} onImport={startImport} onCreate={openSearchResult} />
 
             </div>
 
@@ -862,7 +892,7 @@ export function App() {
                   <div className="flex flex-wrap items-center gap-1.5 xl:max-w-80">
                     <label htmlFor="quiz-difficulty" className="text-slate-400 font-medium">
                       {quizComplete || (showPending && pendingIndex === quizCues.length - 1)
-                        ? 'Replay difficulty' : 'Next question difficulty'}
+                        ? 'Next round difficulty' : 'Next question difficulty'}
                     </label>
                     <select
                       id="quiz-difficulty"
@@ -877,7 +907,9 @@ export function App() {
                       <option value="expert">Expert (100%)</option>
                     </select>
                     <span id="blank-percentage" className="text-slate-400">
-                      Percent of words hidden per question (rounded down, minimum one).
+                      {singleGapStart && difficulty === 'beginner'
+                        ? 'One blank to start, then 10% of words (minimum one).'
+                        : 'Percent of words hidden per question (rounded down, minimum one).'}
                     </span>
                   </div>
                 )}
@@ -894,6 +926,7 @@ export function App() {
                 <button
                   onClick={() => {
                     if (playerAdapterRef.current && playerState === 'playing') {
+                      lineSeek.cancel();
                       playerAdapterRef.current.pause();
                     }
                     setIsFocusMode(true);
@@ -926,6 +959,7 @@ export function App() {
                     <button
                       onClick={() => {
                         if (playerAdapterRef.current && playerState === 'playing') {
+                          lineSeek.cancel();
                           playerAdapterRef.current.pause();
                         }
                         setIsFocusMode(false);
@@ -961,6 +995,7 @@ export function App() {
                         onReady={playerReady}
                         onError={message => {
                           sourceSwitch.current = null;
+                          lineSeek.cancel();
                           playerAdapterRef.current = null;
                           setPlayerState('error');
                           setIsFocusMode(false);
@@ -1087,7 +1122,8 @@ export function App() {
                       <span>{textOnly ? 'Subtitles' : 'Synchronized Subtitles'}</span>
                     </h3>
                     <span className="text-xs text-slate-400 font-mono">
-                      {transcriptIndex + 1} / {activeTrack?.cues.length ?? 0}
+                      {textOnly || activeCueIndex < 0 ? 'Subtitle' : 'Playback line'}{' '}
+                      <span>{transcriptIndex + 1} / {activeTrack?.cues.length ?? 0}</span>
                     </span>
                   </div>
 
@@ -1163,7 +1199,7 @@ export function App() {
             >
               <UploadIcon className="w-3.5 h-3.5" />
               <span>Restore Backup</span>
-              <input type="file" aria-label="Restore Backup (.json)" accept=".json" onChange={handleJsonImport} className="sr-only" />
+              <input ref={backupInput} type="file" aria-describedby={backupError ? 'backup-error' : undefined} aria-label="Restore Backup (.json)" accept=".json" onChange={handleJsonImport} className="sr-only" />
             </label>
             {!!library?.projects.length && (
               <button
@@ -1183,6 +1219,21 @@ export function App() {
             )}
           </div>
         </div>
+        {backupError && (
+          <div className="max-w-4xl mx-auto mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-900 bg-red-950/40 p-3 text-sm">
+            <p id="backup-error" role="alert" className="flex-1 min-w-[12rem] text-red-200">
+              {backupError} Your saved progress is unchanged.
+            </p>
+            <button
+              type="button"
+              autoFocus
+              onClick={() => backupInput.current?.click()}
+              className="rounded-lg bg-slate-800 px-3 py-2 font-semibold text-indigo-200 hover:bg-slate-700 focus-visible:ring-2 focus-visible:ring-indigo-400 cursor-pointer"
+            >
+              Choose another file
+            </button>
+          </div>
+        )}
       </footer>
 
       {/* Copyright Notice & Legal Disclaimer Modal */}

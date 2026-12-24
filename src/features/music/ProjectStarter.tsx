@@ -1,3 +1,4 @@
+import type { HomeLibrary } from '../persistence/home';
 import { useState } from 'react';
 import { Link2, Search } from 'lucide-react';
 import type { SubtitleTrack, VideoProject } from '../../types/transcript';
@@ -10,12 +11,13 @@ const apiUrl = import.meta.env.VITE_MUSIC_API_URL?.replace(/\/+$/, '') || (impor
 export type ProjectVideo = Pick<VideoProject, 'youtubeVideoId' | 'youtubeUrl' | 'title'> & { durationMs?: number };
 
 interface ProjectStarterProps {
-  projects: VideoProject[];
+  library?: HomeLibrary;
+  onResume: (project: VideoProject) => Promise<void>;
   onImport: (video: ProjectVideo) => void;
   onCreate: (video: ProjectVideo, track: SubtitleTrack) => Promise<void>;
 }
 
-export function ProjectStarter({ projects, onImport, onCreate }: ProjectStarterProps) {
+export function ProjectStarter({ library, onResume, onImport, onCreate }: ProjectStarterProps) {
   const checks = useRecordingChecks();
   const [searching, setSearching] = useState(Boolean(apiUrl));
   // Keep the original link, including any timestamps, across mode changes.
@@ -24,7 +26,7 @@ export function ProjectStarter({ projects, onImport, onCreate }: ProjectStarterP
 
   return (
     <>
-      <p className="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto">
+      <p className={`${searching && library?.projects.length ? "max-sm:sr-only" : ""} text-base sm:text-lg text-slate-300 max-w-2xl mx-auto`}>
         {searching
           ? 'Find a song and fill in the missing words. Songs with synced lyrics need no file.'
           : 'Paste a YouTube link. On the next screen, you’ll need to upload a CSV, SRT or VTT subtitle file.'}
@@ -45,7 +47,8 @@ export function ProjectStarter({ projects, onImport, onCreate }: ProjectStarterP
         {searching ? (
           <MusicSearch
             checks={checks}
-            projects={projects}
+            library={library}
+            onResume={onResume}
             apiUrl={apiUrl}
             autoFocus={!!url}
             onLinkChange={setUrl}

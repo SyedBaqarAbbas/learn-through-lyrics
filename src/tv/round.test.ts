@@ -22,7 +22,7 @@ describe('TV quiz rounds', () => {
     const next = finishQuestion(solved, cues);
     expect(submit(next, cues, 0, miss)).toBe(next);
     expect(finishQuestion(next, cues)).toBe(next);
-    expect(points(next)).toBe(8);
+    expect(points(next)).toBe(10);
   });
 
   it('saves partial blanks, rejected choices and independent Type and Quiz results', () => {
@@ -35,13 +35,13 @@ describe('TV quiz rounds', () => {
     expect(restored['multiple-choice']).toMatchObject({ blank: 1, rejected: ['car'], difficulty: 'expert' });
   });
 
-  it('counts individual blanks and charges each mistake regardless of order', () => {
+  it('counts individual submissions but awards points only for a completed question', () => {
     let r = submit(newRound(), cues, 0, miss);
     for (let i = 0; i < 4; i++) r = submit(r, cues, 0, { ...answer, wordIndex: i, last: i === 3 });
     expect(r).toMatchObject({ correctAnswers: 4, totalAttempts: 5, solved: true });
-    expect(points(r)).toBe(38);
+    expect(points(r)).toBe(10);
     const one = submit(newRound(), cues, 0, { ...answer, last: false });
-    expect(points(submit(one, cues, 0, miss))).toBe(8);
+    expect(points(submit(one, cues, 0, miss))).toBe(0);
   });
 
   it('groups guesses by occurrence even on identical choruses', () => {
@@ -63,7 +63,7 @@ describe('TV quiz rounds', () => {
     }
     const result = finishQuestion(round, lines);
     expect(reviewTargets(result.mistakes, lines).map(t => t.wordIndex)).toEqual([4, 7]);
-    expect(points(result)).toBe(14);
+    expect(points(result)).toBe(10);
     const retry = submitDrill(beginDrill(result, 2), miss);
     expect(submitDrill(retry, miss)).toBe(retry);
     expect(finishQuestion(retry, lines)).toBe(retry);
@@ -74,7 +74,7 @@ describe('TV quiz rounds', () => {
     const finished = finishQuestion(submitDrill(resumed, sea), lines);
     expect(finished.drill).toMatchObject({ index: 2, active: false });
     expect(finished).toMatchObject(result);
-    expect(points(finished)).toBe(14);
+    expect(points(finished)).toBe(10);
     expect(beginDrill(finished, 2).drill?.index).toBe(0);
   });
 
@@ -97,6 +97,21 @@ describe('TV quiz rounds', () => {
     const restored = restoreRounds({ ...saved, mode: 'typing', rounds }, cues);
     expect(questionIndex(restored.typing, cues)).toBe(1);
     expect(questionIndex(restored['multiple-choice'], cues)).toBe(0);
+  });
+
+  it('keeps the original per-mode score and history when continuing an older save', () => {
+    const old = { ...newRound(), score: undefined, correctAnswers: 1, totalAttempts: 2,
+      completedCueIds: [cues[0].id], mistakes: [
+        { cueText: cues[0].text, targetWord: answer.target, incorrectOptions: [miss.value] },
+      ] };
+    const rounds = { 'multiple-choice': old, typing: newRound() };
+    const restored = restoreRounds({ ...saved, rounds }, cues)['multiple-choice'];
+    expect(points(restored)).toBe(8);
+    const next = submit(restored, cues, 1, answer);
+    expect(points(next)).toBe(18);
+    expect(next.mistakes).toEqual(old.mistakes);
+    expect(next.totalAttempts).toBe(3);
+    expect(points(old)).toBe(8);
   });
 
   it('restores old totals and resolves simultaneous timestamps by index', () => {

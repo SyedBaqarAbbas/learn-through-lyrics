@@ -12,6 +12,22 @@ describe('Multiple Choice Exercises', () => {
 
   beforeEach(() => useLearningStore.getState().resetProgress());
 
+  it('directs completed questions to the enabled Next Line button', () => {
+    const next = vi.fn();
+    const cue = { ...allCues[0], text: 'Aprendo', normalizedText: 'aprendo' };
+    render(<MultipleChoiceMode currentCue={cue} allCues={[cue, allCues[1]]}
+      difficulty="beginner" seed={12345} score={0} totalAttempts={0} correctAnswers={0}
+      onAnswerSubmit={correct => useLearningStore.getState().recordAnswer(cue.id, correct)}
+      onReplayLine={vi.fn()} onNextLine={next} />);
+    expect(screen.getByText('Select an option to proceed')).toBeVisible();
+    expect(screen.getByText(/At zero, mistakes cost no points/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /Aprendo$/ }));
+    expect(screen.queryByText('Select an option to proceed')).toBeNull();
+    expect(screen.getByText('Choose Next Line to continue')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Next Line' }));
+    expect(next).toHaveBeenCalledOnce();
+  });
+
   it('retains partial blanks and rejected options when a question remounts', () => {
     const question = <MultipleChoiceMode
       currentCue={allCues[0]} allCues={allCues} difficulty="expert" seed={12345}

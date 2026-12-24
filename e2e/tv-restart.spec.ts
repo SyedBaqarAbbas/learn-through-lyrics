@@ -85,7 +85,7 @@ test('restarting on the first question clears partial blanks and mistakes and ke
   await expect(page.getByRole('heading', { name: 'Text only' })).toBeVisible();
   await expect(page.locator('.choices button').first()).toBeFocused();
   for (const word of ['alpha', 'beta', 'gamma', 'delta']) await button(page, word).click();
-  await expect(page.locator('.summary dd')).toHaveText(['40', '100%', '1 / 1', '0']);
+  await expect(page.locator('.summary dd')).toHaveText(['10', '100%', '1 / 1', '0']);
   await expect(button(page, 'Practice again · 1 question')).toBeFocused();
 });
 

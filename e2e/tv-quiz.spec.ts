@@ -44,7 +44,7 @@ test('every blank is locked during playback, after a miss and at the automatic p
   await expect(question(page)).toHaveText('Question 2/2 · Blank 1/1');
   await advanceRemote(page);
   await expect(question(page)).toHaveText('Question 2/2 · Blank 1/1');
-  await expect(page.getByText('38 pts')).toBeVisible();
+  await expect(page.getByText('10 pts')).toBeVisible();
 });
 
 test('rapid OK cannot submit another answer or restart a completed round', async ({ page }) => {
@@ -82,14 +82,14 @@ test('returning from other modes or a reload restores the exact question and rej
   for (let i = 0; i < 2; i++) {
     await expect(question(page)).toHaveText('Question 1/2 · Blank 2/4');
     await expect(button(page, 'gamma')).toBeDisabled();
-    await expect(page.getByText('8 pts')).toBeVisible();
+    await expect(page.getByText('0 pts')).toBeVisible();
     if (i === 0) {
       await page.reload();
       await page.locator('.project').click();
     }
   }
   await button(page, 'beta').click();
-  await expect(page.getByText('18 pts')).toBeVisible();
+  await expect(page.getByText('0 pts')).toBeVisible();
 });
 
 test('finishing Type never completes Quiz, even after closing the lesson', async ({ page }) => {

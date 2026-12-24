@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { generateMultipleChoiceQuestion } from '../features/exercises/exerciseGenerator';
 import { normalizeText } from '../features/transcripts/subtitleParser';
-import type { PracticeCue } from '../features/exercises/mergeShortCues';
+import type { SubtitleCue } from '../types/transcript';
 import type { Answer, PracticeMode, Round } from './round';
 
 interface QuizProps {
   index: number;
-  cues: PracticeCue[];
+  cues: (SubtitleCue & { sourceCount?: number })[];
   mode: PracticeMode;
   round: Round;
   available: boolean;
@@ -17,12 +17,13 @@ export function Quiz({ index, cues, mode, round, available, onAnswer }: QuizProp
   const cue = cues[index];
   const { blank, rejected, solved, difficulty, seed } = round;
   const [typed, setTyped] = useState('');
-  const [hint, setHint] = useState(false);
+  const [hint, setHint] = useState(!!round.hinted);
   const panel = useRef<HTMLElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const gap = useRef<HTMLElement>(null);
   const question = useMemo(() => generateMultipleChoiceQuestion(cue, cues, difficulty,
-    seed + cue.startMs * 155), [cue, cues, difficulty, seed]);
+    round.webLanguage === undefined ? seed + cue.startMs * 155 : seed, round.webLanguage),
+    [cue, cues, difficulty, seed, round.webLanguage]);
   const item = question?.items[blank];
 
   useEffect(() => {
@@ -53,13 +54,14 @@ export function Quiz({ index, cues, mode, round, available, onAnswer }: QuizProp
 
   return <section className="exercise" ref={panel}>
     <span className="eyebrow">Question {index + 1}/{cues.length}
-      {cue.sourceCount > 1 && ' · ' + cue.sourceCount + ' lines'}
+      {(cue.sourceCount ?? 1) > 1 && ' · ' + cue.sourceCount + ' lines'}
       {' · Blank ' + (blank + 1) + '/' + question.items.length}</span>
     <h2 dir="auto" className={cue.text.length > 85 ? 'long' : ''}>
-      {cue.text.trim().split(/\s+/).map((word, i) => <span key={i}>
+      {question.words.map((word, i) => <span key={i}>
+        {question.separators[i]}
         {i === item.wordIndex ? <strong ref={gap}>{solved ? word : (hint ? item.targetWord[0] : '') + '____'}</strong>
-          : i > item.wordIndex && question.targetIndices.has(i) ? '____' : word}{' '}
-      </span>)}
+          : i > item.wordIndex && question.targetIndices.has(i) ? '____' : word}
+      </span>)}{question.separators[question.words.length]}
     </h2>
     <span role="status" className="eyebrow">
       {!available ? 'Waiting for playback' : solved ? 'Correct!' : rejected.length ? 'Try again' : 'Fill the gap'}

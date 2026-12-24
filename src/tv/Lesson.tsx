@@ -1,3 +1,4 @@
+import { prepareQuizCues } from '../features/exercises/exerciseGenerator';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Pause, Play, Repeat1, ListRestart, RotateCcw, SkipBack, SkipForward, Gauge } from 'lucide-react';
 import { useLearningStore, type DifficultyLevel, type LearningMode } from '../stores/useLearningStore';
@@ -38,6 +39,10 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   const practice = isPractice(mode);
   const [rounds, setRounds] = useState(() => restoreRounds(saved, questions));
   const round = rounds[practice ? mode : 'multiple-choice'];
+  // A resumed web round keeps the original word selection and segmentation.
+  const prompts = useMemo(() => round.webLanguage === undefined ? questions
+    : prepareQuizCues(track.cues, project!.title, round.webLanguage),
+    [round.webLanguage, questions, track, project]);
   const number = useMemo(() => questionIndex(round, questions), [round, questions]);
   const complete = practice && number < 0;
   const textOnly = practice && round.textOnly;
@@ -223,7 +228,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
           onTextOnly={practice ? () => updateRound({ ...round, textOnly: true }) : undefined}/>}</div>
       {practice ?
         <Quiz key={mode + ':' + cue.id + ':' + round.difficulty} mode={mode}
-          index={index} cues={questions} round={round} available={textOnly || started}
+          index={index} cues={prompts} round={round} available={textOnly || started}
           onAnswer={answer => updateRound(submit(round, questions, index, answer))}/>
       : <section className="lyrics">
         <span className="eyebrow">Line {index + 1} of {track.cues.length}</span>

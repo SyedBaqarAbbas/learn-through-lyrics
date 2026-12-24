@@ -34,7 +34,7 @@ export function webExercise(project: VideoProject, saved: SavedProjectProgress) 
 }
 
 // Unversioned saves used every merged cue and sampled all words equally.
-const QUIZ_VERSION = 2;
+export const QUIZ_VERSION = 2;
 
 function restorePartialAnswer(
   progress: ReturnType<typeof progressSchema.parse>,

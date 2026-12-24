@@ -87,3 +87,46 @@ test('skips music notes and offers Korean choices for Korean lyrics', async ({ p
   await button(page, '안녕하세요').click();
   await expect(page.locator('.summary .result dd')).toHaveText(['10', '100%', '1 / 1', '0']);
 });
+
+test('web progress is opt-in and separate from an existing TV attempt across reloads', async ({ page }) => {
+  await page.goto('/tv.html');
+  await expect(button(page, 'Open lesson')).toBeFocused();
+  await page.evaluate(() => {
+    const cues = ['El parque', 'queda cerca', 'La calle', 'tiene árboles', 'El mercado', 'abre temprano']
+      .map((text, index) => ({ text, normalizedText: text.toLowerCase(), index, id: String(index),
+        startMs: index * 3000, endMs: (index + 1) * 3000 }));
+    const project = { id: 'city', title: 'City', youtubeVideoId: 'abcdefghijk', youtubeUrl: '',
+      createdAt: '', updatedAt: '', tracks: [{ id: 'es', languageCode: 'es', languageName: 'Spanish',
+        filename: 'city.csv', format: 'csv', cues }] };
+    const progress = { mode: 'typing', difficulty: 'beginner', quizVersion: 2, activeCueIndex: 4,
+      currentTimeMs: 13000, completedCueIds: ['0+1', '2+3'], score: 14, totalAttempts: 5, correctAnswers: 2,
+      mistakes: ['parque', 'calle'].map(targetWord => ({ targetWord, cueText: targetWord, incorrectOptions: ['casa'] })) };
+    const text = JSON.stringify({ version: 1, exportedAt: '', project, progress });
+    const upload = JSON.stringify({ filename: 'city.json', url: '', title: '', text });
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = ({ data }) => {
+      if (data === 'start') port1.postMessage(JSON.stringify({ upload }));
+    };
+    window.dispatchEvent(new MessageEvent('message', { data: 'ltl', ports: [port2] }));
+  });
+  await button(page, 'Add lesson').click();
+  await expect(page.locator('.dialog')).toContainText('Type · Question 3 of 3 · Blank 1 · 2 to review · 14 points');
+  await button(page, 'Save and resume').click();
+  await expect(page.locator('.exercise')).toContainText('Question 3/3');
+  await expect(page.getByText('14 pts')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await button(page, 'Add lesson').click();
+  await button(page, 'Discard').click();
+  await expect(page.locator('.project')).toHaveCount(1);
+  await button(page, 'Add lesson').click();
+  await button(page, 'Start fresh').click();
+  await expect(page.locator('.lyrics')).toContainText('Line 1 of 6');
+  await button(page, 'Library').click();
+  await expect(page.locator('.project').filter({ hasText: 'Watch' })).toHaveCount(1);
+  await page.reload();
+  await expect(page.locator('.project')).toHaveCount(2);
+  await expect(page.locator('.project').filter({ hasText: 'Watch' })).toHaveCount(1);
+  await button(page, 'Continue').click();
+  await expect(page.locator('.exercise')).toContainText('Question 3/3');
+  await expect(page.getByText('14 pts')).toBeVisible();
+});

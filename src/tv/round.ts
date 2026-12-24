@@ -17,6 +17,8 @@ interface Miss extends MistakeRecord {
 export interface Round {
   difficulty: DifficultyLevel;
   seed: number;
+  webLanguage?: string;
+  hinted?: boolean;
   activeId?: string;
   blank: number;
   rejected: string[];
@@ -98,7 +100,7 @@ export function submit(round: Round, cues: SubtitleCue[], index: number, answer:
   const cue = cues[index];
   const next = { ...round, activeId: cue.id, totalAttempts: round.totalAttempts + 1 };
   if (correct) {
-    return { ...next, correctAnswers: round.correctAnswers + 1, rejected: [],
+    return { ...next, correctAnswers: round.correctAnswers + 1, rejected: [], hinted: false,
       blank: last ? round.blank : round.blank + 1, solved: last };
   }
   const rejected = [...round.rejected, value];

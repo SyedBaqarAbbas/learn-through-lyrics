@@ -63,6 +63,13 @@ export function handleRemote(event: KeyboardEvent) {
   }
   const next = rows[index + (key === 'ArrowDown' ? 1 : -1)];
   if (!next) return;
+  if (key === 'ArrowUp' && active.closest('.exercise')) {
+    const mode = next.find(node => node.matches('header button[aria-pressed="true"]'));
+    if (mode) {
+      mode.focus();
+      return;
+    }
+  }
   const resume = next.find(node => node.hasAttribute('data-resume'));
   if (key === 'ArrowDown' && resume) {
     resume.focus();

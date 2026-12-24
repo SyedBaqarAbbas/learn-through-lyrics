@@ -45,6 +45,11 @@ import {
 } from './components/icons';
 import { useLessonNavigation } from './useLessonNavigation';
 
+function playerDurationMs(player: VideoPlayerAdapter | null) {
+  const seconds = player?.isReady() ? player.getDuration() : 0;
+  return Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds * 1000) : undefined;
+}
+
 export function App() {
   const [playerError, setPlayerError] = useState<string | null>(null);
   const [pendingVideo, setPendingVideo] = useState<ProjectVideo | null>(null);
@@ -58,6 +63,7 @@ export function App() {
   const [isCopyrightModalOpen, setIsCopyrightModalOpen] = useState<boolean>(false);
 
   const playerAdapterRef = useRef<VideoPlayerAdapter | null>(null);
+  const previewPlayerRef = useRef<VideoPlayerAdapter | null>(null);
   const [hasPlayed, setHasPlayed] = useState(false);
   const resumeOnCancel = useRef(false);
   const [roundNumber, setRoundNumber] = useState(0);
@@ -569,7 +575,7 @@ export function App() {
             <>
               <button
                 disabled={!!playerError}
-                onClick={() => startImport(project)}
+                onClick={() => startImport({ ...project, durationMs: playerDurationMs(playerAdapterRef.current) })}
                 aria-label="Import Subtitles"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold transition cursor-pointer"
               >
@@ -658,10 +664,11 @@ export function App() {
           <div className="py-6 space-y-6 max-w-3xl mx-auto">
             <div className="max-w-md mx-auto space-y-2 text-center">
               <p>Play the video to check it works before importing subtitles.</p>
-              <YouTubePlayer videoId={pendingVideo.youtubeVideoId} onError={setPlayerError} />
+              <YouTubePlayer ref={previewPlayerRef} videoId={pendingVideo.youtubeVideoId} onError={setPlayerError} />
             </div>
             <SubtitleImportPanel
               youtubeUrl={pendingVideo.youtubeUrl}
+              getRecordingDurationMs={() => playerDurationMs(previewPlayerRef.current) ?? pendingVideo.durationMs}
               onTrackImported={track => createProject(pendingVideo, track)}
               onCancel={() => window.history.back()}
             />

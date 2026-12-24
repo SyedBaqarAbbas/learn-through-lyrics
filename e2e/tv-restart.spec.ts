@@ -86,7 +86,7 @@ test('restarting on the first question clears partial blanks and mistakes and ke
   await expect(page.locator('.choices button').first()).toBeFocused();
   for (const word of ['alpha', 'beta', 'gamma', 'delta']) await button(page, word).click();
   await expect(page.locator('.summary dd')).toHaveText(['40', '100%', '1 / 1', '0']);
-  await expect(button(page, 'Practice again')).toBeFocused();
+  await expect(button(page, 'Practice again · 1 question')).toBeFocused();
 });
 
 test('cancelling a restart while paused does not start playback or advance a solved question', async ({ page }) => {

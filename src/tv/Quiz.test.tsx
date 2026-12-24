@@ -98,3 +98,16 @@ it('prefers a unique vocabulary word but keeps the original target on a pre-upgr
   fireEvent.click(screen.getByRole('button', { name: 'Bureau' }));
   expect(props.onAnswer).toHaveBeenCalledWith(expect.objectContaining({ correct: true, wordIndex: 0 }));
 });
+
+it('masks a repeated word in a drill even after finishing an Expert round', () => {
+  const cues = lesson(['Bureau bureau! ding dossier']);
+  const round = { ...restoreRounds(undefined, cues).typing, difficulty: 'expert' as const, blank: 2,
+    drill: { active: true, total: 1, index: 0, rejected: [], solved: false, textOnly: true } };
+  const answer = vi.fn<(answer: Answer) => void>();
+  render(<Quiz index={0} cues={cues} round={round} retryWord={1} mode="typing" available onAnswer={answer}/>);
+  expect(screen.getByRole('heading')).not.toHaveTextContent(/bureau/i);
+  expect(screen.getByRole('heading')).toHaveTextContent('dossier');
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'bureau' } });
+  fireEvent.click(screen.getByText('Check'));
+  expect(answer.mock.calls[0][0]).toMatchObject({ correct: true, last: true, wordIndex: 1 });
+});

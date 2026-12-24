@@ -244,6 +244,7 @@ export function App() {
   // Keep the solved sentence visible until the next lyric actually starts.
   const currentMergedCue = showPending ? pendingCue
     : mergedCues[pendingIndex < 0 ? mergedCues.length - 1 : pendingIndex - 1] ?? null;
+  const transcriptIndex = textOnly && currentMergedCue ? currentMergedCue.index : activeCueIndex;
   const firstPlay = !textOnly && exercise && pendingIndex === 0 && (!currentMergedCue || (!hasPlayed && currentTimeMs === 0));
   const currentDifficulty = questionDifficulty ?? difficulty;
   const canAdvance = !!(pendingCue && currentMergedCue && completedCueIds.has(currentMergedCue.id));
@@ -966,16 +967,16 @@ export function App() {
                   <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                     <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
                       <SubtitlesIcon className="w-4 h-4 text-indigo-400" />
-                      <span>Synchronized Subtitles</span>
+                      <span>{textOnly ? 'Subtitles' : 'Synchronized Subtitles'}</span>
                     </h3>
                     <span className="text-xs text-slate-400 font-mono">
-                      {activeCueIndex + 1} / {activeTrack?.cues.length ?? 0}
+                      {transcriptIndex + 1} / {activeTrack?.cues.length ?? 0}
                     </span>
                   </div>
 
                   <TranscriptView
                     cues={activeTrack?.cues || []}
-                    activeCueIndex={activeCueIndex}
+                    activeCueIndex={transcriptIndex}
                     completedCueIds={completedCueIds}
                     onSeekToCue={handleSeekToCue}
                     mode={mode}

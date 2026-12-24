@@ -216,7 +216,7 @@ test('answers fit next to the player at laptop height in normal and Focus Mode',
   await expect(page.getByRole('button', { name: '0.75x', exact: true })).toBeInViewport({ ratio: 1 });
   for (const focus of [false, true]) {
     if (focus) await page.getByRole('button', { name: 'Focus Mode', exact: true }).click();
-    await expect(page.getByText('Question 1 of 2')).toBeVisible();
+    await expect(page.getByText('Question 1 of 2', { exact: true })).toBeVisible();
     await expect(page.getByTitle('Click to Play/Pause')).toBeInViewport({ ratio: 1 });
     for (const key of [1, 2, 3, 4]) {
       await expect(page.getByRole('button', { name: new RegExp('^' + key + ' ') })).toBeInViewport({ ratio: 1 });
@@ -244,4 +244,28 @@ test('phone replay returns from the review to the prompt and the score counts in
   await expect(page.getByText('Blank 1 of 2')).toBeInViewport({ ratio: 1 });
   await expect(option(page, 'rain')).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test('narrow text-only questions give reading clues after each mistake', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await lesson(page, '0,6,It rains\n6,6,It snows\n12,6,It freezes');
+  await page.evaluate(() => window.tvPlayer.fail(100));
+  await page.getByRole('button', { name: 'Practice text' }).click();
+
+  const prompt = page.locator('p').filter({ hasText: /read the sentence.*context/i });
+  const retry = page.locator('p').filter({ hasText: /reread the words around the blank/i });
+  for (const [index, answer] of ['rains', 'snows'].entries()) {
+    await expect(page.getByText(`Question ${index + 1} of 3`, { exact: true })).toBeVisible();
+    await expect(page.getByText(`${index + 1} / 3`, { exact: true })).toBeVisible();
+    const correct = option(page, answer);
+    await correct.evaluate(button => button.scrollIntoView({ block: 'center' }));
+    await expect(prompt).toBeInViewport();
+    await expect(prompt).not.toContainText(/listen|replay/i);
+    await expect(retry).toHaveCount(0);
+    await option(page, 'freezes').click();
+    await expect(retry).toBeInViewport();
+    await expect(retry).not.toContainText(/listen|replay/i);
+    await correct.click();
+  }
+  await expect(page.getByText('Question 3 of 3', { exact: true })).toBeVisible();
 });

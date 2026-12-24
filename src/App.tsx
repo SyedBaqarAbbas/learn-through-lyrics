@@ -210,7 +210,8 @@ export function App() {
     }
     setIsCopyrightModalOpen(false);
     setNoVideo(false);
-    setPracticeWithoutAudio(false);
+    // Import and Cancel stay in the same lesson until we return Home.
+    if (view === 'home') setPracticeWithoutAudio(false);
     setPlayerError(null);
   }, [view]);
 
@@ -234,6 +235,7 @@ export function App() {
     await saveProject(newProject);
     setPlayerError(null);
     openLesson(newProject);
+    if (practiceWithoutAudio) setMode('multiple-choice');
     setView('workspace');
   };
 
@@ -764,7 +766,7 @@ export function App() {
   );
 
   const questionPanel = exercise && (
-    <div ref={exercisePanel} className={`lg:col-start-2 lg:row-start-1 lg:row-span-2 min-w-0 space-y-2 ${isFocusMode ? 'scroll-mt-2' : 'scroll-mt-28'}`}>
+    <div key="question-panel" ref={exercisePanel} className={`lg:col-start-2 lg:row-start-1 lg:row-span-2 min-w-0 space-y-2 ${isFocusMode ? 'scroll-mt-2' : 'scroll-mt-28'}`}>
       {!quizComplete && (
         <p className="text-xs font-semibold text-indigo-300">
           Question {Math.max(1, pendingIndex + (showPending ? 1 : 0))} of {quizCues.length}
@@ -968,10 +970,12 @@ export function App() {
         {/* VIEW 2: IMPORT SUBTITLES */}
         {view === 'import' && pendingVideo && !playerError && (
           <div className="py-6 space-y-6 max-w-3xl mx-auto">
-            <div className="max-w-md mx-auto space-y-2 text-center">
-              <p>Play the video to check it works before importing subtitles.</p>
-              <YouTubePlayer ref={previewPlayerRef} videoId={pendingVideo.youtubeVideoId} onError={setPlayerError} />
-            </div>
+            {!practiceWithoutAudio && (
+              <div className="max-w-md mx-auto space-y-2 text-center">
+                <p>Play the video to check it works before importing subtitles.</p>
+                <YouTubePlayer ref={previewPlayerRef} videoId={pendingVideo.youtubeVideoId} onError={setPlayerError} />
+              </div>
+            )}
             <SubtitleImportPanel
               youtubeUrl={pendingVideo.youtubeUrl}
               getRecordingDurationMs={() => playerDurationMs(previewPlayerRef.current) ?? pendingVideo.durationMs}

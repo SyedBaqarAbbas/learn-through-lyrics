@@ -91,7 +91,8 @@ test('phone keyboard switches focus the restored typing answer and keep the ques
   const difficulty = page.getByRole('combobox', { name: 'Next question difficulty' });
   const button = (name: string | RegExp) => page.getByRole('button', { name, exact: true });
   const order = [
-    typing, input, button('Submit'), button(/Play first line|Replay Audio/i), button(/Preview line/i),
+    typing, input, button('Submit'), button('Show spelling hint (counts as help)'),
+    button(/Play first line|Replay Audio/i), button(/Preview line/i),
     button('No video'), ...await page.getByRole('group', { name: 'Playback speed' }).getByRole('button').all(),
     difficulty, button('Restart quiz'), button('Focus Mode'),
   ];
@@ -504,6 +505,8 @@ for (const silent of [false, true]) {
       await page.getByRole('button', { name: 'Practice text' }).click();
       await expect(page.getByRole('button', { name: /replay/i })).toHaveCount(0);
     }
+    await expect(page.getByText(/Starts with/)).toHaveCount(0);
+    await page.getByRole('button', { name: /Show spelling hint/i }).click();
     await expect(page.getByText(/Starts with/)).toBeVisible();
     await typeAnswer(page, 'parcel');
     const practice = page.getByText('Assisted typing', { exact: true });

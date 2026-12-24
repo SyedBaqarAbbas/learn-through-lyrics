@@ -262,6 +262,8 @@ describe('TypingMode', () => {
 
   it('remembers a beginner hint even before the first submission', () => {
     renderExercise('sueño', 'beginner');
+    expect(screen.queryByText(/Starts with/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Show spelling hint/i }));
     expect(useLearningStore.getState().partialAnswer?.hinted).toBe(true);
     answer('sueño');
     expect(useLearningStore.getState().outcomes.assisted).toBe(1);

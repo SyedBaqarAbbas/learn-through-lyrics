@@ -137,4 +137,31 @@ describe('TypingMode', () => {
     answer('two');
     expect(useLearningStore.getState().partialAnswer).toEqual({ ...partial, activeBlankIndex: 2, disabledOptions: [] });
   });
+
+  it('keeps the draft and brings the answer row above a shrinking visual viewport', () => {
+    const viewport = Object.assign(new EventTarget(), { height: 568, offsetTop: 20 });
+    const scroll = vi.fn();
+    vi.stubGlobal('visualViewport', viewport);
+    vi.stubGlobal('scrollBy', scroll);
+    try {
+      renderExercise();
+      fireEvent.change(input(), { target: { value: 'rai' } });
+      const form = input().closest('form')!;
+      vi.spyOn(form, 'getBoundingClientRect').mockReturnValue(new DOMRect(16, 290, 288, 120));
+      viewport.height = 300;
+      viewport.dispatchEvent(new Event('resize'));
+      expect(scroll).toHaveBeenCalled();
+      expect(scroll.mock.calls.at(-1)![1]).toBeGreaterThanOrEqual(90);
+      expect(input()).toHaveValue('rai');
+      expect(input()).toHaveFocus();
+
+      scroll.mockClear();
+      answer('rain');
+      expect(screen.getByText('Blank 2 of 3')).toBeVisible();
+      expect(scroll).toHaveBeenCalled();
+      expect(input()).toHaveFocus();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

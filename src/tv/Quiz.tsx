@@ -3,6 +3,7 @@ import { generateMultipleChoiceQuestion } from '../features/exercises/exerciseGe
 import { normalizeText } from '../features/transcripts/subtitleParser';
 import type { PracticeCue } from '../features/exercises/mergeShortCues';
 import type { Answer, PracticeMode, Round } from './round';
+import { preferredTargets, wordKey } from './targets';
 
 interface QuizProps {
   index: number;
@@ -21,8 +22,11 @@ export function Quiz({ index, cues, mode, round, available, onAnswer }: QuizProp
   const panel = useRef<HTMLElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const gap = useRef<HTMLElement>(null);
-  const question = useMemo(() => generateMultipleChoiceQuestion(cue, cues, difficulty,
-    seed + cue.startMs * 155), [cue, cues, difficulty, seed]);
+  const question = useMemo(() => {
+    const questionSeed = seed + cue.startMs * 155;
+    const preferredIndices = preferredTargets(cue, round, questionSeed);
+    return generateMultipleChoiceQuestion({ ...cue, preferredIndices }, cues, difficulty, questionSeed);
+  }, [cue, cues, difficulty, seed, round]);
   const item = question?.items[blank];
 
   useEffect(() => {
@@ -39,12 +43,14 @@ export function Quiz({ index, cues, mode, round, available, onAnswer }: QuizProp
   }, [blank, rejected, available, solved, mode]);
   if (!question || !item) return null;
 
+  const hidden = new Set(solved ? [] : question.items.slice(blank).map(item => wordKey(item.targetWord)));
+
   function answer(choice: string) {
     const value = choice.trim();
     if (!available || solved || !item || !question || !value || rejected.includes(value)) return;
     const correct = normalizeText(value) === normalizeText(item.targetWord);
     onAnswer({ value, target: item.targetWord, wordIndex: item.wordIndex,
-      correct, last: blank + 1 === question.items.length });
+      targets: Array.from(question.targetIndices), correct, last: blank + 1 === question.items.length });
     if (correct) {
       setTyped('');
       setHint(false);
@@ -56,9 +62,9 @@ export function Quiz({ index, cues, mode, round, available, onAnswer }: QuizProp
       {cue.sourceCount > 1 && ' · ' + cue.sourceCount + ' lines'}
       {' · Blank ' + (blank + 1) + '/' + question.items.length}</span>
     <h2 dir="auto" className={cue.text.length > 85 ? 'long' : ''}>
-      {cue.text.trim().split(/\s+/).map((word, i) => <span key={i}>
+      {question.words.map((word, i) => <span key={i}>
         {i === item.wordIndex ? <strong ref={gap}>{solved ? word : (hint ? item.targetWord[0] : '') + '____'}</strong>
-          : i > item.wordIndex && question.targetIndices.has(i) ? '____' : word}{' '}
+          : i > item.wordIndex && question.targetIndices.has(i) ? '____' : hidden.has(wordKey(word)) ? '…' : word}{' '}
       </span>)}
     </h2>
     <span role="status" className="eyebrow">

@@ -19,6 +19,8 @@ export interface Round {
   seed: number;
   activeId?: string;
   blank: number;
+  targets?: number[];
+  previousTarget?: string;
   rejected: string[];
   solved: boolean;
   completedCueIds: string[];
@@ -89,6 +91,7 @@ export interface Answer {
   wordIndex: number;
   correct: boolean;
   last: boolean;
+  targets?: number[];
 }
 
 export function submit(round: Round, cues: SubtitleCue[], index: number, answer: Answer): Round {
@@ -96,9 +99,9 @@ export function submit(round: Round, cues: SubtitleCue[], index: number, answer:
   if (round.solved || !value.trim() || round.rejected.includes(value)
     || index < 0 || questionIndex(round, cues) !== index) return round;
   const cue = cues[index];
-  const next = { ...round, activeId: cue.id, totalAttempts: round.totalAttempts + 1 };
+  const next = { ...round, targets: answer.targets, activeId: cue.id, totalAttempts: round.totalAttempts + 1 };
   if (correct) {
-    return { ...next, correctAnswers: round.correctAnswers + 1, rejected: [],
+    return { ...next, previousTarget: target, correctAnswers: round.correctAnswers + 1, rejected: [],
       blank: last ? round.blank : round.blank + 1, solved: last };
   }
   const rejected = [...round.rejected, value];
@@ -115,7 +118,7 @@ export function submit(round: Round, cues: SubtitleCue[], index: number, answer:
 export function finishQuestion(round: Round, cues: SubtitleCue[]): Round {
   if (!round.solved || !round.activeId) return round;
   const next: Round = { ...round, completedCueIds: [...round.completedCueIds, round.activeId],
-    blank: 0, solved: false, activeId: undefined };
+    blank: 0, solved: false, activeId: undefined, targets: undefined };
   next.activeId = cues[questionIndex(next, cues)]?.id;
   return next;
 }

@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { prepareQuizCues } from './features/exercises/exerciseGenerator';
 import { QUIZ_VERSION } from './features/persistence/webProgress';
@@ -151,6 +151,9 @@ test('Home preserves starter mistakes through extra practice and review until a 
   const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
   const first = await openStarter();
   click('train');
+  const choices = () => within(screen.getByRole('button', { name: 'sky' }).parentElement!)
+    .getAllByRole('button').map(button => button.textContent);
+  const original = choices();
   click('sea');
   click('sky');
   expect(screen.getByText('1 of 2 correct on the first try · 1 corrected')).toBeVisible();
@@ -165,8 +168,13 @@ test('Home preserves starter mistakes through extra practice and review until a 
   click('Review missed words');
   expect(screen.getByText(/Question 1 of 1/)).toBeVisible();
   expect(screen.getByText('The ____ was pink above the trees.')).toBeVisible();
+  const retry = choices();
+  expect(retry.indexOf('sky')).not.toBe(original.indexOf('sky'));
+  expect([...retry].sort()).toEqual([...original].sort());
   click('sea');
+  expect(choices()).toEqual(retry);
   click('Show clue');
+  expect(choices()).toEqual(retry);
   expect(screen.getByRole('note')).toHaveTextContent(/look up/i);
   expect(screen.getByRole('button', { name: 'sea' })).toBeDisabled();
   click('sky');

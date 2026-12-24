@@ -11,6 +11,7 @@ export function isPractice(mode: LearningMode): mode is PracticeMode {
 }
 
 interface Miss extends MistakeRecord {
+  originalOptionIndex?: number;
   cueId?: string;
   wordIndex?: number;
   question?: number;
@@ -172,6 +173,7 @@ export function revealAnswer(round: Round): Round {
 }
 
 export interface Answer {
+  originalOptionIndex?: number;
   value: string;
   target: string;
   wordIndex: number;
@@ -206,7 +208,7 @@ export function submit(round: Round, cues: SubtitleCue[], index: number, answer:
     mistakes[last] = { ...mistakes[last], incorrectOptions: rejected };
   } else {
     mistakes.push({ cueId: cue.id, wordIndex, targetWord: target, cueText: cue.text,
-      question: index + 1, startMs: cue.startMs, incorrectOptions: rejected });
+      originalOptionIndex: answer.originalOptionIndex, question: index + 1, startMs: cue.startMs, incorrectOptions: rejected });
   }
   return { ...next, rejected, mistakes };
 }

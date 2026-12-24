@@ -5,7 +5,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { handleRemote } from './remote';
 import { Quiz } from './Quiz';
-import { beginDrill, finishQuestion, newRound, reviewTargets, restoreRounds, revealAnswer, selectDifficulty, submit, type Answer, type TvProgress } from './round';
+import { beginDrill, finishQuestion, newRound, reviewTargets, restoreRounds, revealAnswer, selectDifficulty, submit, submitDrill, type Answer, type TvProgress } from './round';
 
 beforeAll(() => { HTMLElement.prototype.scrollIntoView = vi.fn(); });
 afterAll(() => { Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView'); });
@@ -317,4 +317,38 @@ it('opens a starter grammar clue by remote without submitting or advancing', () 
   expect(document.activeElement?.matches('.choices button')).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'put' }));
   expect(onAnswer.mock.calls[1][0].correct).toBe(true);
+});
+
+it('moves the missed starter answer once and keeps the quiz result after retry', () => {
+  const cues = practiceLines(starter.tracks[0].cues);
+  const onAnswer = vi.fn<(answer: Answer) => void>();
+  const props = { cues, index: 2, mode: 'multiple-choice' as const, available: true,
+    isStarter: true, onReveal: vi.fn(), onAnswer };
+  const round = { ...newRound(), completedCueIds: cues.filter((_, i) => i !== 2).map(cue => cue.id) };
+  const view = render(<Quiz {...props} round={round}/>);
+  const choices = () => Array.from(view.container.querySelectorAll('.choices button'), button => button.textContent);
+  function guess(name: string) {
+    fireEvent.click(screen.getByRole('button', { name }));
+    return onAnswer.mock.calls.at(-1)![0];
+  }
+  const original = choices();
+  const missed = submit(round, cues, 2, guess('was'));
+  expect(missed.mistakes[0].originalOptionIndex).toBe(original.indexOf('put'));
+  view.rerender(<Quiz {...props} round={missed}/>);
+  const result = finishQuestion(submit(missed, cues, 2, guess('put')), cues);
+  const saved = structuredClone(result);
+  const [target] = reviewTargets(result.mistakes, cues);
+  const retryProps = { ...props, retryWord: target.wordIndex, retryMistakeIndex: target.mistakeIndex };
+  const drill = beginDrill(result, 1);
+  view.rerender(<Quiz {...retryProps} round={drill}/>);
+  const retry = choices();
+  expect(retry.indexOf('put')).not.toBe(original.indexOf('put'));
+  expect([...retry].sort()).toEqual([...original].sort());
+  const rejected = submitDrill(drill, guess('was'));
+  view.rerender(<Quiz {...retryProps} round={rejected}/>);
+  expect(choices()).toEqual(retry);
+  fireEvent.click(screen.getByRole('button', { name: 'Show clue' }));
+  expect(choices()).toEqual(retry);
+  const done = finishQuestion(submitDrill(rejected, guess('put')), cues);
+  expect(done).toMatchObject({ ...saved, drill: { active: false, index: 1 } });
 });

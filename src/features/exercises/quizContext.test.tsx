@@ -12,12 +12,12 @@ for (const Mode of [TypingMode, MultipleChoiceMode]) {
   describe(Mode.name, () => {
     beforeEach(() => useLearningStore.getState().resetProgress());
 
-    function practice(texts: string[], languageCode: string) {
+    function practice(texts: string[], languageCode: string, difficulty: 'intermediate' | 'expert' = 'intermediate') {
       const rows = texts.map((text, index) => `${index * 6},6,"${text}"`);
       const cues = practiceLines(parseCsv(['Start,Duration,Text', ...rows].join('\n')));
       const submit = vi.fn();
       render(<Mode currentCue={cues.at(-1)!} allCues={cues} languageCode={languageCode}
-        difficulty="intermediate" seed={12345} score={0} totalAttempts={0} correctAnswers={0}
+        difficulty={difficulty} seed={12345} score={0} totalAttempts={0} correctAnswers={0}
         onAnswerSubmit={submit} onReplayLine={vi.fn()} />);
       return submit;
     }
@@ -30,6 +30,29 @@ for (const Mode of [TypingMode, MultipleChoiceMode]) {
         fireEvent.click(screen.getByRole('button', { name: new RegExp(answer + '$') }));
       }
     }
+
+    it('masks matching context through a retry without adding another answer', () => {
+      const submit = practice(['Bosque mesa papel barco', '“Verde,” azul VERDE! azul'], 'es');
+      const prompt = screen.getByText('“____,”').closest('p');
+      expect(prompt?.textContent).toBe('“____,” azul ____! azul');
+      solve('Mesa');
+      expect(prompt?.textContent).toBe('“____,” azul ____! azul');
+      solve('Verde');
+      expect(submit.mock.calls).toEqual([[false], [true]]);
+    });
+
+    it('only restores solved Expert words after their last pending match', () => {
+      const submit = practice(['Bosque mesa papel barco', 'Verde azul verde azul'], 'es', 'expert');
+      const prompt = screen.getAllByText('____')[0].closest('p');
+      solve('Verde');
+      solve('azul');
+      expect(prompt?.textContent).toBe('____ ____ ____ ____');
+      solve('verde');
+      expect(prompt?.textContent).toBe('Verde ____ verde ____');
+      expect(submit).not.toHaveBeenCalled();
+      solve('azul');
+      expect(submit.mock.calls).toEqual([[true]]);
+    });
 
     it('keeps context on the last Chinese line and offers word-sized answers', () => {
       const submit = practice(lines, 'zh');

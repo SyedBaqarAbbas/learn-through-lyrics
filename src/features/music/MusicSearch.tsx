@@ -1,3 +1,4 @@
+import { lessonIdentity, type HomeLibrary } from '../persistence/home';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronRight, LoaderCircle, Search } from 'lucide-react';
 import { subtitleTrackSchema, type SubtitleTrack, type VideoProject } from '../../types/transcript';
@@ -10,7 +11,8 @@ const initialCount = 8;
 
 interface MusicSearchProps {
   checks: RecordingChecks;
-  projects: VideoProject[];
+  library?: HomeLibrary;
+  onResume: (project: VideoProject) => Promise<void>;
   apiUrl: string;
   autoFocus: boolean;
   onLinkChange: (url: string) => void;
@@ -36,18 +38,19 @@ export function SearchInstead({ onClick }: { onClick: () => void }) {
   );
 }
 
-export function MusicSearch({ checks, projects, apiUrl, autoFocus, onLinkChange, onImportLink, onSelect }: MusicSearchProps) {
+export function MusicSearch({ checks, library, onResume, apiUrl, autoFocus, onLinkChange, onImportLink, onSelect }: MusicSearchProps) {
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<SearchKind>('songs');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [expanded, setExpanded] = useState(false);
   const remaining = results.length - initialCount;
+  const projects = library?.projects ?? [];
   const savedIds = new Set(projects.map(project => project.youtubeVideoId));
   const hiddenReady = results.slice(initialCount).filter(item =>
     savedIds.has(item.videoId) || checks.outcomes.get(item.videoId) === 'matched').length;
   const [searching, setSearching] = useState(false);
   const [message, setMessage] = useState('');
-  const [selection, setSelection] = useState<{ id: string; error?: string } | null>(null);
+  const [selection, setSelection] = useState<{ id: string; saved?: 'choose' | 'opening'; error?: string } | null>(null);
   const isLink = looksLikeLink(query);
   const searchInput = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController | null>(null);
@@ -110,6 +113,17 @@ export function MusicSearch({ checks, projects, apiUrl, autoFocus, onLinkChange,
     }
   }
 
+  async function resume(project: VideoProject) {
+    const signal = startRequest();
+    const id = project.youtubeVideoId;
+    setSelection({ id, saved: 'opening' });
+    try {
+      await onResume(project);
+    } catch {
+      if (!signal.aborted) setSelection({ id, saved: 'choose', error: 'Couldn’t open saved progress. Select the lesson to retry.' });
+    }
+  }
+
   async function select(item: MusicResult) {
     const signal = startRequest();
     const { videoId: id, title, artist, duration } = item;
@@ -121,7 +135,9 @@ export function MusicSearch({ checks, projects, apiUrl, autoFocus, onLinkChange,
     } catch {
       if (signal.aborted) return;
       checks.remember(id, 'unavailable');
-      setSelection({ id, error: 'Couldn’t reach the lyrics service. Select the track to retry.' });
+      setSelection({ id, error: projects.some(project => project.youtubeVideoId === id)
+        ? 'Couldn’t reach the lyrics service. Choose Check fresh lyrics to retry.'
+        : 'Couldn’t reach the lyrics service. Select the track to retry.' });
       return;
     }
     if (signal.aborted) return;
@@ -217,13 +233,24 @@ export function MusicSearch({ checks, projects, apiUrl, autoFocus, onLinkChange,
         <ul className="rounded-2xl border border-slate-800 bg-slate-900/80 divide-y divide-slate-800 overflow-hidden">
           {(expanded ? results : results.slice(0, initialCount)).map((item, index) => {
             const selected = selection?.id === item.videoId;
-            const loading = selected && !selection.error;
+            const loading = selected && !selection.error && !selection.saved;
+            const choosing = selected && selection.saved === 'choose';
+            const opening = selected && selection.saved === 'opening';
             const outcome = checks.outcomes.get(item.videoId);
-            const saved = savedIds.has(item.videoId);
+            const matches = projects.filter(project => project.youtubeVideoId === item.videoId);
+            const saved = matches.length > 0;
             const time = `${Math.floor(item.duration / 60)}:${String(item.duration % 60).padStart(2, '0')}`;
             return (
               <li key={item.videoId}>
-                <button type="button" autoFocus={index === initialCount} aria-disabled={loading} onClick={() => { if (!loading) select(item); }}
+                <button type="button" autoFocus={index === initialCount} aria-disabled={opening || (loading && !saved)}
+                  aria-expanded={matches.length > 1 ? choosing : undefined}
+                  onClick={() => {
+                    if (opening) return;
+                    if (matches.length === 1) return resume(matches[0]);
+                    if (!saved) return loading ? undefined : select(item);
+                    request.current?.abort();
+                    setSelection(choosing ? null : { id: item.videoId, saved: 'choose' });
+                  }}
                   className="flex items-center gap-3 w-full p-3 text-left cursor-pointer hover:bg-slate-800 focus-visible:outline-offset-[-3px] aria-disabled:bg-indigo-500/10">
                   <img src={`https://i.ytimg.com/vi/${item.videoId}/mqdefault.jpg`} alt=""
                     className={`h-12 rounded-lg bg-slate-800 object-cover shrink-0 ${kind === 'songs' ? 'w-12' : 'w-20'}`} />
@@ -236,19 +263,37 @@ export function MusicSearch({ checks, projects, apiUrl, autoFocus, onLinkChange,
                       {loading ? <span role="status" className="text-indigo-300">Finding synced lyrics…</span>
                         : outcome === 'matched' ? <span className="text-emerald-300">Synced lyrics found</span>
                         : outcome && <span className="text-amber-200">{retryLabels[outcome]}</span>}
-                      {saved && <span className="text-emerald-300">In library</span>}
+                      {saved && <span className="text-emerald-300">In library · {opening ? 'Opening…' : matches.length === 1 ? 'Resume saved lesson' : 'Choose saved lesson'}</span>}
                     </span>
                   </span>
                   <span className="text-xs text-slate-400 tabular-nums">{time}</span>
                   {loading ? <LoaderCircle className="w-4 h-4 animate-spin text-indigo-300" /> : <ChevronRight className="w-4 h-4 text-slate-400" />}
                 </button>
+                {saved && (
+                  <div className="px-3 pb-3 space-y-2 text-sm">
+                    {choosing && matches.length > 1 && matches.map(project => {
+                      const { title, language, detail } = lessonIdentity(project);
+                      const label = [title, language, detail, library?.attempts.get(project.id), library?.statuses.get(project.id)?.text];
+                      return (
+                        <button key={project.id} type="button" onClick={() => resume(project)}
+                          className="block w-full rounded-lg p-2 bg-slate-800 text-left wrap-anywhere cursor-pointer">
+                          Resume saved {label.filter(Boolean).join(' · ')}
+                        </button>
+                      );
+                    })}
+                    <button type="button" disabled={loading || opening} onClick={() => select(item)}
+                      className="font-semibold text-indigo-300 hover:underline cursor-pointer">
+                      Check fresh lyrics
+                    </button>
+                  </div>
+                )}
                 {selected && selection.error && (
                   <div className="px-3 pb-4 text-sm space-y-2">
                     <p role="alert" className="text-amber-200">{selection.error}</p>
-                    <button type="button" onClick={() => onSelect(item)}
+                    {!selection.saved && <button type="button" onClick={() => onSelect(item)}
                       className="font-semibold text-indigo-300 hover:underline cursor-pointer">
                       Import subtitles for this video
-                    </button>
+                    </button>}
                   </div>
                 )}
               </li>

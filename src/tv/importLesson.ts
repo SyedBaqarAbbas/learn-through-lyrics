@@ -80,7 +80,8 @@ function previewAttempt(project: VideoProject, saved: z.infer<typeof progressSch
     return fresh(project, 'Only unfinished Typing and Multiple Choice attempts can resume.');
   }
   const track = project.tracks[0];
-  const web = prepareQuizCues(track.cues, project.title, track.languageCode);
+  const preferUnique = saved.preferUnique ?? !partial;
+  const web = prepareQuizCues(track.cues, project.title, track.languageCode, preferUnique);
   const tv = practiceLines(track.cues);
   const completed = new Set(completedCueIds);
   const ids = new Set(tv.map(c => c.id));
@@ -105,7 +106,7 @@ function previewAttempt(project: VideoProject, saved: z.infer<typeof progressSch
   }
 
   const rounds = { typing: newRound(), 'multiple-choice': newRound() };
-  rounds[mode] = { ...round, webLanguage: track.languageCode, activeId: cue.id, blank,
+  rounds[mode] = { ...round, preferUnique, webLanguage: track.languageCode, activeId: cue.id, blank,
     draft: mode === 'typing' ? partial?.draft : undefined,
     hinted: mode === 'typing' && !!partial?.hinted,
     completedCueIds, mistakes, correctAnswers, totalAttempts, score };

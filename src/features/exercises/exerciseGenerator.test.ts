@@ -70,6 +70,18 @@ describe('web quiz opening', () => {
     return prepareQuizCues(cues, 'Mi canción — Luna Norte');
   }
 
+  it('prefers unique targets and masks repeated clues without scoring extra words', () => {
+    const cues = lesson(['Verde verde mesa', '“Verde,” VERDE!', 'Bosque mesa papel barco']);
+    for (const seed of [1, 12345, 98765]) {
+      expect(generateMultipleChoiceQuestion(cues[0], cues, 'intermediate', seed)?.targetWord).toBe('mesa');
+      const repeated = generateMultipleChoiceQuestion(cues[1], cues, 'intermediate', seed)!;
+      expect(repeated.maskedText).toBe('“____,” ____!');
+      expect(repeated.originalText).toBe('“Verde,” VERDE!');
+      expect(repeated.targetIndices).toEqual(new Set([0]));
+      expect(repeated.items).toHaveLength(1);
+    }
+  });
+
   it('keeps the intro and still prefers Spanish vocabulary within a mixed-language line', () => {
     const cues = lesson(['¡Ay!', 'Oh-oh, oh, oh', 'Yeah!', 'Go!', 'Luna Norte', 'Oh oh DJ Sol yeah',
       'Ay, Luna Norte, la noche empieza aquí contigo']);

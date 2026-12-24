@@ -96,6 +96,7 @@ export function App() {
     totalAttempts,
     correctAnswers,
     exerciseSeed,
+    preferUnique,
     exerciseLockedCueId,
     setProject,
     setMode,
@@ -304,7 +305,7 @@ export function App() {
   const nextCue = silent && !cueState.currentCue ? activeTrack?.cues[1] ?? null : cueState.nextCue;
   const previousCue = cueState.previousCue;
   const exercise = mode === 'multiple-choice' || mode === 'typing';
-  const quizCues = useMemo(() => prepareQuizCues(activeTrack?.cues ?? [], project?.title, activeTrack?.languageCode), [activeTrack, project?.title]);
+  const quizCues = useMemo(() => prepareQuizCues(activeTrack?.cues ?? [], project?.title, activeTrack?.languageCode, preferUnique), [activeTrack, project?.title, preferUnique]);
 
   // Only a completed answer can move the stop point. Clock jumps, replay
   // lead-in and switching out of Watch must never replace an open question.
@@ -740,7 +741,7 @@ export function App() {
                 Master Any Language Through <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">Song Lyrics & Videos</span>
               </h1>
               {library && <StarterLesson hasLessons={library.projects.length > 0} />}
-              <ProjectStarter projects={library?.projects ?? []} onImport={startImport} onCreate={openSearchResult} />
+              <ProjectStarter library={library} onResume={resumeProject} onImport={startImport} onCreate={openSearchResult} />
 
             </div>
 

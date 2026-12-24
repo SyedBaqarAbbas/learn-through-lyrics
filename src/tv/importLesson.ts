@@ -107,6 +107,7 @@ function previewAttempt(project: VideoProject, saved: z.infer<typeof progressSch
 
   const rounds = { typing: newRound(), 'multiple-choice': newRound() };
   rounds[mode] = { ...round, webLanguage: track.languageCode, activeId: cue.id, blank,
+    draft: mode === 'typing' ? partial?.draft : undefined,
     hinted: mode === 'typing' && !!partial?.hinted,
     completedCueIds, mistakes, correctAnswers, totalAttempts, score };
   const progress = { projectId: project.id, mode, rounds, difficulty, activeCueIndex: index,

@@ -29,6 +29,7 @@ export interface PartialAnswer {
   cueId: string;
   activeBlankIndex: number;
   disabledOptions: number[];
+  draft?: string;
   typingAttempts?: number;
   spellingMiss?: { count: number; index: number; shown: boolean };
   hinted?: boolean;

@@ -173,6 +173,7 @@ it('keeps whole-word guidance visible through remote edits and awards full point
     expect(screen.queryByText(instruction)).toBeNull();
     click('Hint');
     expect(screen.getByText(instruction)).toBeVisible();
+    expect(screen.getByRole('textbox')).toHaveAccessibleDescription(instruction);
     click('Letters');
     expect(screen.getByText(instruction)).toBeVisible();
     click(word[1]);

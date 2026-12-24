@@ -5,9 +5,17 @@ import { generateMultipleChoiceQuestion, retryOptions } from './exerciseGenerato
 
 const { cues } = starter.tracks[0];
 // Choose blanks that can be solved from context without listening.
-const allQuestions = [4, 1, 3, 3, 3, 1].map((wordIndex, index) =>
-  generateMultipleChoiceQuestion({ ...cues[index], preferredIndices: [wordIndex] }, cues, 'beginner')!
-);
+const allQuestions = [
+  { wordIndex: 4, explanation: 'To catch a train means to get on it in time. “Last” tells us there was no later train to the sea.' },
+  { wordIndex: 1, explanation: '“Above the trees” tells us where to look to see the pink sky.' },
+  { wordIndex: 3, explanation: 'A bag is something you can carry and put down beside the door.' },
+  { wordIndex: 3, explanation: 'You can spread a folded map flat on the floor to see the whole route.' },
+  { wordIndex: 3, explanation: 'To miss your stop means to travel past the place where you meant to get off.' },
+  { wordIndex: 1, explanation: 'After missing their stop, the travellers walked back to it on foot.' },
+].map(({ wordIndex, explanation }, index) => ({
+  ...generateMultipleChoiceQuestion({ ...cues[index], preferredIndices: [wordIndex] }, cues, 'beginner')!,
+  explanation,
+}));
 
 const sets = [allQuestions.slice(0, 2), allQuestions.slice(2, 4), allQuestions.slice(4)];
 
@@ -36,7 +44,7 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [result, setResult] = useState(readResult);
   const [mode, setMode] = useState<Mode>(0);
-  const [corrected, setCorrected] = useState<string[]>([]);
+  const [corrected, setCorrected] = useState<{ cueId: string; firstChoice: string }[]>([]);
   const [reviewIds, setReviewIds] = useState<string[]>([]);
   const pending = result?.pending.length ?? 0;
   const reviewLabel = pending ? `Review missed words (${pending})` : 'Review again';
@@ -93,10 +101,13 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
       return;
     }
     const finished = index + 1 === questions.length;
+    const corrections = misses.length
+      ? [...corrected, { cueId: question.cueId, firstChoice: misses[0] }]
+      : corrected;
+    setCorrected(corrections);
     if (mode !== 'review') {
-      const missed = misses.length ? [...corrected, question.cueId] : corrected;
-      setCorrected(missed);
       if (finished) {
+        const missed = corrections.map(item => item.cueId);
         // Replace only this set's performance and outstanding work.
         const updateSet = (previous: string[] = []) => [
           ...previous.filter(id => !questions.some(q => q.cueId === id)),
@@ -158,7 +169,23 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
                 </p>
               )}
               <p className="mb-3 text-indigo-200">{pending} pending</p>
-              {questions.map(item => <p key={item.cueId}>{item.originalText}</p>)}
+              <ol className="space-y-3">
+                {questions.map(item => {
+                  const correction = corrected.find(entry => entry.cueId === item.cueId);
+                  return (
+                    <li key={item.cueId}>
+                      <p className="font-semibold">{item.originalText}</p>
+                      {correction && (
+                        <div className="mt-1 text-sm">
+                          <p className="text-amber-300">Your first choice: {correction.firstChoice}</p>
+                          <p className="text-emerald-300">Correct answer: {item.targetWord}</p>
+                          <p className="mt-1 text-slate-200">{item.explanation}</p>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
             </>
           )}
         </div>

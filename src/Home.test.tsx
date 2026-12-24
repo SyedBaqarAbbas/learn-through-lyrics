@@ -140,6 +140,24 @@ test('the opening starter hides the answer in the heading and restores the title
   expect(screen.getByText(sentence)).toBeVisible();
 });
 
+test('starter recap compares only the first wrong choice on corrected questions', async () => {
+  const { dialog } = await openStarter();
+  const lesson = within(dialog);
+  fireEvent.click(lesson.getByRole('button', { name: 'back' }));
+  fireEvent.click(lesson.getByRole('button', { name: 'Show clue' }));
+  answerStarter('train');
+  answerStarter('sky');
+
+  expect(lesson.getByText('1 of 2 correct on the first try · 1 corrected')).toBeVisible();
+  expect(lesson.getByText('1 pending')).toBeVisible();
+  const [first, second] = lesson.getAllByRole('listitem');
+  expect(first).toHaveTextContent('Your first choice: back');
+  expect(first).toHaveTextContent('Correct answer: train');
+  expect(first).toHaveTextContent(/catch a train.*get on it in time/i);
+  expect(second).toHaveTextContent('The sky was pink above the trees.');
+  expect(second).not.toHaveTextContent('Your first choice');
+});
+
 test('a vocabulary clue keeps the starter question open for another guess', async () => {
   await openStarter();
   answerStarter('train');

@@ -58,7 +58,7 @@
         if (file.files[0] !== selected) return;
         if (progress == null) {
           preview.textContent = 'Lesson only. TV will start fresh in Watch.';
-        } else if (![2, 3].includes(progress.quizVersion) || progress.review ||
+        } else if (![2, 3, 4].includes(progress.quizVersion) || progress.review ||
             !['typing', 'multiple-choice'].includes(progress.mode) ||
             progress.partialAnswer?.revealed || progress.partialAnswer?.disabledOptions?.length) {
           preview.textContent = 'TV cannot resume this progress. The lesson will start fresh in Watch.';

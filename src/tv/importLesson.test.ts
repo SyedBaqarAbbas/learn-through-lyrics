@@ -1,3 +1,5 @@
+import { points, questionIndex, restoreRounds, submit } from './round';
+import { practiceCues } from './practiceCues';
 import { describe, expect, it } from 'vitest';
 import { exportProjectToJson } from '../features/persistence/db';
 import { importLesson } from './importLesson';
@@ -9,7 +11,7 @@ const upload = { filename: 'Demo.csv', text: 'Start,Duration,Text\n0,4,Hello wor
 
 describe('TV lesson transfer', () => {
   it('normalizes links and builds a timed track', () => {
-    const lesson = importLesson(JSON.stringify({ ...upload, url: 'https://youtu.be/' + video }));
+    const { project: lesson } = importLesson(JSON.stringify({ ...upload, url: 'https://youtu.be/' + video }));
     expect(lesson.title).toBe('Demo');
     expect(lesson.youtubeVideoId).toBe(video);
     expect(lesson.tracks[0].cues[0]).toMatchObject({ text: 'Hello world', endMs: 4000 });
@@ -26,25 +28,25 @@ Hay dos barcos.
 
 00:00:04.000 --> 00:00:06.000
 La oficina está aquí.`;
-    const lesson = importLesson(JSON.stringify({ ...upload, filename: 'clip.vtt', text,
+    const { project: lesson } = importLesson(JSON.stringify({ ...upload, filename: 'clip.vtt', text,
       title: 'Puerto', language: ' Spanish ' }));
     expect(lesson.tracks[0].cues).toHaveLength(3);
     expect(lessonIdentity(lesson)).toMatchObject({ title: 'Puerto', language: 'Spanish' });
-    const restored = importLesson(JSON.stringify({ ...upload, filename: 'backup.json',
+    const { project: restored } = importLesson(JSON.stringify({ ...upload, filename: 'backup.json',
       title: 'Ignored', language: 'French', text: exportProjectToJson(lesson) }));
     expect(restored.title).toBe('Puerto');
     expect(restored.tracks).toEqual(lesson.tracks);
   });
 
   it('falls back to filename and unknown language for older unnamed tracks', () => {
-    const lesson = importLesson(JSON.stringify(upload));
+    const { project: lesson } = importLesson(JSON.stringify(upload));
     lesson.title = `YouTube Video (${video})`;
     expect(lessonIdentity(lesson)).toEqual({ title: 'Demo.csv', language: 'Language unknown' });
   });
 
   it('uses a fresh local ID even when the JSON claims the starter ID', () => {
     const text = exportProjectToJson({ ...starter, youtubeVideoId: video });
-    const lesson = importLesson(JSON.stringify({ ...upload, filename: 'LTL.json', text }));
+    const { project: lesson } = importLesson(JSON.stringify({ ...upload, filename: 'LTL.json', text }));
     expect(lesson.id).not.toBe(starter.id);
     expect(lesson.tracks).toEqual(starter.tracks);
   });
@@ -57,4 +59,77 @@ La oficina está aquí.`;
   ])('rejects an unusable lesson', invalid => {
     expect(() => importLesson(JSON.stringify({ ...upload, ...invalid }))).toThrow();
   });
+});
+
+const { project: spanish } = importLesson(JSON.stringify({ ...upload, text: 'Start,Duration,Text\n' +
+  ['El parque', 'queda cerca', 'La calle', 'tiene árboles', 'El mercado', 'abre temprano']
+    .map((line, i) => [i * 3, 3, line].join(',')).join('\n') }));
+spanish.tracks[0].languageCode = 'es';
+const ids = spanish.tracks[0].cues.map(c => c.id);
+const attempt = {
+  mode: 'typing', difficulty: 'beginner', activeCueIndex: 4, currentTimeMs: 13000, quizVersion: 2,
+  partialAnswer: { cueId: ids.slice(4).join('+'), activeBlankIndex: 0, disabledOptions: [], hinted: true },
+  completedCueIds: [ids.slice(0, 2).join('+'), ids.slice(2, 4).join('+')],
+  score: 14, correctAnswers: 2, totalAttempts: 5,
+  mistakes: ['parque', 'calle'].map(targetWord => ({ targetWord, cueText: 'La calle', incorrectOptions: ['casa'] })),
+};
+function transfer(progress: unknown) {
+  const text = JSON.stringify({ ...JSON.parse(exportProjectToJson(spanish)), progress });
+  return importLesson(JSON.stringify({ ...upload, filename: 'city.json', text }));
+}
+
+it.each([2, 3])('offers the third merged Type question with points and review words for version %i', quizVersion => {
+  const preview = transfer({ ...attempt, quizVersion });
+  expect(preview.message).toContain('Type · Question 3 of 3 · Blank 1 · 2 to review · 14 points');
+});
+
+it('reopens the imported round under a new ID without changing the other mode', () => {
+  const { project, progress } = transfer(attempt);
+  expect(project.id).not.toBe(spanish.id);
+  expect(progress).toMatchObject({ projectId: project.id, mode: 'typing', currentTimeMs: 12000 });
+  const cues = practiceCues(project.tracks[0].cues, true);
+  const rounds = restoreRounds(JSON.parse(JSON.stringify(progress)), cues);
+  expect(questionIndex(rounds.typing, cues)).toBe(2);
+  expect(points(rounds.typing)).toBe(14);
+  expect(rounds.typing.hinted).toBe(true);
+  const solved = submit(rounds.typing, cues, 2, {
+    value: 'mercado', target: 'mercado', wordIndex: 1, correct: true, last: true,
+  });
+  expect(solved.hinted).toBe(false);
+  expect(points(solved)).toBe(24);
+  expect(rounds.typing.mistakes).toEqual(attempt.mistakes);
+  expect(points(rounds['multiple-choice'])).toBe(0);
+  expect(questionIndex(rounds['multiple-choice'], cues)).toBe(0);
+});
+
+it('keeps a partial Quiz blank with web word selection', () => {
+  const cueId = ids.slice(4).join('+');
+  const { progress } = transfer({ ...attempt, mode: 'multiple-choice', difficulty: 'expert',
+    partialAnswer: { cueId, activeBlankIndex: 2, disabledOptions: [] } });
+  expect(progress?.rounds?.['multiple-choice']).toMatchObject({ activeId: cueId, blank: 2, webLanguage: 'es' });
+  const cues = practiceCues(spanish.tracks[0].cues, true);
+  const round = restoreRounds(progress, cues)['multiple-choice'];
+  const next = submit(round, cues, 2, {
+    value: 'abre', target: 'abre', wordIndex: 2, correct: true, last: false,
+  });
+  expect(next).toMatchObject({ blank: 3, score: 14 });
+});
+
+it('describes plain subtitles and projects without progress as fresh copies', () => {
+  for (const preview of [importLesson(JSON.stringify(upload)), transfer(undefined)]) {
+    expect(preview.message).toContain('Lesson only. TV will start fresh');
+    expect(preview.progress).toBeUndefined();
+  }
+});
+
+it.each([
+  { quizVersion: 99 }, { mode: 'watch' }, { completedCueIds: ['missing'] },
+  { totalAttempts: -1 }, { correctAnswers: 6 }, { review: { active: true, completed: 0 } },
+  { partialAnswer: { cueId: ids.slice(4).join('+'), activeBlankIndex: 12, disabledOptions: [] } },
+])('keeps content but explains a fresh start for incompatible progress %j', change => {
+  const preview = transfer({ ...attempt, ...change });
+  expect(preview.message).toContain('TV will start fresh');
+  expect(preview.message).not.toContain('Lesson only');
+  expect(preview.progress).toBeUndefined();
+  expect(preview.project.tracks).toEqual(spanish.tracks);
 });

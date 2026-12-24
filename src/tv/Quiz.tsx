@@ -2,13 +2,13 @@ import { scoringRule } from '../features/exercises/scoring';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { generateMultipleChoiceQuestion } from '../features/exercises/exerciseGenerator';
 import { normalizeText } from '../features/transcripts/subtitleParser';
-import type { PracticeCue } from '../features/exercises/mergeShortCues';
+import type { SubtitleCue } from '../types/transcript';
 import { revealStatus, type Answer, type PracticeMode, type Round } from './round';
 import { preferredTargets, wordKey } from './targets';
 
 interface QuizProps {
   index: number;
-  cues: PracticeCue[];
+  cues: (SubtitleCue & { sourceCount?: number })[];
   mode: PracticeMode;
   round: Round;
   retryWord?: number;
@@ -26,18 +26,22 @@ export function Quiz({ index, cues, mode, round, retryWord, available, dialogOpe
   const drill = round.drill?.active ? round.drill : undefined;
   const { rejected, solved } = drill ?? round;
   const [typed, setTyped] = useState('');
+  const [hint, setHint] = useState(!!round.hinted);
   const [bank, setBank] = useState(false);
-  const [hint, setHint] = useState(false);
   const reveal = mode === 'typing' && revealStatus(round);
   const revealed = reveal === 'revealed';
   const panel = useRef<HTMLElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const gap = useRef<HTMLElement>(null);
   const question = useMemo(() => {
-    const questionSeed = seed + cue.startMs * 155;
+    const web = round.webLanguage !== undefined;
+    if (web && retryWord === undefined) {
+      return generateMultipleChoiceQuestion(cue, cues, difficulty, seed, round.webLanguage);
+    }
+    const questionSeed = web ? seed : seed + cue.startMs * 155;
     const preferredIndices = retryWord === undefined ? preferredTargets(cue, round, questionSeed) : [retryWord];
     return generateMultipleChoiceQuestion({ ...cue, preferredIndices }, cues,
-      retryWord === undefined ? difficulty : 'beginner', questionSeed);
+      retryWord === undefined ? difficulty : 'beginner', questionSeed, round.webLanguage);
   }, [cue, cues, difficulty, seed, round, retryWord]);
   const item = retryWord === undefined ? question?.items[blank]
     : question?.items.find(candidate => candidate.wordIndex === retryWord);
@@ -87,14 +91,15 @@ export function Quiz({ index, cues, mode, round, retryWord, available, dialogOpe
   return <section className="exercise" ref={panel}>
     {drill ? <span className="eyebrow">Missed word {drill.index + 1} of {drill.total}</span>
     : <span className="eyebrow">Question {index + 1}/{cues.length}
-      {cue.sourceCount > 1 && ' · ' + cue.sourceCount + ' lines'}
+      {(cue.sourceCount ?? 1) > 1 && ' · ' + cue.sourceCount + ' lines'}
       {' · Blank ' + (blank + 1) + '/' + question.items.length}</span>}
     <h2 dir="auto" className={cue.text.length > 85 ? 'long' : ''}>
       {question.words.map((word, i) => <span key={i}>
+        {question.separators[i]}
         {i === item.wordIndex ? <strong ref={gap}>{solved ? word : gapText}</strong>
           : !drill && i > item.wordIndex && question.targetIndices.has(i) ? '____'
-          : hidden.has(wordKey(word)) ? '…' : word}{' '}
-      </span>)}
+          : hidden.has(wordKey(word)) ? '…' : word}
+      </span>)}{question.separators[question.words.length]}
     </h2>
     <span role="status" className="eyebrow">
       {!available ? 'Waiting for playback' : solved ? 'Correct!' : revealed ? 'Retype the word'

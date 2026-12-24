@@ -1,3 +1,4 @@
+import { prepareQuizCues } from '../features/exercises/exerciseGenerator';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Pause, Play, Repeat1, ListRestart, RotateCcw, SkipBack, SkipForward, Minus, Gauge } from 'lucide-react';
 import { useLearningStore, type DifficultyLevel, type LearningMode } from '../stores/useLearningStore';
@@ -40,12 +41,16 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   const practice = isPractice(mode);
   const [rounds, setRounds] = useState(() => restoreRounds(saved, questions));
   const round = rounds[practice ? mode : 'multiple-choice'];
+  // A resumed web round keeps the original word selection and segmentation.
+  const prompts = useMemo(() => round.webLanguage === undefined ? questions
+    : prepareQuizCues(track.cues, project!.title, round.webLanguage),
+    [round.webLanguage, questions, track, project]);
   const currentLevel = round.questionDifficulty ?? round.difficulty;
   const lastQuestion = round.completedCueIds.length + 1 === questions.length;
   const number = useMemo(() => questionIndex(round, questions), [round, questions]);
   const complete = practice && number < 0;
-  const targets = useMemo(() => complete ? reviewTargets(round.mistakes, questions) : [],
-    [complete, round.mistakes, questions]);
+  const targets = useMemo(() => complete ? reviewTargets(round.mistakes, questions, round.webLanguage) : [],
+    [complete, round.mistakes, questions, round.webLanguage]);
   const [replay, setReplay] = useState<ReviewTarget>();
   const replayFocus = useRef<number | undefined>(undefined);
   const drill = complete && round.drill?.active ? round.drill : undefined;
@@ -164,7 +169,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
     if (isPractice(next)) {
       const saved = rounds[next];
       const retry = saved.drill?.active ? saved.drill : undefined;
-      const target = retry ? reviewTargets(saved.mistakes, questions)[retry.index]?.questionIndex
+      const target = retry ? reviewTargets(saved.mistakes, questions, saved.webLanguage)[retry.index]?.questionIndex
         : questionIndex(saved, questions);
       if (target >= 0) start(questions[target], !(retry ?? saved).textOnly);
     } else {
@@ -286,7 +291,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
             : { ...round, textOnly: true }) : undefined}/>}</div>
       {practice && !replay ?
         <Quiz key={mode + ':' + cue.id + ':' + currentLevel + ':' + drill?.index + ':' + restartCount} mode={mode}
-          index={index} cues={questions} round={round} available={textOnly || started}
+          index={index} cues={prompts} round={round} available={textOnly || started}
           retryWord={review?.wordIndex} dialogOpen={!!pending}
           onAssist={() => updateRound({ ...round, assisted: true })}
           onReveal={() => updateRound(revealAnswer(round))}

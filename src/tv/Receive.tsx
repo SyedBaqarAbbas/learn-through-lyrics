@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, RefreshCw } from 'lucide-react';
-import { saveProject } from '../features/persistence/db';
 import type { VideoProject } from '../types/transcript';
-import { importLesson } from './importLesson';
+import { importLesson, saveLesson, type LessonPreview } from './importLesson';
 
 const channel = new Promise<MessagePort>(resolve => {
   function receive(event: MessageEvent) {
@@ -17,7 +16,8 @@ export function Receive({ exit, open }: { exit: () => void; open: (project: Vide
   const [pair, setPair] = useState<{qr: string; url: string}>();
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
-  const [incoming, setIncoming] = useState<VideoProject>();
+  const [incoming, setIncoming] = useState<LessonPreview>();
+  const [saving, setSaving] = useState(false);
   useEffect(() => {
     let active = true;
     document.querySelector<HTMLButtonElement>('button')?.focus();
@@ -54,18 +54,34 @@ export function Receive({ exit, open }: { exit: () => void; open: (project: Vide
     if (incoming || error) document.querySelector<HTMLButtonElement>('button')?.focus();
   }, [incoming, error]);
 
-  if (incoming) return <main className="dialog">
-    <span className="eyebrow">Lesson received</span>
-    <h1>{incoming.title}</h1>
-    <p>{incoming.tracks[0].cues.length} lines · YouTube · {incoming.youtubeVideoId}</p>
-    <div data-row>
-      <button onClick={async () => {
-        try { await saveProject(incoming); open(incoming); }
-        catch { setIncoming(undefined); setError('Could not save the lesson. Check available storage.'); }
-      }}>Save and open</button>
-      <button onClick={exit}>Discard</button>
-    </div>
-  </main>;
+  if (incoming) {
+    const { project, message, progress } = incoming;
+    async function save(resume: boolean) {
+      if (!incoming || saving) return;
+      setSaving(true);
+      try {
+        await saveLesson(incoming, resume);
+        open(project);
+      } catch {
+        setSaving(false);
+        setIncoming(undefined);
+        setError('Could not save the lesson. Check available storage.');
+      }
+    }
+    return <main className="dialog">
+      <span className="eyebrow">Lesson received</span>
+      <h1>{project.title}</h1>
+      <p>{project.tracks[0].cues.length} lines · YouTube · {project.youtubeVideoId}</p>
+      <strong>{message}</strong>
+      <p>{progress && 'Start fresh opens Watch at line 1 with zero points. '}
+        This saves a separate copy. Existing TV lessons stay unchanged. Progress won’t sync.</p>
+      <div data-row>
+        {progress && <button disabled={saving} onClick={() => save(true)}>Save and resume</button>}
+        <button disabled={saving} onClick={() => save(false)}>{progress ? 'Start fresh' : 'Save and open'}</button>
+        <button disabled={saving} onClick={exit}>Discard</button>
+      </div>
+    </main>;
+  }
   return <main className="receive">
     <div>
       <span className="eyebrow">My lessons</span>
@@ -74,6 +90,7 @@ export function Receive({ exit, open }: { exit: () => void; open: (project: Vide
         <p>Scan the code with a phone on the same Wi-Fi, or open this address on your computer.</p>
         <strong>{pair?.url || 'Connecting…'}</strong>
         <p>Send a YouTube link with CSV, SRT or VTT subtitles, or an exported LTL project.</p>
+        <p className="small">Subtitles start fresh. TV checks projects for a resumable attempt before saving. No sync.</p>
         <p className="small">Use a trusted network. The link closes when you leave this screen.</p>
       </>}
       <div data-row>

@@ -35,7 +35,7 @@ export function webExercise(project: VideoProject, saved: SavedProjectProgress) 
 
 // Unversioned saves used every merged cue and sampled all words equally.
 // Version 2 still padded short Latin-script lessons to four choices.
-const QUIZ_VERSION = 3;
+export const QUIZ_VERSION = 3;
 
 function restorePartialAnswer(
   progress: ReturnType<typeof progressSchema.parse>,

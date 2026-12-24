@@ -113,6 +113,10 @@ function splitCue(text: string, segmenter: Intl.Segmenter | null | undefined) {
   return { words, separators };
 }
 
+export function quizWords(text: string, languageCode?: string) {
+  return splitCue(text, wordSegmenter(languageCode)).words;
+}
+
 export function extractTranscriptVocabulary(cues: SubtitleCue[], segmenter?: Intl.Segmenter | null): string[] {
   const vocabSet = new Set<string>();
   for (const cue of cues) {

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { handleRemote } from './remote';
 import { practiceCues } from './practiceCues';
 import { Quiz } from './Quiz';
-import { finishQuestion, newRound, restoreRounds, revealAnswer, selectDifficulty, submit, type Answer, type TvProgress } from './round';
+import { beginDrill, finishQuestion, newRound, reviewTargets, restoreRounds, revealAnswer, selectDifficulty, submit, type Answer, type TvProgress } from './round';
 
 beforeAll(() => { HTMLElement.prototype.scrollIntoView = vi.fn(); });
 afterAll(() => { Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView'); });
@@ -25,9 +25,12 @@ it.each(['clouds', 'clouds wind snow'])('offers only lesson words with rain and 
   for (const button of choices) expect(button).toBeEnabled();
 });
 
-it('keeps the same Type blanks and draft when a lower level is queued before submitting', () => {
+it.each([
+  { source: 'local', webLanguage: undefined },
+  { source: 'resumed web', webLanguage: 'en' },
+])('keeps $source Type blanks and draft when a lower level is queued before submitting', ({ webLanguage }) => {
   const cues = lesson(['red to green in pink on black at', 'north east south west']);
-  const round = newRound('advanced');
+  const round = { ...newRound('advanced'), webLanguage };
   const props = { cues, mode: 'typing' as const, index: 0, available: true, onReveal: vi.fn(), onAnswer: vi.fn() };
   const view = render(<Quiz {...props} round={round}/>);
   const prompt = screen.getByRole('heading').textContent;
@@ -136,6 +139,26 @@ it('masks a repeated word in a drill even after finishing an Expert round', () =
   fireEvent.change(screen.getByRole('textbox'), { target: { value: 'bureau' } });
   fireEvent.click(screen.getByText('Check'));
   expect(answer.mock.calls[0][0]).toMatchObject({ correct: true, last: true, wordIndex: 1 });
+});
+
+it('keeps web segmentation and hints on resume and can retry the same missed word', () => {
+  const cues = lesson(['東京、京都。']);
+  const round = { ...restoreRounds(undefined, cues).typing, webLanguage: 'ja', hinted: true };
+  const answer = vi.fn<(answer: Answer) => void>();
+  const props = { cues, index: 0, mode: 'typing' as const, available: true, onReveal: vi.fn(), onAnswer: answer };
+  const view = render(<Quiz {...props} round={round}/>);
+  expect(screen.getByRole('heading')).toHaveTextContent('東____、京都。');
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '大阪' } });
+  fireEvent.click(screen.getByText('Check'));
+  const missed = submit(round, cues, 0, answer.mock.calls[0][0]);
+  const targets = reviewTargets(missed.mistakes, cues, round.webLanguage);
+  expect(targets).toEqual([{ mistakeIndex: 0, questionIndex: 0, wordIndex: 0 }]);
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '東京' } });
+  fireEvent.click(screen.getByText('Check'));
+  const done = finishQuestion(submit(missed, cues, 0, answer.mock.calls[1][0]), cues);
+  expect(done).toMatchObject({ hinted: false, previousTarget: '東京' });
+  view.rerender(<Quiz {...props} round={beginDrill(done, 1)} retryWord={targets[0].wordIndex}/>);
+  expect(screen.getByRole('heading')).toHaveTextContent('____、京都。');
 });
 
 it('spells Train by remote in fewer than the reported 25 entry and 4 submission presses', () => {

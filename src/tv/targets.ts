@@ -1,6 +1,6 @@
 import { cleanTargetWord, createPRNG, getBlankCount } from '../features/exercises/exerciseGenerator';
 import { normalizeText } from '../features/transcripts/subtitleParser';
-import type { PracticeCue } from '../features/exercises/mergeShortCues';
+import type { SubtitleCue } from '../types/transcript';
 import type { Round } from './round';
 
 export function wordKey(word: string) {
@@ -9,7 +9,7 @@ export function wordKey(word: string) {
 
 const filler = /^(?:ding|dang|dong|bing|bong|boom|la+|na+|oh+|ah+|hey+|ha+|mm+)$/i;
 
-export function preferredTargets(cue: PracticeCue, round: Round, seed: number) {
+export function preferredTargets(cue: SubtitleCue, round: Round, seed: number) {
   // Keep the original generator for pre-upgrade attempts already in progress.
   if (round.targets || round.blank || round.rejected.length || round.solved) return round.targets;
   const words = cue.text.split(/\s+/).map(wordKey);

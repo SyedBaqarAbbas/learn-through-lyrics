@@ -24,6 +24,7 @@
     <label>Subtitles or project
       <input id="file" type="file" accept=".srt,.vtt,.csv,.json" required>
     </label>
+    <p id="preview" role="status">Subtitles start fresh. TV checks projects for a resumable attempt before saving. Progress does not sync.</p>
     <div id="details">
       <label>YouTube link or video ID
         <input id="video" type="text" inputmode="url" autocomplete="off" placeholder="https://youtu.be/…" required>
@@ -36,16 +37,41 @@
       </label>
     </div>
     <button>Send to TV</button>
-    <p>Use a trusted network. This one-time link sends text directly to the TV over local HTTP.</p>
+    <p>Use a trusted network. This one-time link sends text directly to the TV over local HTTP. Saves are separate and never sync.</p>
   </form>
   <p role="alert"></p>
   <script>
     const find = selector => document.querySelector(selector);
     const file = find('#file'), video = find('#video'), form = find('form');
-    file.onchange = () => {
+    file.onchange = async () => {
       const project = /\.json$/i.test(file.files[0]?.name || '');
       find('#details').hidden = project;
       video.required = !project;
+      const preview = find('#preview');
+      const selected = file.files[0];
+      preview.textContent = 'Lesson only. TV will start fresh in Watch.';
+      if (!project || !selected) return;
+      preview.textContent = 'TV will check this project before saving.';
+      if (selected.size > 1024 * 1024) return;
+      try {
+        const { progress } = JSON.parse(await selected.text());
+        if (file.files[0] !== selected) return;
+        if (progress == null) {
+          preview.textContent = 'Lesson only. TV will start fresh in Watch.';
+        } else if (![2, 3].includes(progress.quizVersion) || progress.review ||
+            !['typing', 'multiple-choice'].includes(progress.mode) ||
+            progress.partialAnswer?.revealed || progress.partialAnswer?.disabledOptions?.length) {
+          preview.textContent = 'TV cannot resume this progress. The lesson will start fresh in Watch.';
+        } else {
+          const mode = progress.mode === 'typing' ? 'Typing' : 'Multiple Choice';
+          const points = Number.isSafeInteger(progress.score) ? ' · ' + progress.score + ' points' : '';
+          const review = Array.isArray(progress.mistakes) ? ' · ' + progress.mistakes.length + ' to review' : '';
+          preview.textContent = 'Saved ' + mode + points + review +
+            '. TV will offer Save and resume if the questions match. Otherwise it will start fresh.';
+        }
+      } catch {
+        if (file.files[0] === selected) preview.textContent = 'Check that this is a valid JSON project.';
+      }
     };
     // This standalone page checks the lesson before POST spends the link.
     // The TV still validates the full export, including optional progress.
@@ -95,7 +121,7 @@
         if (!response.ok) throw new Error('Could not send. Scan a fresh code on your TV.');
         form.hidden = true;
         find('h1').textContent = 'Upload delivered';
-        status.textContent = 'Check your TV to see if the lesson is ready to save. If the TV rejects the file, correct it, select New code on the TV and scan again.';
+        status.textContent = 'Check your TV to see if the lesson is ready to save. Review progress before saving a separate copy. Changes do not sync. If the TV rejects the file, correct it, select New code on the TV and scan again.';
       } catch (err) {
         status.textContent = err instanceof TypeError ? 'Could not confirm delivery. Check your TV. If the link has closed, select New code and scan again.' : err.message;
         button.disabled = false;

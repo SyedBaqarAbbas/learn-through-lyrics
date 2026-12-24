@@ -5,7 +5,7 @@ import { importLesson } from './importLesson';
 
 const url = 'https://youtu.be/abcdefghijk';
 const csv = 'Start,Duration,Text\n0,3,The bus arrives at noon.';
-const lesson = importLesson(JSON.stringify({ filename: 'Bus.csv', text: csv, title: 'Bus', url }));
+const { project: lesson } = importLesson(JSON.stringify({ filename: 'Bus.csv', text: csv, title: 'Bus', url }));
 const backup = exportProjectToJson(lesson);
 
 function sender() {
@@ -21,14 +21,17 @@ function sender() {
   video.value = url;
   name.value = 'Bus stop';
 
-  async function submit(filename: string, text: string) {
+  async function select(filename: string, text: string) {
     Object.defineProperty(file, 'files', { configurable: true, value: [
       { name: filename, size: text.length, text: async () => text },
     ] });
-    file.dispatchEvent(new Event('change'));
+    await file.onchange!(new Event('change'));
+  }
+  async function submit(filename: string, text: string) {
+    await select(filename, text);
     await form.onsubmit!(new Event('submit') as SubmitEvent);
   }
-  return { submit, post, form, video, name, status };
+  return { select, submit, post, form, video, name, status };
 }
 
 describe('one-time TV sender', () => {
@@ -49,13 +52,30 @@ describe('one-time TV sender', () => {
     expect(post).toHaveBeenCalledTimes(1);
     const [path, options] = post.mock.calls[0];
     expect(path).toBe('/pair');
-    expect(importLesson(String(options.body)).tracks).toEqual(lesson.tracks);
+    expect(importLesson(String(options.body)).project.tracks).toEqual(lesson.tracks);
     expect(form.hidden).toBe(true);
     expect(status.textContent).toMatch(/check your TV/i);
+    expect(status.textContent).toContain('Changes do not sync');
     expect(status.textContent).toMatch(/new code/i);
     expect(form.ownerDocument.querySelector('h1')!.textContent).toBe('Upload delivered');
     await submit('Again.json', backup);
     expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([2, 3])('previews a version %i attempt before TV confirmation', async quizVersion => {
+    const { select, form, post } = sender();
+    const progress = { mode: 'typing', quizVersion, difficulty: 'beginner', activeCueIndex: 0,
+      currentTimeMs: 0, completedCueIds: [], score: 14, correctAnswers: 2, totalAttempts: 5,
+      mistakes: ['bus', 'noon'].map(targetWord => ({ targetWord, cueText: lesson.tracks[0].cues[0].text,
+        incorrectOptions: ['stop'] })) };
+    await select('Bus.JSON', JSON.stringify({ ...JSON.parse(backup), progress }));
+    const preview = form.querySelector('#preview')!;
+    expect(preview.textContent).toMatch(/Typing · 14 points · 2 to review.*Save and resume/);
+    await select('Bus.json', JSON.stringify({ ...JSON.parse(backup), progress: { ...progress, quizVersion: 99 } }));
+    expect(preview.textContent).toMatch(/cannot resume.*start fresh/);
+    await select('Bus.csv', csv);
+    expect(preview.textContent).toMatch(/Lesson only.*start fresh/);
+    expect(post).not.toHaveBeenCalled();
   });
 
   it('gives recovery steps when the one-time link has closed', async () => {
@@ -71,7 +91,7 @@ describe('one-time TV sender', () => {
     name.value = 'Puerto';
     form.querySelector<HTMLInputElement>('#language')!.value = ' Spanish ';
     await submit('clip.vtt', 'WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nEl barco llega hoy.');
-    expect(importLesson(String(post.mock.calls[0][1].body))).toMatchObject({
+    expect(importLesson(String(post.mock.calls[0][1].body)).project).toMatchObject({
       title: 'Puerto', tracks: [{ languageName: 'Spanish', filename: 'clip.vtt' }],
     });
   });
@@ -79,7 +99,7 @@ describe('one-time TV sender', () => {
   it('sends subtitles with the matching video and title', async () => {
     const { submit, post } = sender();
     await submit('Bus.csv', csv);
-    expect(importLesson(String(post.mock.calls[0][1].body))).toMatchObject({
+    expect(importLesson(String(post.mock.calls[0][1].body)).project).toMatchObject({
       title: 'Bus stop', youtubeVideoId: 'abcdefghijk', tracks: lesson.tracks,
     });
   });

@@ -1,6 +1,6 @@
 import { scoreAfterSubmission } from '../features/exercises/scoring';
 import type { SavedProjectProgress } from '../features/persistence/db';
-import { cleanTargetWord } from '../features/exercises/exerciseGenerator';
+import { cleanTargetWord, quizWords } from '../features/exercises/exerciseGenerator';
 import type { DifficultyLevel, LearningMode, MistakeRecord } from '../stores/useLearningStore';
 import type { SubtitleCue } from '../types/transcript';
 
@@ -23,6 +23,8 @@ export interface Round {
   // Pin the generated blanks until this question ends, including across reloads.
   questionDifficulty?: DifficultyLevel;
   seed: number;
+  webLanguage?: string;
+  hinted?: boolean;
   activeId?: string;
   blank: number;
   targets?: number[];
@@ -85,7 +87,7 @@ export interface ReviewTarget {
   wordIndex: number;
 }
 
-export function reviewTargets(mistakes: Miss[], cues: SubtitleCue[]): ReviewTarget[] {
+export function reviewTargets(mistakes: Miss[], cues: SubtitleCue[], languageCode?: string): ReviewTarget[] {
   if (!mistakes.length) return [];
   const byId = new Map(cues.map((cue, i) => [cue.id, i]));
   // Older saves only identified the line by its text. Don't guess which
@@ -96,7 +98,7 @@ export function reviewTargets(mistakes: Miss[], cues: SubtitleCue[]): ReviewTarg
   mistakes.forEach(({ cueId, cueText, wordIndex, targetWord }, mistakeIndex) => {
     const index = cueId ? byId.get(cueId) : byText.get(cueText);
     if (index === undefined || cues[index]?.text !== cueText) return;
-    const words = cueText.split(/\s+/).map(cleanTargetWord);
+    const words = quizWords(cueText, languageCode).map(cleanTargetWord);
     const word = wordIndex ?? words.indexOf(targetWord);
     if (words[word] !== targetWord || (wordIndex === undefined && words.lastIndexOf(targetWord) !== word)) return;
     targets.push({ mistakeIndex, questionIndex: index, wordIndex: word });
@@ -183,7 +185,7 @@ export function submit(round: Round, cues: SubtitleCue[], index: number, answer:
   const next = { ...round, targets: answer.targets, activeId: cue.id, totalAttempts: round.totalAttempts + 1,
     score: scoreAfterSubmission(points(round), correct, last) };
   if (correct) {
-    return { ...next, previousTarget: target, correctAnswers: round.correctAnswers + 1, rejected: [],
+    return { ...next, previousTarget: target, hinted: false, correctAnswers: round.correctAnswers + 1, rejected: [],
       blank: last ? round.blank : round.blank + 1, solved: last };
   }
   const rejected = [...round.rejected, value];

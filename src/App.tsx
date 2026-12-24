@@ -17,7 +17,7 @@ import { MultipleChoiceMode } from './features/exercises/MultipleChoiceMode';
 import { StarterLesson } from './features/exercises/StarterLesson';
 import { TypingMode } from './features/exercises/TypingMode';
 import { LineRepeatControls, CUE_REPLAY_LEAD_IN_MS } from './features/exercises/LineRepeatControls';
-import { prepareQuizCues } from './features/exercises/exerciseGenerator';
+import { generateMultipleChoiceQuestion, prepareQuizCues } from './features/exercises/exerciseGenerator';
 import { RestoreDialog, type Snapshot } from './features/persistence/RestoreDialog';
 import { RecentProjectsList } from './features/persistence/RecentProjectsList';
 import type { PlayerState, VideoPlayerAdapter } from './types/player';
@@ -304,21 +304,31 @@ export function App() {
   const nextCue = silent && !cueState.currentCue ? activeTrack?.cues[1] ?? null : cueState.nextCue;
   const previousCue = cueState.previousCue;
   const exercise = mode === 'multiple-choice' || mode === 'typing';
-  const mergedCues = useMemo(() => prepareQuizCues(activeTrack?.cues ?? [], project?.title, activeTrack?.languageCode), [activeTrack, project?.title]);
+  const quizCues = useMemo(() => prepareQuizCues(activeTrack?.cues ?? [], project?.title, activeTrack?.languageCode), [activeTrack, project?.title]);
 
   // Only a completed answer can move the stop point. Clock jumps, replay
   // lead-in and switching out of Watch must never replace an open question.
-  const pendingIndex = useMemo(() => mergedCues.findIndex(cue => !completedCueIds.has(cue.id)),
-    [mergedCues, completedCueIds]);
-  const pendingCue = mergedCues[pendingIndex];
-  const showPending = pendingCue && (textOnly || currentTimeMs >= pendingCue.startMs || exerciseLockedCueId === pendingCue.id);
+  const pendingIndex = useMemo(() => quizCues.findIndex(cue => !completedCueIds.has(cue.id)),
+    [quizCues, completedCueIds]);
+  const pendingCue = quizCues[pendingIndex];
+  // Question one is available as soon as the subtitles are, even during an intro or network wait.
+  const showPending = pendingCue && (pendingIndex === 0 || textOnly ||
+    currentTimeMs >= pendingCue.startMs || exerciseLockedCueId === pendingCue.id);
   // Keep the solved sentence visible until the next lyric actually starts.
-  const currentMergedCue = showPending ? pendingCue
-    : mergedCues[pendingIndex < 0 ? mergedCues.length - 1 : pendingIndex - 1] ?? null;
-  const transcriptIndex = textOnly && currentMergedCue ? currentMergedCue.index : activeCueIndex;
-  const firstPlay = !textOnly && exercise && pendingIndex === 0 && (!currentMergedCue || (!hasPlayed && currentTimeMs === 0));
+  const currentQuestion = showPending ? pendingCue
+    : quizCues[pendingIndex < 0 ? quizCues.length - 1 : pendingIndex - 1] ?? null;
+  const transcriptIndex = exercise && currentQuestion && (textOnly || activeCueIndex < 0) ? currentQuestion.index
+    : silent && currentCue ? currentCue.index : activeCueIndex;
+  const firstPlay = !textOnly && exercise && pendingIndex === 0 &&
+    (currentTimeMs < pendingCue.startMs || (!hasPlayed && currentTimeMs === 0));
   const currentDifficulty = questionDifficulty ?? difficulty;
-  const canAdvance = !!(pendingCue && currentMergedCue && completedCueIds.has(currentMergedCue.id));
+  // Prepare the same blanks for both tabs while the player is starting.
+  const firstQuestion = useMemo(() => {
+    if (view !== 'workspace' || pendingIndex !== 0) return undefined;
+    return generateMultipleChoiceQuestion(quizCues[0], quizCues, currentDifficulty, exerciseSeed,
+      activeTrack?.languageCode) ?? undefined;
+  }, [view, pendingIndex, quizCues, currentDifficulty, exerciseSeed, activeTrack?.languageCode]);
+  const canAdvance = !!(pendingCue && currentQuestion && completedCueIds.has(currentQuestion.id));
 
   useEffect(() => {
     if (exercise && showPending && exerciseLockedCueId !== pendingCue.id) {
@@ -344,7 +354,7 @@ export function App() {
     if (rect.top < top || rect.bottom > window.innerHeight) {
       panel.scrollIntoView({ block: rect.height > window.innerHeight - top ? 'start' : 'nearest' });
     }
-  }, [currentMergedCue?.id, quizComplete, isFocusMode, mode, view, roundNumber]);
+  }, [currentQuestion?.id, quizComplete, isFocusMode, mode, view, roundNumber]);
 
   // Capture the selected line before a clock tick can move the transcript on.
   const repeatTarget = useRef<SubtitleCue | null>(null);
@@ -472,7 +482,7 @@ export function App() {
 
   const handleReplayLine = (leadInMs: number = 0) => {
     typingInput.current?.focus();
-    const cue = exercise ? currentMergedCue ?? pendingCue : repeatTarget.current ?? getActiveCueState().currentCue;
+    const cue = exercise ? currentQuestion ?? pendingCue : repeatTarget.current ?? getActiveCueState().currentCue;
     if (!cue || !playerAdapterRef.current) return;
     if (exercise && (!playerAdapterRef.current.isReady() || playerState === 'error' || playerState === 'buffering')) return;
     const startMs = firstPlay ? cue.startMs : Math.max(0, cue.startMs - leadInMs);
@@ -488,8 +498,9 @@ export function App() {
 
   const handleNextLine = () => {
     if (exercise) {
-      if (!canAdvance || !playerAdapterRef.current) return;
+      if (!canAdvance) return;
       setExerciseLockedCueId(pendingCue.id);
+      if (!playerAdapterRef.current) return;
       playerAdapterRef.current.seekTo(pendingCue.startMs / 1000);
       playerAdapterRef.current.play();
     } else {
@@ -540,8 +551,9 @@ export function App() {
     // Clear input drafts even when restarting on the same question.
     setRoundNumber(previous => previous + 1);
     resetProgress();
+    setHasPlayed(false);
     if (playerAdapterRef.current) {
-      playerAdapterRef.current.seekTo(0);
+      playerAdapterRef.current.seekTo((quizCues[0]?.startMs ?? 0) / 1000);
       playerAdapterRef.current.play();
     }
   };
@@ -551,11 +563,21 @@ export function App() {
     [mode, view, project, playerState, isFocusMode, showRestartModal]);
 
   const handleAnswerSubmit = (isCorrect: boolean) => {
-    if (!currentMergedCue || currentMergedCue !== pendingCue || showRestartModal) return;
-    recordAnswer(currentMergedCue.id, isCorrect);
+    if (!currentQuestion || currentQuestion !== pendingCue || showRestartModal) return;
+    recordAnswer(currentQuestion.id, isCorrect);
+    const next = quizCues[pendingIndex + 1];
+    if (!isCorrect || !next) return;
+    if (silent) setCurrentTimeMs(next.startMs);
+    if (textOnly) return;
+    // A learner can answer before the recording is ready. Typing moves ahead
+    // immediately and Multiple Choice keeps its explicit Next Line action.
+    if (!hasPlayed && playerState !== 'playing') {
+      if (mode === 'typing') setExerciseLockedCueId(next.id);
+      return;
+    }
     // A correct early answer leaves uninterrupted playback alone. A late
     // answer releases the automatic pause after the feedback has been shown.
-    if (!textOnly && isCorrect && playerState !== 'playing' && pendingIndex + 1 < mergedCues.length) {
+    if (playerState !== 'playing') {
       window.clearTimeout(resumeTimer.current);
       resumeTimer.current = window.setTimeout(() => {
         playerAdapterRef.current?.play();
@@ -581,7 +603,13 @@ export function App() {
     if (view !== 'workspace' || playerError) return;
     if (isCopyrightModalOpen || (showRestartModal && e.key !== 'Escape')) return;
     const target = e.target;
-    if (textOnly && e.key !== 'Escape') return;
+    if (textOnly && e.key !== 'Escape' && !(silent && !exercise && ['ArrowLeft', 'ArrowRight', 'c', 'C'].includes(e.key))) return;
+    if (mode === 'typing' && firstPlay && target === typingInput.current && e.code === 'Space' &&
+        !typingInput.current?.value && !e.isComposing && playerState === 'paused') {
+      e.preventDefault();
+      if (!e.repeat) handleReplayLine();
+      return;
+    }
     if (mode === 'typing' && e.key === 'F2' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
       e.preventDefault();
       if (!e.repeat) handleReplayLine(CUE_REPLAY_LEAD_IN_MS);
@@ -741,7 +769,7 @@ export function App() {
             <h2 role="alert" className="text-lg font-semibold text-amber-300">{playerError}</h2>
             <div className="flex justify-center gap-3">
               <button className="rounded-xl bg-indigo-600 px-4 py-2" onClick={retryRecording}>Retry</button>
-              {view === 'workspace' && mergedCues.some(cue => practiceText(cue.text)) && (
+              {view === 'workspace' && quizCues.some(cue => practiceText(cue.text)) && (
                 <button className="rounded-xl bg-slate-700 px-4 py-2" onClick={() => {
                   if (!exercise) setMode('multiple-choice');
                   setPracticeWithoutAudio(true);
@@ -830,7 +858,7 @@ export function App() {
                 {(mode === 'multiple-choice' || mode === 'typing') && (
                   <div className="flex flex-wrap items-center gap-1.5 xl:max-w-80">
                     <label htmlFor="quiz-difficulty" className="text-slate-400 font-medium">
-                      {quizComplete || (showPending && pendingIndex === mergedCues.length - 1)
+                      {quizComplete || (showPending && pendingIndex === quizCues.length - 1)
                         ? 'Replay difficulty' : 'Next question difficulty'}
                     </label>
                     <select
@@ -978,7 +1006,7 @@ export function App() {
                     <div ref={exercisePanel} className={`${typingFirst ? 'max-lg:order-first' : ''} lg:col-start-2 lg:row-start-1 lg:row-span-2 min-w-0 space-y-2 ${isFocusMode ? 'scroll-mt-2' : 'scroll-mt-28'}`}>
                       {!quizComplete && (
                         <p className="text-xs font-semibold text-indigo-300">
-                          Question {Math.max(1, pendingIndex + (showPending ? 1 : 0))} of {mergedCues.length}
+                          Question {Math.max(1, pendingIndex + (showPending ? 1 : 0))} of {quizCues.length}
                         </p>
                       )}
                       {mode === 'multiple-choice' && (
@@ -986,10 +1014,11 @@ export function App() {
                           key={roundNumber}
                           shortcutsDisabled={showRestartModal || isCopyrightModalOpen}
                           firstPlay={firstPlay}
+                          preparedQuestion={firstQuestion}
                           textOnly={textOnly}
-                          currentCue={currentMergedCue}
+                          currentCue={currentQuestion}
                           languageCode={activeTrack?.languageCode}
-                          allCues={mergedCues}
+                          allCues={quizCues}
                           difficulty={currentDifficulty}
                           seed={exerciseSeed}
                           score={score}
@@ -1009,10 +1038,11 @@ export function App() {
                           inputRef={typingInput}
                           key={roundNumber}
                           firstPlay={firstPlay}
+                          preparedQuestion={firstQuestion}
                           textOnly={textOnly}
-                          currentCue={currentMergedCue}
+                          currentCue={currentQuestion}
                           languageCode={activeTrack?.languageCode}
-                          allCues={mergedCues}
+                          allCues={quizCues}
                           difficulty={currentDifficulty}
                           seed={exerciseSeed}
                           score={score}

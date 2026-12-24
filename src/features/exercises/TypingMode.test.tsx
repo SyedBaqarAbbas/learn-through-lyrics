@@ -33,6 +33,37 @@ function answer(value: string) {
 describe('TypingMode', () => {
   beforeEach(() => useLearningStore.getState().resetProgress());
 
+  it('keeps narrow-screen mode focus on entry but focuses Next after answering', () => {
+    vi.stubGlobal('innerWidth', 390);
+    try {
+      const cue = { id: 'c1', index: 0, startMs: 0, endMs: 6000, text: 'Rain', normalizedText: 'rain' };
+      const cues = [cue, { ...cue, id: 'c2', index: 1, startMs: 6000, endMs: 12000, text: 'Wind', normalizedText: 'wind' }];
+      const mode = <button data-mode="typing" aria-pressed="true">Typing</button>;
+      const exercise = (
+        <TypingMode currentCue={cue} allCues={cues} difficulty="expert" seed={12345}
+          score={0} totalAttempts={0} correctAnswers={0}
+          onAnswerSubmit={correct => useLearningStore.getState().recordAnswer(cue.id, correct)}
+          onNextQuestion={vi.fn()} onReplayLine={vi.fn()} />
+      );
+      const { rerender } = render(<>{mode}</>);
+      const typing = screen.getByRole('button', { name: 'Typing' });
+      typing.focus();
+      rerender(<>{mode}{exercise}</>);
+      expect(typing).toHaveFocus();
+
+      input().focus();
+      answer('Rain');
+      expect(screen.getByRole('button', { name: 'Next question' })).toHaveFocus();
+
+      rerender(<>{mode}</>);
+      typing.focus();
+      rerender(<>{mode}{exercise}</>);
+      expect(typing).toHaveFocus();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it.each([
     ['Pen', true, false],
     ['Pencil', true, false],

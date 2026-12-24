@@ -255,6 +255,33 @@ it.each(['reload', 'backup'])('resumes Typing during correct feedback after each
   expect(screen.getByRole('heading', { name: 'How you solved 4 blanks' })).toBeVisible();
 });
 
+it('offers Next question after each immediate switch to Typing while playback is paused', async () => {
+  const words = ['rain', 'clouds', 'sunshine'];
+  await renderLesson(12000, words);
+  act(() => media.onReady?.(player));
+  const button = (name: string | RegExp) => screen.getByRole('button', { name });
+
+  for (const [index, word] of words.slice(0, 2).entries()) {
+    act(() => useLearningStore.getState().setCurrentTimeMs(12000 + index * 6000));
+    fireEvent.click(button(/multiple choice/i));
+    fireEvent.keyDown(window, { key: 'r' });
+    const option = button(new RegExp(`^\\d\\s*${word}$`, 'i'));
+    fireEvent.keyDown(window, { key: option.textContent!.trim()[0] });
+    fireEvent.click(button(/^typing$/i));
+
+    const next = button('Next question');
+    expect(next).toBeEnabled();
+    expect(next).toHaveFocus();
+    fireEvent.click(next);
+    expect(player.seekTo).toHaveBeenLastCalledWith(18 + index * 6);
+    expect(screen.getByText(`Question ${index + 2} of 3`)).toBeVisible();
+    expect(screen.getByRole('textbox', { name: 'Type missing word' })).toHaveFocus();
+    expect(useLearningStore.getState()).toMatchObject({
+      score: (index + 1) * 10, totalAttempts: index + 1, correctAnswers: index + 1,
+    });
+  }
+});
+
 it('holds a solved multiple choice question through feedback and clock jumps until Next Line', async () => {
   await renderLesson(12000, ['rain', 'clouds', 'sunshine']);
   act(() => media.onReady?.(player));

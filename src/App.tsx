@@ -1095,6 +1095,7 @@ export function App() {
                           totalAttempts={totalAttempts}
                           correctAnswers={correctAnswers}
                           onAnswerSubmit={handleAnswerSubmit}
+                          onNextQuestion={canAdvance ? handleNextLine : undefined}
                           onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}
                           onReplayPhrase={textOnly ? undefined : handleReplayPhrase}
                           onRestartGame={requestRestart}

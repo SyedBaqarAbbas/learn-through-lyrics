@@ -59,7 +59,22 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
   const [misses, setMisses] = useState<string[]>([]);
   const [confirming, setConfirming] = useState(false);
   const question = questions[index];
-  const nextSet = mode === 'review' ? undefined : sets[mode + 1];
+  // Replays count as rounds, so offer them only after all fresh sets are done.
+  const nextIndex = practiceRounds + 1;
+  const nextSet = sets[nextIndex];
+
+  function practiceButton(from: Mode | 'home') {
+    const inPractice = typeof from === 'number' && from > 0;
+    const repeatIndex = inPractice ? Math.min(from + 1, sets.length - 1) : 1;
+    const repeatLabel = !inPractice ? 'Repeat English practice'
+      : from === repeatIndex ? 'Repeat this set' : 'Repeat next set';
+    return (
+      <button type="button" onClick={() => start(nextSet ? nextIndex : repeatIndex)}
+        className={`rounded-xl bg-indigo-600 p-3 font-semibold hover:bg-indigo-500 ${from === 'home' ? 'block mx-auto' : 'mt-3 w-full'}`}>
+        {nextSet ? `Continue English practice · ${nextSet.length} more questions` : repeatLabel}
+      </button>
+    );
+  }
 
   useLayoutEffect(() => {
     if (!confirming) return;
@@ -145,6 +160,7 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
           </span>
         )}
       </button>
+      {result && practiceButton('home')}
       {!!result?.missed.length && (
         <button type="button" onClick={() => start('review')}
           className="block mx-auto rounded-xl bg-indigo-600 px-4 py-3 font-semibold hover:bg-indigo-500">
@@ -218,18 +234,14 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
         {question && !confirming && misses.length > 0 && (
           <StarterClue line={allQuestions.indexOf(question)} wordIndex={question.targetWordIndex} />
         )}
-        {!question && mode !== 'review' && (
-          <button type="button" onClick={() => start(nextSet ? mode + 1 : mode)}
-            className="w-full rounded-xl bg-indigo-600 p-3 font-semibold hover:bg-indigo-500">
-            {nextSet ? `Continue English practice · ${nextSet.length} more questions` : 'Repeat this set'}
-          </button>
-        )}
+        {!question && mode !== 'review' && practiceButton(mode)}
         {!question && !!result?.missed.length && (
           <button type="button" onClick={() => start('review')}
             className="mt-3 w-full rounded-xl bg-indigo-600 p-3 font-semibold hover:bg-indigo-500">
             {reviewLabel}
           </button>
         )}
+        {!question && mode === 'review' && practiceButton(mode)}
         {!question && (
           <button type="button" onClick={() => dialog.current?.close()}
             className="mt-4 rounded-xl px-4 py-3 font-semibold text-indigo-200 hover:bg-slate-800">

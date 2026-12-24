@@ -219,6 +219,53 @@ test('Home reload keeps starter review alongside a completed Typing lesson', asy
   expect(screen.getByRole('button', { name: /Try a starter lesson/ }))
     .toHaveTextContent('Starter complete · 1 corrected · 0 words to review · Reviewed');
   expect(recent).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /Continue English practice/ }));
+  expect(within(dialog).getByText('I put my ____ beside the door.')).toBeVisible();
+});
+
+test('saved review and Home continue into unused English sets until only repeats remain', async () => {
+  mockStarterStorage();
+  const more = /Continue English practice · 2 more questions/;
+  const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+  const first = await openStarter();
+  answerStarter('train');
+  click('sea');
+  answerStarter('sky');
+  click('Back to Home');
+  first.unmount();
+
+  const reopened = await starterHome();
+  click('Review missed words (1)');
+  answerStarter('sky');
+  const review = within(reopened.dialog);
+  expect(review.getByText('Review complete!')).toBeVisible();
+  fireEvent.click(review.getByRole('button', { name: more }));
+  answerStarter('bag');
+  answerStarter('map');
+  click('Back to Home');
+  expect(screen.getByRole('button', { name: more })).toBeVisible();
+  reopened.unmount();
+
+  const resumed = await starterHome();
+  click(more);
+  answerStarter('stop');
+  answerStarter('walked');
+  click('Back to Home');
+  expect(screen.queryByRole('button', { name: /Continue English practice/ })).toBeNull();
+  click('Review again');
+  answerStarter('sky');
+  const recap = within(resumed.dialog);
+  expect(recap.queryByRole('button', { name: /Continue English practice/ })).toBeNull();
+  fireEvent.click(recap.getByRole('button', { name: 'Review again' }));
+  expect(recap.getByRole('button', { name: 'sky' })).toBeVisible();
+  answerStarter('sky');
+  click('Back to Home');
+  click('Repeat English practice');
+  answerStarter('bag');
+  answerStarter('map');
+  expect(recap.queryByRole('button', { name: /Continue English practice/ })).toBeNull();
+  click('Repeat next set');
+  expect(recap.getByRole('button', { name: 'stop' })).toBeVisible();
 });
 
 test('Home preserves starter mistakes through extra practice and review until a perfect replay', async () => {
@@ -232,7 +279,7 @@ test('Home preserves starter mistakes through extra practice and review until a 
   click('sea');
   answerStarter('sky');
   expect(screen.getByText('1 of 2 correct on the first try · 1 corrected')).toBeVisible();
-  click(/Continue English practice/);
+  fireEvent.click(within(first.dialog).getByRole('button', { name: /Continue English practice/ }));
   answerStarter('bag');
   answerStarter('map');
   click('Back to Home');
@@ -280,7 +327,7 @@ test.each([false, true])('continue beginner English practice after starter (corr
   answerStarter('sky');
   expect(screen.getByText('Starter complete!')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Choose a song' })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: /Continue English practice/ }));
+  fireEvent.click(within(dialog).getByRole('button', { name: /Continue English practice/ }));
   expect(screen.getByText('I put my ____ beside the door.')).toBeVisible();
   answerStarter('bag');
   expect(start).not.toHaveTextContent('additional practice');
@@ -301,7 +348,7 @@ test('a practice-only correction survives a perfect starter replay and clears on
   const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
   answerStarter('train');
   answerStarter('sky');
-  click(/Continue English practice/);
+  fireEvent.click(within(first.dialog).getByRole('button', { name: /Continue English practice/ }));
   const options = within(screen.getByRole('button', { name: 'bag' }).parentElement!).getAllByRole('button');
   options.filter(button => button.textContent !== 'bag').slice(0, 2).forEach(button => fireEvent.click(button));
   answerStarter('bag');

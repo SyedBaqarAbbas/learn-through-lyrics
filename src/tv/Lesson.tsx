@@ -319,7 +319,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
 
   if (summary) return <main className="lesson">
     {header}
-    <QuizSummary questions={questions.length} round={round} exit={exit}
+    <QuizSummary isStarter={project!.id === starter.id} questions={questions.length} round={round} exit={exit}
       targets={targets} focusIndex={replayFocus.current}
       replay={target => {
         replayFocus.current = target.mistakeIndex;

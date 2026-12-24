@@ -1,6 +1,6 @@
 import { practiceLines } from '../features/exercises/exerciseGenerator';
 import type { VideoProject } from '../types/transcript';
-import { pendingReviews, questionIndex, restoreRounds, reviewTargets, type TvProgress } from './round';
+import { pendingReviews, questionIndex, restoreRounds, reviewTargets, type PracticeMode, type TvProgress } from './round';
 import { exerciseStatus } from '../features/persistence/home';
 
 export function tvExercise(project: VideoProject, saved: TvProgress) {
@@ -8,12 +8,28 @@ export function tvExercise(project: VideoProject, saved: TvProgress) {
   const track = project.tracks[0];
   const lines = practiceLines(track.cues);
   if (!lines.length) return;
-  const round = restoreRounds(saved, lines, project)[saved.mode];
-  const label = saved.mode === 'typing' ? 'Type' : 'Quiz';
-  if (round.drill?.active) {
-    return { unfinished: true, text: `${label} · Missed word ${round.drill.index + 1} of ${round.drill.total}` };
+  const rounds = restoreRounds(saved, lines, project);
+  const status = (mode: PracticeMode) => {
+    const round = rounds[mode];
+    const label = mode === 'typing' ? 'Type' : 'Quiz';
+    if (round.drill?.active) {
+      return { mode, unfinished: true, text: `${label} · Missed word ${round.drill.index + 1} of ${round.drill.total}` };
+    }
+    const cues = round.autoSegment ? lines : practiceLines(track.cues, false);
+    const targets = reviewTargets(round.mistakes, cues, round.webLanguage, !!round.autoSegment);
+    return { mode, ...exerciseStatus(label, questionIndex(round, cues), cues.length, round.blank,
+      pendingReviews(round, targets.length)) };
+  };
+
+  const current = status(saved.mode);
+  if (current.unfinished) return current;
+
+  // Both modes have a round even when only one has been attempted.
+  const other = saved.mode === 'typing' ? 'multiple-choice' : 'typing';
+  const round = rounds[other];
+  if (round.drill?.active || round.completedCueIds.length || round.totalAttempts || round.activeId || round.blank) {
+    const alternate = status(other);
+    if (alternate.unfinished) return alternate;
   }
-  const cues = round.autoSegment ? lines : practiceLines(track.cues, false);
-  return exerciseStatus(label, questionIndex(round, cues), cues.length, round.blank,
-    pendingReviews(round, reviewTargets(round.mistakes, cues, round.webLanguage, !!round.autoSegment).length));
+  return current;
 }

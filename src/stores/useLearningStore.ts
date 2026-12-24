@@ -16,6 +16,12 @@ export interface MistakeRecord {
   incorrectOptions: string[];
 }
 
+// Review always follows the original list of distinct misses, in order.
+export interface ReviewProgress {
+  completed: number;
+  active: boolean;
+}
+
 // A question is solved from left to right. All blanks before the active one
 // are complete, so both exercise modes can restore it from a single cursor.
 export interface PartialAnswer {
@@ -65,6 +71,7 @@ interface LearningStore {
   outcomes: BlankOutcomes;
   exerciseSeed: number;
   mistakes: MistakeRecord[];
+  review: ReviewProgress | null;
   partialAnswer: PartialAnswer | null;
 
   // Actions
@@ -84,6 +91,7 @@ interface LearningStore {
   recordCorrectBlank: () => void;
   recordAnswer: (cueId: string, isCorrect: boolean) => void;
   recordMistake: (targetWord: string, cueText: string, incorrectOption: string) => void;
+  setReview: (review: ReviewProgress) => void;
   resetProgress: () => void;
   getActiveTrack: () => SubtitleTrack | null;
   getActiveCueState: () => ActiveCueState;
@@ -112,6 +120,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
   outcomes: emptyOutcomes,
   exerciseSeed: 12345,
   mistakes: [],
+  review: null,
   partialAnswer: null,
 
   setProject: (project) => {
@@ -131,6 +140,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
       correctAnswers: 0,
       outcomes: emptyOutcomes,
       mistakes: [],
+      review: null,
       partialAnswer: null,
     });
   },
@@ -256,6 +266,8 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
     }
   },
 
+  setReview: (review) => set({ review }),
+
   resetProgress: () => {
     set({
       completedCueIds: new Set<string>(),
@@ -268,6 +280,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
       questionDifficulty: null,
       currentTimeMs: 0,
       mistakes: [],
+      review: null,
       partialAnswer: null,
     });
   },

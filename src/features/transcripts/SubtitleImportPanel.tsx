@@ -12,6 +12,7 @@ import {
 
 interface SubtitleImportPanelProps {
   youtubeUrl: string;
+  getRecordingDurationMs?: () => number | undefined;
   onTrackImported: (track: SubtitleTrack) => void | Promise<void>;
   onCancel?: () => void;
 }
@@ -33,6 +34,7 @@ const COMMON_LANGUAGES = [
 
 export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
   youtubeUrl,
+  getRecordingDurationMs,
   onTrackImported,
   onCancel,
 }) => {
@@ -72,7 +74,7 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
       }
 
       const text = await file.text();
-      const cues = parseSubtitleFile(text, file.name);
+      const cues = parseSubtitleFile(text, file.name, getRecordingDurationMs?.());
 
       const langObj = COMMON_LANGUAGES.find((l) => l.code === selectedLanguage);
       const languageName = selectedLanguage === 'other' && customLanguage.trim()
@@ -101,6 +103,8 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    // Let the learner fix and reselect the same file after a validation error.
+    e.currentTarget.value = '';
     if (file) {
       processFile(file);
     }
@@ -269,7 +273,7 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
       {error && (
         <div role="alert" className="flex items-center gap-2 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-xs">
           <AlertCircleIcon className="w-4 h-4 shrink-0" />
-          <span>{error}</span>
+          <span className="whitespace-pre-line">{error}</span>
         </div>
       )}
     </div>

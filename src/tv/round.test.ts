@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   beginDrill, finishQuestion, newRound, points, practiceTextFromWatch, questionIndex, restoreRounds,
-  revealAnswer, revealStatus, reviewTargets, submit, submitDrill,
+  revealAnswer, revealStatus, reviewTargets, selectDifficulty, submit, submitDrill,
 } from './round';
 import type { Answer, TvProgress } from './round';
 import { starter } from './starter';
@@ -14,6 +14,28 @@ const saved: TvProgress = { projectId: 'test', mode: 'multiple-choice', difficul
   completedCueIds: [cues[0].id], updatedAt: '' };
 
 describe('TV quiz rounds', () => {
+  it('keeps a partial question through level changes and relaunch until its last blank', () => {
+    const lines = ['red blue green', 'north south'].map((text, i) => ({ ...cues[i], text }));
+    const hit = { ...answer, value: 'red', target: 'red', wordIndex: 0, targets: [0, 1, 2] };
+    const partial = submit(newRound('expert'), lines, 0, { ...hit, last: false });
+    const wrong = submit(partial, lines, 0, { ...miss, target: 'blue', wordIndex: 1, targets: hit.targets });
+    const selected = selectDifficulty(selectDifficulty(wrong, 'beginner'), 'intermediate');
+    expect(selected).toEqual({ ...wrong, difficulty: 'intermediate', questionDifficulty: 'expert' });
+    const rounds = { 'multiple-choice': selected, typing: newRound() };
+    const restored = restoreRounds(structuredClone({ ...saved, rounds }), lines);
+    expect(restored).toEqual(rounds);
+    const second = submit(restored['multiple-choice'], lines, 0,
+      { ...hit, value: 'blue', target: 'blue', wordIndex: 1, last: false });
+    expect(second.questionDifficulty).toBe('expert');
+    const solved = submit(second, lines, 0, { ...hit, value: 'green', target: 'green', wordIndex: 2 });
+    const next = finishQuestion(solved, lines);
+    expect(next.questionDifficulty).toBeUndefined();
+    expect(next.targets).toBeUndefined();
+    expect(next).toMatchObject({ difficulty: 'intermediate', blank: 0, mistakes: wrong.mistakes });
+    expect(questionIndex(next, lines)).toBe(1);
+    expect(points(next)).toBe(28);
+  });
+
   it('keeps a revealed Type word and both guesses when continuing in text mode from Watch', () => {
     const first = submit(newRound(), cues, 0, miss);
     const second = submit(first, cues, 0, { ...miss, value: 'bus' });

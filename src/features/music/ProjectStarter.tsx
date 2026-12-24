@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link2, Search } from 'lucide-react';
 import type { SubtitleTrack, VideoProject } from '../../types/transcript';
 import { YouTubeUrlForm } from '../video/YouTubeUrlForm';
+import { useRecordingChecks } from './useRecordingChecks';
 import { MusicSearch, SearchInstead } from './MusicSearch';
 
 const apiUrl = import.meta.env.VITE_MUSIC_API_URL?.replace(/\/+$/, '') || (import.meta.env.DEV ? '/api/music' : '');
@@ -9,11 +10,13 @@ const apiUrl = import.meta.env.VITE_MUSIC_API_URL?.replace(/\/+$/, '') || (impor
 export type ProjectVideo = Pick<VideoProject, 'youtubeVideoId' | 'youtubeUrl' | 'title'> & { durationMs?: number };
 
 interface ProjectStarterProps {
+  projects: VideoProject[];
   onImport: (video: ProjectVideo) => void;
   onCreate: (video: ProjectVideo, track: SubtitleTrack) => Promise<void>;
 }
 
-export function ProjectStarter({ onImport, onCreate }: ProjectStarterProps) {
+export function ProjectStarter({ projects, onImport, onCreate }: ProjectStarterProps) {
+  const checks = useRecordingChecks();
   const [searching, setSearching] = useState(Boolean(apiUrl));
   // Keep the original link, including any timestamps, across mode changes.
   const [url, setUrl] = useState('');
@@ -41,6 +44,8 @@ export function ProjectStarter({ onImport, onCreate }: ProjectStarterProps) {
       <div className="pt-2">
         {searching ? (
           <MusicSearch
+            checks={checks}
+            projects={projects}
             apiUrl={apiUrl}
             autoFocus={!!url}
             onLinkChange={setUrl}

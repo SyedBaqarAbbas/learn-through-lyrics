@@ -3,20 +3,24 @@ import { generateMultipleChoiceQuestion } from '../features/exercises/exerciseGe
 import { normalizeText } from '../features/transcripts/subtitleParser';
 import type { PracticeCue } from '../features/exercises/mergeShortCues';
 import { revealStatus, type Answer, type PracticeMode, type Round } from './round';
+import { preferredTargets, wordKey } from './targets';
 
 interface QuizProps {
   index: number;
   cues: PracticeCue[];
   mode: PracticeMode;
   round: Round;
+  retryWord?: number;
   available: boolean;
   onReveal: () => void;
   onAnswer: (answer: Answer) => void;
 }
 
-export function Quiz({ index, cues, mode, round, available, onReveal, onAnswer }: QuizProps) {
+export function Quiz({ index, cues, mode, round, retryWord, available, onReveal, onAnswer }: QuizProps) {
   const cue = cues[index];
-  const { blank, rejected, solved, difficulty, seed } = round;
+  const { blank, difficulty, seed } = round;
+  const drill = round.drill?.active ? round.drill : undefined;
+  const { rejected, solved } = drill ?? round;
   const [typed, setTyped] = useState('');
   const [hint, setHint] = useState(false);
   const reveal = mode === 'typing' && revealStatus(round);
@@ -24,9 +28,14 @@ export function Quiz({ index, cues, mode, round, available, onReveal, onAnswer }
   const panel = useRef<HTMLElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const gap = useRef<HTMLElement>(null);
-  const question = useMemo(() => generateMultipleChoiceQuestion(cue, cues, difficulty,
-    seed + cue.startMs * 155), [cue, cues, difficulty, seed]);
-  const item = question?.items[blank];
+  const question = useMemo(() => {
+    const questionSeed = seed + cue.startMs * 155;
+    const preferredIndices = retryWord === undefined ? preferredTargets(cue, round, questionSeed) : [retryWord];
+    return generateMultipleChoiceQuestion({ ...cue, preferredIndices }, cues,
+      retryWord === undefined ? difficulty : 'beginner', questionSeed);
+  }, [cue, cues, difficulty, seed, round, retryWord]);
+  const item = retryWord === undefined ? question?.items[blank]
+    : question?.items.find(candidate => candidate.wordIndex === retryWord);
 
   useEffect(() => {
     if (!available || solved) return;
@@ -42,12 +51,14 @@ export function Quiz({ index, cues, mode, round, available, onReveal, onAnswer }
   }, [blank, rejected, available, solved, mode, revealed]);
   if (!question || !item) return null;
 
+  const hidden = new Set(solved ? [] : question.items.slice(drill ? 0 : blank).map(item => wordKey(item.targetWord)));
+
   function answer(choice: string) {
     const value = choice.trim();
     if (!available || solved || !item || !question || !value || rejected.includes(value)) return;
     const correct = normalizeText(value) === normalizeText(item.targetWord);
     onAnswer({ value, target: item.targetWord, wordIndex: item.wordIndex,
-      correct, last: blank + 1 === question.items.length });
+      targets: Array.from(question.targetIndices), correct, last: !!drill || blank + 1 === question.items.length });
     if (correct) {
       setTyped('');
       setHint(false);
@@ -56,13 +67,15 @@ export function Quiz({ index, cues, mode, round, available, onReveal, onAnswer }
 
   const gapText = revealed ? item.targetWord : (hint ? item.targetWord[0] : '') + '____';
   return <section className="exercise" ref={panel}>
-    <span className="eyebrow">Question {index + 1}/{cues.length}
+    {drill ? <span className="eyebrow">Missed word {drill.index + 1} of {drill.total}</span>
+    : <span className="eyebrow">Question {index + 1}/{cues.length}
       {cue.sourceCount > 1 && ' · ' + cue.sourceCount + ' lines'}
-      {' · Blank ' + (blank + 1) + '/' + question.items.length}</span>
+      {' · Blank ' + (blank + 1) + '/' + question.items.length}</span>}
     <h2 dir="auto" className={cue.text.length > 85 ? 'long' : ''}>
-      {cue.text.trim().split(/\s+/).map((word, i) => <span key={i}>
+      {question.words.map((word, i) => <span key={i}>
         {i === item.wordIndex ? <strong ref={gap}>{solved ? word : gapText}</strong>
-          : i > item.wordIndex && question.targetIndices.has(i) ? '____' : word}{' '}
+          : !drill && i > item.wordIndex && question.targetIndices.has(i) ? '____'
+          : hidden.has(wordKey(word)) ? '…' : word}{' '}
       </span>)}
     </h2>
     <span role="status" className="eyebrow">

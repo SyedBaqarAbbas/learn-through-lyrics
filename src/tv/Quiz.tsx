@@ -91,7 +91,8 @@ export function Quiz({ isStarter, index, cues, mode, round, retryWord, available
   const guidance = mode === 'typing' && hint && !revealed && !solved
     ? <small id="word-guidance">Enter the whole word, including “{item.targetWord[0]}”.</small>
     : null;
-  return <section className="exercise" ref={panel}>
+  const starterQuiz = isStarter && mode === 'multiple-choice';
+  return <section className={starterQuiz ? 'exercise starter-quiz' : 'exercise'} ref={panel}>
     {drill ? <span className="eyebrow">Missed word {drill.index + 1} of {drill.total}</span>
     : <span className="eyebrow">Question {index + 1}/{cues.length}
       {' · Blank ' + (blank + 1) + '/' + question.items.length}</span>}
@@ -146,7 +147,7 @@ export function Quiz({ isStarter, index, cues, mode, round, retryWord, available
         if (!drill && !round.assisted) onAssist?.();
       }}>Letters</button>
     </form>}
-    {isStarter && mode === 'multiple-choice' && !disabled && rejected.length > 0 &&
+    {starterQuiz && !disabled && rejected.length > 0 &&
       <StarterClue line={index} wordIndex={item.wordIndex} />}
     {!drill && <small className="scoring-rule">{scoringRule}</small>}
   </section>;

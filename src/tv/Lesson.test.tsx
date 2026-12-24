@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { saveProgress } from '../features/persistence/db';
 import { parseCsv } from '../features/transcripts/subtitleParser';
 import { useLearningStore } from '../stores/useLearningStore';
+import { handleRemote } from './remote';
 import { Lesson } from './Lesson';
 import { usePlayback } from './usePlayback';
 import type { TvProgress } from './round';
@@ -35,6 +36,50 @@ function open(id: string, saved?: TvProgress) {
 
 const latest = () => structuredClone(vi.mocked(saveProgress).mock.calls.at(-1)![0]) as TvProgress;
 const button = (name: string) => screen.getByRole('button', { name });
+
+function press(key: string) {
+  handleRemote(new KeyboardEvent('keydown', { key, cancelable: true }));
+}
+
+it('returns Up from either first-row answer to Quiz without switching modes', () => {
+  const view = open('quiz-navigation');
+  const progress = latest();
+  const answers = view.container.querySelector('.choices')!.querySelectorAll('button');
+  expect(answers).toHaveLength(2);
+  for (const answer of answers) {
+    answer.focus();
+    expect(answer).toHaveFocus();
+    press('ArrowUp');
+    expect(button('Quiz')).toHaveFocus();
+    press('ArrowLeft');
+    expect(button('Karaoke')).toHaveFocus();
+    press('ArrowRight');
+    press('ArrowRight');
+    expect(button('Type')).toHaveFocus();
+    expect(button('Quiz')).toHaveAttribute('aria-pressed', 'true');
+    expect(latest()).toEqual(progress);
+  }
+  view.unmount();
+});
+
+it('returns Up from Missing word to Type with the draft and attempt intact', () => {
+  const view = open('type-navigation');
+  fireEvent.click(button('Type'));
+  fireEvent.play(view.audio);
+  const input = screen.getByPlaceholderText('Missing word');
+  fireEvent.change(input, { target: { value: 'green' } });
+  fireEvent.click(button('Check'));
+  fireEvent.change(input, { target: { value: 're' } });
+  const progress = latest();
+  expect(progress.totalAttempts).toBe(1);
+  input.focus();
+  press('ArrowUp');
+  expect(button('Type')).toHaveFocus();
+  expect(button('Type')).toHaveAttribute('aria-pressed', 'true');
+  expect(input).toHaveValue('re');
+  expect(latest()).toEqual(progress);
+  view.unmount();
+});
 
 it('keeps each lesson speed with its quiz attempt when reopened', () => {
   const first = open('first');

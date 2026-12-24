@@ -241,6 +241,23 @@ test('Home prioritizes the last unfinished attempt across tracks of one video', 
   expect(useLearningStore.getState().project?.id).toBe('recent');
 });
 
+test.each([
+  ['2026-01-03', 'done.csv'],
+  ['2026-01-01', 'recent.csv'],
+])('Home ranks a review saved on %s alongside unfinished quizzes', async (updatedAt, expected) => {
+  library();
+  const read = vi.mocked(getProgress).getMockImplementation()!;
+  vi.mocked(getProgress).mockImplementation(async id => {
+    const saved = await read(id);
+    return saved && id === 'done'
+      ? { ...saved, updatedAt, review: { active: true, completed: 0 } }
+      : saved;
+  });
+  render(<App/>);
+  expect(await screen.findByRole('button', { name: /^Continue/ })).toHaveTextContent(expected);
+  expect(screen.getAllByText(/Review · Missed word 1 of 1/)).toHaveLength(expected === 'done.csv' ? 2 : 1);
+});
+
 test('TV focuses Continue and resumes the right track via the remote', async () => {
   library();
   render(<TvApp/>);

@@ -26,6 +26,7 @@ export interface Round {
   // Pin the generated blanks until this question ends, including across reloads.
   questionDifficulty?: DifficultyLevel;
   seed: number;
+  autoSegment?: boolean;
   webLanguage?: string;
   draft?: string;
   hinted?: boolean;
@@ -54,7 +55,7 @@ export type Rounds = Record<PracticeMode, Round>;
 export type TvProgress = SavedProjectProgress & { rounds?: Rounds };
 
 export function newRound(difficulty: DifficultyLevel = 'beginner', seed = 12345): Round {
-  return { difficulty, seed, blank: 0, rejected: [], solved: false, completedCueIds: [],
+  return { autoSegment: true, difficulty, seed, blank: 0, rejected: [], solved: false, completedCueIds: [],
     score: 0, correctAnswers: 0, totalAttempts: 0, mistakes: [], textOnly: false };
 }
 
@@ -92,7 +93,7 @@ export interface ReviewTarget {
   wordIndex: number;
 }
 
-export function reviewTargets(mistakes: Miss[], cues: SubtitleCue[], languageCode?: string): ReviewTarget[] {
+export function reviewTargets(mistakes: Miss[], cues: SubtitleCue[], languageCode?: string, autoSegment = true): ReviewTarget[] {
   if (!mistakes.length) return [];
   const byId = new Map(cues.map((cue, i) => [cue.id, i]));
   // Older saves only identified the line by its text. Don't guess which
@@ -103,7 +104,7 @@ export function reviewTargets(mistakes: Miss[], cues: SubtitleCue[], languageCod
   mistakes.forEach(({ cueId, cueText, wordIndex, targetWord }, mistakeIndex) => {
     const index = cueId ? byId.get(cueId) : byText.get(cueText);
     if (index === undefined || cues[index]?.text !== cueText) return;
-    const words = quizWords(cueText, languageCode).map(cleanTargetWord);
+    const words = quizWords(cueText, languageCode, autoSegment).map(cleanTargetWord);
     const word = wordIndex ?? words.indexOf(targetWord);
     if (words[word] !== targetWord || (wordIndex === undefined && words.lastIndexOf(targetWord) !== word)) return;
     targets.push({ mistakeIndex, questionIndex: index, wordIndex: word });
@@ -135,6 +136,7 @@ export function restoreRounds(saved: TvProgress | undefined, cues: SubtitleCue[]
   // Watch or Karaoke the original practice mode was never recorded.
   const mode = saved.mode === 'typing' ? 'typing' : 'multiple-choice';
   const round = newRound(saved.difficulty as DifficultyLevel);
+  round.autoSegment = false;
   const done = new Set(saved.completedCueIds);
   const ids = new Set(cues.map(c => c.id));
   const parts = new Set(saved.completedCueIds.flatMap(id => ids.has(id) ? [] : id.split('+')));

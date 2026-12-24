@@ -127,3 +127,20 @@ it('moves a two-choice retry only when it would repeat the original position', (
   expect(item.options).toEqual(['north', 'south']);
   expect(retryOptions({ options: ['north'], correctOptionIndex: 0 })).toEqual(['north']);
 });
+
+it('matches tagged Japanese boundaries and preserves mixed caption separators and timing', () => {
+  const text = 'Check-in  「今日は晴れです」  ！';
+  const cue = { id: 'day', index: 0, startMs: 200, endMs: 350, text, normalizedText: '' };
+  const quiz = (tag?: string) => {
+    const cues = prepareQuizCues([cue], undefined, tag);
+    expect(cues).toMatchObject([{ id: cue.id, startMs: 200, endMs: 350, text }]);
+    return generateMultipleChoiceQuestion(cues[0], cues, 'expert', 1, tag)!;
+  };
+  const tagged = quiz('ja');
+  expect(tagged.words[0]).toBe('Check-in');
+  expect(tagged.words.length).toBeGreaterThan(2);
+  expect(tagged.maskedText).toMatch(/^____  「_+」  ！$/);
+  expect(quiz('und')).toEqual(tagged);
+  expect(quiz()).toEqual(tagged);
+  expect(exercise("Don't re-enter today!").map(item => item.targetWord)).toEqual(["Don't", 're-enter', 'today']);
+});

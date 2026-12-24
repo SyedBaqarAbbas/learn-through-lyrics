@@ -241,3 +241,14 @@ test('simultaneous cues start in order and resume on the correct unfinished ID',
   await expect(question(page)).toContainText('Question 2/2');
   await expect(page.getByText('10 pts')).toBeVisible();
 });
+
+test('untagged TV quiz grades each word and keeps the next short cue separate', async ({ page }) => {
+  await quiz(page, 'Start,Duration,Text\n0,6,今天，明天！\n6,0.3,好');
+  for (let i = 0; i < 3; i++) await level(page).click();
+  await expect(question(page)).toHaveText('Question 1/2 · Blank 1/2');
+  await expect(page.locator('.exercise h2')).toHaveText('____，____！');
+  await button(page, '今天').click();
+  await expect(question(page)).toHaveText('Question 1/2 · Blank 2/2');
+  await expect(page.locator('.exercise h2')).toHaveText('今天，____！');
+  await expect(button(page, '明天')).toBeEnabled();
+});

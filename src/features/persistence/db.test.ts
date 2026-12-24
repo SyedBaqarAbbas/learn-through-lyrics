@@ -27,6 +27,27 @@ describe('Project Persistence & JSON Export/Import', () => {
     ],
   };
 
+  it('keeps saved whitespace targets until restart, then persists script detection', () => {
+    const project = structuredClone(dummyProject);
+    const track = project.tracks[0];
+    track.languageCode = 'und';
+    track.cues[0].text = '今天阳光很好 next';
+    openLesson(project);
+    const partialAnswer = { cueId: 'c1', activeBlankIndex: 1, disabledOptions: [], draft: 'ne' };
+    openLesson(project, { ...captureProgress()!, mode: 'typing', difficulty: 'expert', partialAnswer,
+      quizVersion: 4, autoSegment: undefined });
+    function targets() {
+      const { autoSegment } = useLearningStore.getState();
+      const cues = prepareQuizCues(track.cues, project.title, track.languageCode, autoSegment);
+      return generateMultipleChoiceQuestion(cues[0], cues, 'expert', 1, track.languageCode)!.words;
+    }
+    expect(targets()).toEqual(['今天阳光很好', 'next']);
+    expect(captureProgress()?.partialAnswer).toMatchObject(partialAnswer);
+    useLearningStore.getState().resetProgress();
+    openLesson(project, captureProgress());
+    expect(targets()[0]).toBe('今天');
+  });
+
   it('exports project to valid JSON string', () => {
     const jsonStr = exportProjectToJson(dummyProject);
     expect(jsonStr).toContain('test-proj-1');

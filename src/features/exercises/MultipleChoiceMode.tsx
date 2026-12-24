@@ -185,7 +185,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
         </div>
 
         {/* Masked Sentence with Progressive Karaoke & Multi-Blank Rendering */}
-        <p className="text-xl sm:text-2xl wrap-anywhere font-extrabold text-slate-100 leading-relaxed tracking-wide">
+        <p className="whitespace-pre-wrap text-xl sm:text-2xl wrap-anywhere font-extrabold text-slate-100 leading-relaxed tracking-wide">
           {separators[0]}
           {words.map((word, idx) => {
             const isTarget = question.targetIndices.has(idx);

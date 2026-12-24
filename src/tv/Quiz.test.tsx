@@ -352,3 +352,42 @@ it('moves the missed starter answer once and keeps the quiz result after retry',
   const done = finishQuestion(submitDrill(rejected, guess('put')), cues);
   expect(done).toMatchObject({ ...saved, drill: { active: false, index: 1 } });
 });
+
+it('grades the same untagged TV word after a miss and finds it again for review', () => {
+  const cues = lesson(['今天阳光很好！', '好'], 300);
+  const round = newRound('expert');
+  const onAnswer = vi.fn<(answer: Answer) => void>();
+  const props = { cues, index: 0, mode: 'multiple-choice' as const, available: true, onAnswer, onReveal: vi.fn() };
+  const view = render(<Quiz {...props} round={round} />);
+  fireEvent.click(screen.getByRole('button', { name: '阳光' }));
+  const missed = submit(round, cues, 0, onAnswer.mock.calls[0][0]);
+  view.rerender(<Quiz {...props} round={missed} />);
+  expect(reviewTargets(missed.mistakes, cues)).toEqual([{ mistakeIndex: 0, questionIndex: 0, wordIndex: 0 }]);
+  fireEvent.click(screen.getByRole('button', { name: '今天' }));
+  expect(onAnswer.mock.calls[1][0]).toMatchObject({ target: '今天', correct: true, last: false });
+});
+
+it('labels an untagged TV phrase when segmentation is unavailable', () => {
+  vi.stubGlobal('Intl', Object.create(Intl, { Segmenter: { value: undefined } }));
+  try {
+    const cues = lesson(['「今天阳光很好！」']);
+    render(<Quiz cues={cues} index={0} round={newRound()} mode="typing"
+      available onAnswer={vi.fn()} onReveal={vi.fn()} />);
+    expect(screen.getByRole('heading').textContent).toBe('「____！」');
+    expect(screen.getByPlaceholderText('Whole phrase')).toBeVisible();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('resumes the second whitespace blank of an older untagged TV attempt', () => {
+  const cues = lesson(['今天阳光很好 next']);
+  const saved = { ...newRound('expert'), autoSegment: undefined, blank: 1, draft: 'ne', targets: [0, 1] };
+  const onAnswer = vi.fn();
+  render(<Quiz cues={cues} index={0} round={saved} mode="typing"
+    available onAnswer={onAnswer} onReveal={vi.fn()} />);
+  expect(screen.getByRole('heading').textContent).toBe('今天阳光很好 ____');
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'next' } });
+  fireEvent.click(screen.getByText('Check'));
+  expect(onAnswer).toHaveBeenCalledWith(expect.objectContaining({ correct: true, last: true }));
+});

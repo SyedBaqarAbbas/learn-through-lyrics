@@ -95,6 +95,7 @@ export function App() {
     partialAnswer,
     totalAttempts,
     correctAnswers,
+    autoSegment,
     exerciseSeed,
     exerciseLockedCueId,
     setProject,
@@ -304,7 +305,7 @@ export function App() {
   const nextCue = silent && !cueState.currentCue ? activeTrack?.cues[1] ?? null : cueState.nextCue;
   const previousCue = cueState.previousCue;
   const exercise = mode === 'multiple-choice' || mode === 'typing';
-  const quizCues = useMemo(() => prepareQuizCues(activeTrack?.cues ?? [], project?.title, activeTrack?.languageCode), [activeTrack, project?.title]);
+  const quizCues = useMemo(() => prepareQuizCues(activeTrack?.cues ?? [], project?.title, activeTrack?.languageCode, autoSegment), [activeTrack, project?.title, autoSegment]);
 
   // Only a completed answer can move the stop point. Clock jumps, replay
   // lead-in and switching out of Watch must never replace an open question.

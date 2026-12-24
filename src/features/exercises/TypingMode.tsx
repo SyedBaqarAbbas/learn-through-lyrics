@@ -4,7 +4,7 @@ import { useLearningStore, type DifficultyLevel } from '../../stores/useLearning
 import { QuizStart } from './QuizStart';
 import { QuizScore } from './QuizScore';
 import { GameCompletionSummary } from './GameCompletionSummary';
-import { generateMultipleChoiceQuestion, type MultipleChoiceBlank } from './exerciseGenerator';
+import { cleanTargetWord, generateMultipleChoiceQuestion, type MultipleChoiceBlank } from './exerciseGenerator';
 import { normalizeText } from '../transcripts/subtitleParser';
 import { RotateCcwIcon, CheckIcon, AlertCircleIcon, ArrowRightIcon } from '../../components/icons';
 
@@ -32,6 +32,7 @@ function spellingMissIndex(target: string, guess: string) {
 }
 
 interface TypingModeProps {
+  recall?: boolean;
   firstPlay?: boolean;
   preparedQuestion?: MultipleChoiceBlank;
   inputRef?: React.RefObject<HTMLInputElement | null>;
@@ -52,6 +53,7 @@ interface TypingModeProps {
 }
 
 export const TypingMode: React.FC<TypingModeProps> = ({
+  recall,
   firstPlay,
   preparedQuestion,
   inputRef: externalInputRef,
@@ -91,7 +93,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   const attempts = partial?.typingAttempts ?? 0;
   const revealed = partial?.revealed;
   const activeItem = question?.items[activeBlankIndex];
-  const showHint = !isAnswered && difficulty !== 'expert' && (difficulty === 'beginner' || attempts > 0);
+  const showHint = !isAnswered && difficulty !== 'expert' && ((!recall && difficulty === 'beginner') || attempts > 0);
 
   // A beginner can see a hint and switch modes before submitting anything.
   useEffect(() => {
@@ -237,6 +239,9 @@ export const TypingMode: React.FC<TypingModeProps> = ({
           {question.words.map((word, index) => {
             const solved = isAnswered || index < activeItem.wordIndex;
             const active = index === activeItem.wordIndex;
+            // A repeated word elsewhere in the prompt would give away the recall answer.
+            const copy = recall && !active && !isAnswered &&
+              normalizeText(cleanTargetWord(word)) === normalizeText(targetWord);
             return (
               <React.Fragment key={index}>
                 {question.separators[index]}
@@ -248,9 +253,9 @@ export const TypingMode: React.FC<TypingModeProps> = ({
                       ? 'bg-amber-500/20 text-amber-300 border-amber-500/70 decoration-amber-400'
                       : 'bg-slate-950 text-slate-500 border-slate-700 decoration-slate-700'
                   }`}>
-                    {solved ? word : '____'}
+                    {solved && !copy ? word : '____'}
                   </span>
-                ) : word}
+                ) : copy ? '…' : word}
               </React.Fragment>
             );
           })}

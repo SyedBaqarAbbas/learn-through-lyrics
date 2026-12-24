@@ -132,7 +132,10 @@ test('returning from other modes or a reload restores the exact question and rej
 });
 
 test('finishing Type never completes Quiz, even after closing the lesson', async ({ page }) => {
-  await quiz(page, 'Start,Duration,Text\n0,6,rain');
+  await mockTvPlayer(page);
+  await openTvLesson(page, 'Start,Duration,Text\n0,6,rain');
+  await button(page, 'Quiz').click();
+  await expect(page.getByPlaceholder('Missing word')).toBeFocused();
   await button(page, 'Type').click();
   await finishClip(page);
   const input = page.getByPlaceholder('Missing word');
@@ -143,7 +146,9 @@ test('finishing Type never completes Quiz, even after closing the lesson', async
   await page.locator('.project').click();
   await expect(page.locator('.summary')).toBeVisible();
   await button(page, 'Quiz').click();
-  await expect(button(page, 'rain')).toBeEnabled();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('');
+  await expect(button(page, 'rain')).toHaveCount(0);
   await expect(page.getByText('0 pts')).toBeVisible();
   await button(page, 'Type').click();
   await expect(page.locator('.summary')).toBeVisible();

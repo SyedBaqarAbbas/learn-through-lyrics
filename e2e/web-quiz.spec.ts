@@ -215,10 +215,14 @@ test('number keys answer outside the dialog and Next Line releases the pause', a
 test('a single-question replay starts unsolved', async ({ page }) => {
   await lesson(page, '0,6,sun');
   await quiz(page);
-  await option(page, 'sun').click();
+  const input = page.getByRole('textbox', { name: /type missing word/i });
+  await expect(option(page, 'sun')).toHaveCount(0);
+  await input.fill('sun');
+  await input.press('Enter');
   await page.getByRole('button', { name: /play again/i }).click();
   await page.getByRole('button', { name: 'Confirm & Restart' }).click();
-  await expect(option(page, 'sun')).toBeEnabled();
+  await expect(input).toBeEnabled();
+  await expect(input).toHaveValue('');
 });
 
 test('repeat stays on the selected line across clock jumps and clears on navigation or quiz entry', async ({ page }) => {
@@ -347,3 +351,24 @@ test.describe('phone quiz navigation', () => {
     await expect(page.getByText('Words to Revise (0)')).toBeVisible();
   });
 });
+
+for (const lines of [['Hola'], ['Hola', 'Hola'], ['¡Hola!', 'HOLA.']]) {
+  test('offline recall ignores number shortcuts for ' + lines.join(' / '), async ({ page }) => {
+    await page.route('https://**/*', route => route.abort());
+    await lesson(page, lines.map((word, i) => i + ',1,' + word).join('\n'));
+    await page.getByRole('button', { name: 'No video' }).click();
+    await quiz(page);
+    const input = page.getByRole('textbox', { name: /type missing word/i });
+    for (const i of lines.keys()) {
+      await expect(input).toHaveValue('');
+      await expect(page.getByRole('button', { name: /^[1-4] / })).toHaveCount(0);
+      await input.blur();
+      await page.keyboard.press('1');
+      await expect(page.getByText('Question ' + (i + 1) + ' of ' + lines.length, { exact: true })).toBeVisible();
+      await expect(page.getByText('Score: ' + i * 10, { exact: true })).toBeVisible();
+      await input.fill('hola');
+      await page.getByRole('button', { name: 'Submit', exact: true }).click();
+    }
+    await expect(page.getByText('Final Score').locator('..')).toHaveText('Final Score' + lines.length * 10);
+  });
+}

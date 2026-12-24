@@ -154,8 +154,7 @@ export function getDistractorCount(): number {
   return 3;
 }
 
-// Small lessons may have fewer than four distinct words in the target script.
-// Use these only after exhausting the transcript, never as a competing word list.
+// Script matches narrow lesson vocabulary. Word banks only decode historical saves.
 const latin = /\p{Script=Latin}/u;
 const alternatives: [RegExp, string[]][] = [
   // Latin script alone doesn't identify the language. Use only lesson words.
@@ -178,7 +177,9 @@ const alternatives: [RegExp, string[]][] = [
 // Only replay this bank to decode saved option indices from before quiz version 3.
 const legacyLatinBank = ['love', 'time', 'know', 'sound', 'think', 'come', 'light'];
 
-function distractorsFor(target: string, vocabulary: string[], random: () => number, legacy: boolean): string[] {
+type ChoiceLayout = 'current' | 'version3' | 'legacy';
+
+function distractorsFor(target: string, vocabulary: string[], random: () => number, layout: ChoiceLayout): string[] {
   const family = alternatives.find(([script]) => script.test(target));
   const seen = new Set([normalizeText(target)]);
   const similar: string[] = [];
@@ -194,9 +195,9 @@ function distractorsFor(target: string, vocabulary: string[], random: () => numb
     if (family ? !family[0].test(word) : alternatives.some(([script]) => script.test(word))) continue;
     add(word, Math.abs(word.length - target.length) <= 4 ? similar : other);
   }
-  if (similar.length + other.length < getDistractorCount()) {
+  if (layout !== 'current' && similar.length + other.length < getDistractorCount()) {
     if (family) {
-      const bank = legacy && family[0] === latin ? legacyLatinBank : family[1];
+      const bank = layout === 'legacy' && family[0] === latin ? legacyLatinBank : family[1];
       for (const word of bank) add(word, fallback);
     } else {
       // For a rare script without a word bank, use spelling variants in that script.
@@ -303,7 +304,7 @@ export function generateMultipleChoiceQuestion(
   difficulty: DifficultyLevel,
   seed: number = LEGACY_EXERCISE_SEED,
   languageCode?: string,
-  layout: 'current' | 'legacy' = 'current',
+  layout: ChoiceLayout = 'current',
 ): MultipleChoiceBlank | null {
   if (!cue || !cue.text.trim()) return null;
 
@@ -346,7 +347,7 @@ export function generateMultipleChoiceQuestion(
   for (const wordIdx of selectedIndices) {
     const rawWord = rawWords[wordIdx];
     const targetWord = cleanTargetWord(rawWord);
-    const options = [targetWord, ...distractorsFor(targetWord, allVocab, prng, layout === 'legacy')];
+    const options = [targetWord, ...distractorsFor(targetWord, allVocab, prng, layout)];
     // Fisher-Yates shuffle
     for (let i = options.length - 1; i > 0; i--) {
       const j = Math.floor(prng() * (i + 1));

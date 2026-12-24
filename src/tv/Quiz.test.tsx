@@ -101,13 +101,17 @@ it('hides a previously solved copy until the final Expert blank is answered', ()
   const answer = vi.fn<(answer: Answer) => void>();
   const props = { cues, index: 0, mode: 'multiple-choice' as const, available: true, onReveal: vi.fn(), onAnswer: answer };
   const view = render(<Quiz {...props} round={round}/>);
-  expect(screen.getAllByRole('button')).toHaveLength(1);
-  fireEvent.click(screen.getByRole('button', { name: 'Plan' }));
+  expect(screen.queryByRole('button', { name: /plan/i })).toBeNull();
+  const input = screen.getByRole('textbox');
+  fireEvent.change(input, { target: { value: 'Plan' } });
+  fireEvent.click(screen.getByText('Check'));
   const partial = submit(round, cues, 0, answer.mock.calls[0][0]);
   view.rerender(<Quiz {...props} round={partial}/>);
   expect(screen.getByText(/Blank 2\/2/)).toBeVisible();
   expect(screen.getByRole('heading')).not.toHaveTextContent(/plan/i);
-  fireEvent.click(screen.getByRole('button', { name: 'plan' }));
+  expect(input).toHaveValue('');
+  fireEvent.change(input, { target: { value: 'plan' } });
+  fireEvent.click(screen.getByText('Check'));
   const solved = submit(partial, cues, 0, answer.mock.calls[1][0]);
   view.rerender(<Quiz {...props} round={solved}/>);
   expect(screen.getByRole('heading')).toHaveTextContent('Plan plan!');
@@ -352,3 +356,18 @@ it('moves the missed starter answer once and keeps the quiz result after retry',
   const done = finishQuestion(submitDrill(rejected, guess('put')), cues);
   expect(done).toMatchObject({ ...saved, drill: { active: false, index: 1 } });
 });
+
+it.each([['Hola'], ['Hola', 'Hola'], ['¡Hola!', 'HOLA.'], ['안녕', 'Hola']])(
+  'focuses recall without a distinct choice for %s', (...lines) => {
+    const onAnswer = vi.fn();
+    render(<Quiz cues={lesson(lines)} index={0} round={newRound()} mode="multiple-choice"
+      available onReveal={vi.fn()} onAnswer={onAnswer}/>);
+    const input = screen.getByRole('textbox');
+    expect(input).toHaveFocus();
+    fireEvent.click(screen.getByText('Check'));
+    expect(onAnswer).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: lines[0] } });
+    fireEvent.click(screen.getByText('Check'));
+    expect(onAnswer).toHaveBeenCalledWith(expect.objectContaining({ correct: true, last: true }));
+  },
+);

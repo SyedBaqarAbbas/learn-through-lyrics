@@ -221,3 +221,20 @@ describe('Multiple Choice Exercises', () => {
     expect(words).toContain("don't");
   });
 });
+
+it.each([['Hola'], ['Hola', 'Hola'], ['¡Hola!', 'HOLA.'], ['안녕', 'Hola']])(
+  'requires recall without a distinct choice for %s', (...lines) => {
+    useLearningStore.getState().resetProgress();
+    const cues = prepareQuizCues(parseCsv('Start,Duration,Text\n' + lines.map((text, i) => i + ',1,' + text).join('\n')));
+    const submit = vi.fn();
+    render(<MultipleChoiceMode currentCue={cues[0]} allCues={cues} difficulty="beginner"
+      seed={12345} score={0} totalAttempts={0} correctAnswers={0}
+      onAnswerSubmit={submit} onReplayLine={vi.fn()} />);
+    fireEvent.keyDown(window, { key: '1' });
+    expect(submit).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /^\d/ })).toBeNull();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: lines[0] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(submit).toHaveBeenCalledWith(true);
+  },
+);

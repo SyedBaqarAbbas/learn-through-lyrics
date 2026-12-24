@@ -279,3 +279,21 @@ it.each([true, false])('labels only mixed offline results after switching modes 
   if (typed) expect(mixed).toBeVisible();
   else expect(mixed).toBeNull();
 });
+
+it('requires a separate recall submission for each identical offline subtitle', async () => {
+  await renderLesson(0, ['Hola', 'Hola']);
+  const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+  click('No video');
+  click(/multiple choice/i);
+  for (const i of [0, 1]) {
+    fireEvent.keyDown(window, { key: '1' });
+    expect(screen.getByText(`Question ${i + 1} of 2`)).toBeVisible();
+    expect(useLearningStore.getState()).toMatchObject({ score: i * 10, totalAttempts: i });
+    const input = screen.getByRole('textbox', { name: 'Type missing word' });
+    expect(input).toHaveValue('');
+    fireEvent.change(input, { target: { value: 'hola' } });
+    click('Submit');
+  }
+  expect(screen.getByText('Final Score').parentElement).toHaveTextContent('20');
+  expect(useLearningStore.getState().completedCueIds).toEqual(new Set(['line-0', 'line-1']));
+});

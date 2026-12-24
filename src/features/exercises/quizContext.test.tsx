@@ -22,8 +22,8 @@ for (const Mode of [TypingMode, MultipleChoiceMode]) {
       return submit;
     }
 
-    function solve(answer: string) {
-      if (Mode === TypingMode) {
+    function solve(answer: string, typing = Mode === TypingMode) {
+      if (typing) {
         fireEvent.change(screen.getByRole('textbox'), { target: { value: answer } });
         fireEvent.click(screen.getByRole('button', { name: /submit/i }));
       } else {
@@ -53,7 +53,7 @@ for (const Mode of [TypingMode, MultipleChoiceMode]) {
         solve('错');
         expect(screen.getByText(/Starts with/)).toHaveTextContent('Starts with 好 (1 character)');
       }
-      solve('好');
+      solve('好', true);
       expect(submit).toHaveBeenCalledWith(true);
     });
 
@@ -77,8 +77,8 @@ for (const Mode of [TypingMode, MultipleChoiceMode]) {
     it('keeps a standalone word in a spaced language a word exercise', () => {
       const submit = practice(['sun'], 'en');
       expect(screen.queryByText(/whole phrase/i)).toBeNull();
-      if (Mode === TypingMode) expect(screen.getByRole('textbox', { name: 'Type missing word' })).toBeVisible();
-      solve('sun');
+      expect(screen.getByRole('textbox', { name: 'Type missing word' })).toBeVisible();
+      solve('sun', true);
       expect(submit).toHaveBeenCalledWith(true);
     });
 

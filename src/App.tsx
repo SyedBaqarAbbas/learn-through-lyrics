@@ -604,13 +604,13 @@ export function App() {
     if (isCopyrightModalOpen || (showRestartModal && e.key !== 'Escape')) return;
     const target = e.target;
     if (textOnly && e.key !== 'Escape' && !(silent && !exercise && ['ArrowLeft', 'ArrowRight', 'c', 'C'].includes(e.key))) return;
-    if (mode === 'typing' && firstPlay && target === typingInput.current && e.code === 'Space' &&
+    if (typingInput.current && firstPlay && target === typingInput.current && e.code === 'Space' &&
         !typingInput.current?.value && !e.isComposing && playerState === 'paused') {
       e.preventDefault();
       if (!e.repeat) handleReplayLine();
       return;
     }
-    if (mode === 'typing' && e.key === 'F2' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+    if ((mode === 'typing' || typingInput.current) && e.key === 'F2' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
       e.preventDefault();
       if (!e.repeat) handleReplayLine(CUE_REPLAY_LEAD_IN_MS);
       return;
@@ -1014,6 +1014,7 @@ export function App() {
                       )}
                       {mode === 'multiple-choice' && (
                         <MultipleChoiceMode
+                          inputRef={typingInput}
                           key={roundNumber}
                           shortcutsDisabled={showRestartModal || isCopyrightModalOpen}
                           firstPlay={firstPlay}

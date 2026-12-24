@@ -26,15 +26,18 @@ button:active { background: #79cfb1 }
 .eyebrow { font-size: .87rem; text-transform: uppercase; color: var(--mint); font-weight: 700; letter-spacing: .12em }
 .home header { font-size: 1.4rem; font-weight: 700; letter-spacing: -.025em }
 header img { width: 3.6vw }
-.feature {
+.feature.starter {
   background: linear-gradient(90deg,#242039 12%,#242039 35%,transparent 65%),
     url('./coast.svg') right center / 65% auto no-repeat, #242039;
+}
+.feature {
   border-radius: 2vw;
   padding: 3.1vw 3.6vw;
   box-shadow: 0 1vw 3vw #08081845;
 }
 .feature h1 { font-size: 3.3rem; margin: .16em 0 .03em; letter-spacing: -.04em }
 .feature p { font-size: 1.05rem; color: #d6d1e4 }
+.feature.starter .progress { color: var(--mint); font-weight: 600 }
 .feature [data-row] { margin-top: 2.5vw; gap: 1.5vw }
 .feature button { background: #46405f }
 .feature button:focus { background: var(--mint) }

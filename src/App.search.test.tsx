@@ -25,7 +25,12 @@ it('resumes a partial typing quiz from search and keeps attempts and languages s
   vi.stubGlobal('scrollTo', vi.fn());
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 100, 10, 10));
   let lyrics = track;
-  vi.stubGlobal('fetch', async (url: string) => Response.json(url.includes('/search?') ? [song] : lyrics));
+  let lookups = 0;
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (url.includes('/search?')) return Response.json([song]);
+    lookups++;
+    return Response.json(lyrics);
+  });
 
   render(<App />);
   const input = screen.getByRole('searchbox');
@@ -50,6 +55,7 @@ it('resumes a partial typing quiz from search and keeps attempts and languages s
   await screen.findByRole('button', { name: 'typing' });
   expect(screen.getByText('Question 2 of 2')).toBeVisible();
   expect(screen.getByText('Blank 2 of 3')).toBeVisible();
+  expect(lookups).toBe(1);
   expect(useLearningStore.getState().score).toBe(10);
   await home();
   expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(1);
@@ -65,13 +71,18 @@ it('resumes a partial typing quiz from search and keeps attempts and languages s
   await home();
 
   lyrics = { ...track, id: 'lrclib-48', languageCode: 'fr', languageName: 'French' };
-  await select();
+  fireEvent.click(screen.getByRole('button', { name: 'Check fresh lyrics' }));
   expect(await screen.findByText('French')).toBeVisible();
   await home();
   expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(3);
   expect(screen.getByText('French')).toBeVisible();
   expect(screen.getAllByText(/^Attempt /)).toHaveLength(2);
   expect(screen.queryByText('Attempt 3')).toBeNull();
+  await select();
+  expect(screen.getByRole('button', { name: /Resume saved .*French/ })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /Resume saved .*Attempt 1/ }));
+  expect(await screen.findByText('Blank 2 of 3')).toBeVisible();
+  expect(lookups).toBe(2);
 }, 15000);
 
 it('lets the same search result retry when saved progress fails to load', async () => {
@@ -85,7 +96,11 @@ it('lets the same search result retry when saved progress fails to load', async 
   vi.spyOn(db, 'saveProgress').mockResolvedValue(undefined);
   vi.stubGlobal('alert', vi.fn());
   vi.stubGlobal('scrollTo', vi.fn());
-  vi.stubGlobal('fetch', async (url: string) => Response.json(url.includes('/search?') ? [song] : track));
+  let checks = 0;
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (url.includes('/search?')) return Response.json([song]);
+    return ++checks === 1 ? Response.json(null) : new Response(null, { status: 502 });
+  });
 
   render(<App />);
   const recent = await screen.findByRole('button', { name: /^Open Saved lesson/ });
@@ -98,6 +113,11 @@ it('lets the same search result retry when saved progress fails to load', async 
   fireEvent.change(input, { target: { value: song.title } });
   fireEvent.submit(input.closest('form')!);
   const result = await screen.findByRole('button', { name: /^Test Song/ });
+  const fresh = screen.getByRole('button', { name: 'Check fresh lyrics' });
+  fireEvent.click(fresh);
+  await screen.findByText(/No synced lyrics matched/);
+  fireEvent.click(fresh);
+  await screen.findByText(/Couldn’t reach/);
   getProgress.mockRejectedValueOnce(new Error('Read failed'));
   fireEvent.click(result);
   expect(await screen.findByRole('alert')).toHaveTextContent(/retry/);
@@ -106,6 +126,7 @@ it('lets the same search result retry when saved progress fails to load', async 
   fireEvent.click(result);
   expect(await screen.findByRole('heading', { name: saved.title, level: 2 })).toBeVisible();
   expect(useLearningStore.getState().project?.id).toBe(saved.id);
+  expect(checks).toBe(2);
 });
 
 it('flags a saved recording beyond the first page and retains failed checks across searches', async () => {

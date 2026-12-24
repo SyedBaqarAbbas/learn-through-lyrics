@@ -740,7 +740,7 @@ export function App() {
                 Master Any Language Through <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">Song Lyrics & Videos</span>
               </h1>
               {library && <StarterLesson hasLessons={library.projects.length > 0} />}
-              <ProjectStarter projects={library?.projects ?? []} onImport={startImport} onCreate={openSearchResult} />
+              <ProjectStarter library={library} onResume={resumeProject} onImport={startImport} onCreate={openSearchResult} />
 
             </div>
 

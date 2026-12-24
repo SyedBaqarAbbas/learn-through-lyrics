@@ -835,7 +835,7 @@ export function App() {
               </div>
 
               {/* Learning Mode Tabs */}
-              <div className="flex flex-wrap items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+              <div className="flex flex-wrap items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 sm:max-w-sm">
                 {(['watch', 'karaoke', 'multiple-choice', 'typing'] as LearningMode[]).map((m) => (
                   <button
                     key={m}
@@ -851,6 +851,9 @@ export function App() {
                     {m.replace('-', ' ')}
                   </button>
                 ))}
+                <p className="basis-full px-2 pb-1 text-xs text-slate-400">
+                  Multiple Choice and Typing share progress and score. Switching keeps your answers, points and penalties.
+                </p>
               </div>
 
               {/* Difficulty selector & Focus Mode button for workspace */}

@@ -250,3 +250,32 @@ it('holds a solved multiple choice question through feedback and clock jumps unt
     vi.useRealTimers();
   }
 });
+
+it.each([true, false])('labels only mixed offline results after switching modes (typed submission: %s)', async typed => {
+  await renderLesson(0, ['rain', 'clouds']);
+  const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+  click('No video');
+  expect(screen.getByText(/Multiple Choice and Typing share progress and score/)).toBeVisible();
+  click(/multiple choice/i);
+  click(/^\d\s*rain$/i);
+  click(/^typing$/i);
+  expect(screen.getByText('Question 2 of 2')).toBeVisible();
+  if (typed) {
+    fireEvent.change(screen.getByRole('textbox', { name: /type missing word/i }), { target: { value: 'wind' } });
+    click('Submit');
+  }
+  click(/multiple choice/i);
+  expect(screen.getByText('Question 2 of 2')).toBeVisible();
+  expect(useLearningStore.getState().score).toBe(typed ? 8 : 10);
+  click(/^\d\s*clouds$/i);
+  expect(screen.getByText('Final Score').parentElement).toHaveTextContent(typed ? '18' : '20');
+  const project = useLearningStore.getState().project!;
+  const progress = captureProgress()!;
+  cleanup();
+  openLesson(project, progress);
+  await act(async () => { render(<App />); });
+  expect(screen.getByText('Final Score')).toBeVisible();
+  const mixed = screen.queryByText('Mixed practice · Multiple Choice and Typing');
+  if (typed) expect(mixed).toBeVisible();
+  else expect(mixed).toBeNull();
+});

@@ -6,7 +6,7 @@ import type { SubtitleCue } from '../types/transcript';
 import { practiceCues } from './practiceCues';
 import { WordHighlighter } from '../features/transcripts/WordHighlighter';
 import { usePlayback } from './usePlayback';
-import { finishQuestion, isPractice, newRound, points, questionIndex, restoreRounds, submit } from './round';
+import { finishQuestion, isPractice, newRound, points, questionIndex, restoreRounds, revealAnswer, submit } from './round';
 import type { Round, TvProgress } from './round';
 import { RestartDialog } from './RestartDialog';
 import { Media } from './Media';
@@ -223,6 +223,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
           onTextOnly={practice ? () => updateRound({ ...round, textOnly: true }) : undefined}/>}</div>
       {practice ?
         <Quiz key={mode + ':' + cue.id + ':' + round.difficulty} mode={mode}
+          onReveal={() => updateRound(revealAnswer(round))}
           index={index} cues={questions} round={round} available={textOnly || started}
           onAnswer={answer => updateRound(submit(round, questions, index, answer))}/>
       : <section className="lyrics">

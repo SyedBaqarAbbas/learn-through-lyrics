@@ -77,6 +77,7 @@ progress::-webkit-progress-value { background: var(--mint) }
 .exercise { max-height: 100%; overflow-y: auto; margin: -.7vw; padding: .7vw; scroll-padding: .7vw }
 .exercise .eyebrow:first-child { color: var(--muted) }
 .exercise [data-row] { margin-top: 1.2vw; gap: 1.55vw }
+.typing form button { padding-inline: .7em }
 .choices button { flex: 1; min-width: 0; font-size: 1.18rem; line-height: 1.17; overflow-wrap: anywhere; padding: .52em }
 .choices .correct { opacity: 1; background: var(--mint); color: #112233 }
 .choices .wrong { opacity: 1; background: #6e304a; color: #ffc4c4; text-decoration: line-through }

@@ -8,6 +8,7 @@ Choose **Open lesson** under **The Last Train**, then press OK on **Play**. This
 
 - **Watch** displays the current line and previews the next one. **Karaoke** enlarges the words. Word timing is estimated from the line duration.
 - **Quiz** gives four choices per missing word. **Type** uses the TV keyboard. Each mode saves its own difficulty, position, answers and results.
+- In **Type**, choose **Hint** for the first letter. After two different wrong guesses, you can keep trying or press Right to reach **Reveal**. Press OK to see the word, then type it to continue. The review marks revealed words and keeps your guesses.
 - In Watch and Karaoke, the controls let you move between lines or loop one. In Quiz and Type, an unanswered question pauses at the end of its clip. Previous, Next, Rewind and Fast Forward cannot change questions. You can replay the clip, pause it or change playback speed.
 - In Quiz, solve every blank and the song keeps playing through the gap. The next question appears when you hear its line. If the song already stopped to wait for an answer, it resumes from that spot. A pause you requested stays in effect until you press **Play**.
 - The question counter and blank counter are separate. Quiz can group several short, adjacent subtitles into one question. A gap longer than one second separates questions. Music-only captions are excluded.

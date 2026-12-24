@@ -47,12 +47,12 @@ export function QuizSummary({ questions, round, restart, exit }: Props) {
     {mistakes.length ? <div className="review-row" data-row>
       <div ref={review} tabIndex={-1} data-scroll={scrollable || undefined}
         role="region" aria-label="Missed words" className="review">
-        {mistakes.map(({ targetWord, cueText, incorrectOptions, question }, i) =>
+        {mistakes.map(({ targetWord, cueText, incorrectOptions, question, revealed }, i) =>
           <article key={i}>
             <div>
               <h4><Check aria-label="Correct word"/><bdi>{targetWord}</bdi></h4>
               <p dir="auto">{cueText}</p>
-              {question && <small>Question {question}</small>}
+              {question && <small>Question {question}{revealed && ' · Answer revealed'}</small>}
             </div>
             <div>
               <span>{incorrectOptions.length} incorrect {incorrectOptions.length === 1 ? 'answer' : 'answers'}</span>

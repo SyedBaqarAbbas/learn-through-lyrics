@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { generateMultipleChoiceQuestion } from '../features/exercises/exerciseGenerator';
 import { normalizeText } from '../features/transcripts/subtitleParser';
 import type { PracticeCue } from '../features/exercises/mergeShortCues';
-import type { Answer, PracticeMode, Round } from './round';
+import { revealStatus, type Answer, type PracticeMode, type Round } from './round';
 
 interface QuizProps {
   index: number;
@@ -10,14 +10,17 @@ interface QuizProps {
   mode: PracticeMode;
   round: Round;
   available: boolean;
+  onReveal: () => void;
   onAnswer: (answer: Answer) => void;
 }
 
-export function Quiz({ index, cues, mode, round, available, onAnswer }: QuizProps) {
+export function Quiz({ index, cues, mode, round, available, onReveal, onAnswer }: QuizProps) {
   const cue = cues[index];
   const { blank, rejected, solved, difficulty, seed } = round;
   const [typed, setTyped] = useState('');
   const [hint, setHint] = useState(false);
+  const reveal = mode === 'typing' && revealStatus(round);
+  const revealed = reveal === 'revealed';
   const panel = useRef<HTMLElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const gap = useRef<HTMLElement>(null);
@@ -36,7 +39,7 @@ export function Quiz({ index, cues, mode, round, available, onAnswer }: QuizProp
     if (mode !== 'typing') return;
     window.addEventListener('resize', revealGap);
     return () => window.removeEventListener('resize', revealGap);
-  }, [blank, rejected, available, solved, mode]);
+  }, [blank, rejected, available, solved, mode, revealed]);
   if (!question || !item) return null;
 
   function answer(choice: string) {
@@ -51,18 +54,20 @@ export function Quiz({ index, cues, mode, round, available, onAnswer }: QuizProp
     }
   }
 
+  const gapText = revealed ? item.targetWord : (hint ? item.targetWord[0] : '') + '____';
   return <section className="exercise" ref={panel}>
     <span className="eyebrow">Question {index + 1}/{cues.length}
       {cue.sourceCount > 1 && ' · ' + cue.sourceCount + ' lines'}
       {' · Blank ' + (blank + 1) + '/' + question.items.length}</span>
     <h2 dir="auto" className={cue.text.length > 85 ? 'long' : ''}>
       {cue.text.trim().split(/\s+/).map((word, i) => <span key={i}>
-        {i === item.wordIndex ? <strong ref={gap}>{solved ? word : (hint ? item.targetWord[0] : '') + '____'}</strong>
+        {i === item.wordIndex ? <strong ref={gap}>{solved ? word : gapText}</strong>
           : i > item.wordIndex && question.targetIndices.has(i) ? '____' : word}{' '}
       </span>)}
     </h2>
     <span role="status" className="eyebrow">
-      {!available ? 'Waiting for playback' : solved ? 'Correct!' : rejected.length ? 'Try again' : 'Fill the gap'}
+      {!available ? 'Waiting for playback' : solved ? 'Correct!' : revealed ? 'Retype the word'
+        : rejected.length ? 'Try again' : 'Fill the gap'}
     </span>
     {mode === 'multiple-choice' ? [0, 2].map(start =>
       <div className="choices" key={start} data-row>
@@ -75,8 +80,14 @@ export function Quiz({ index, cues, mode, round, available, onAnswer }: QuizProp
       <input ref={input} placeholder="Missing word" value={typed} autoComplete="off" disabled={!available || solved}
         onChange={e => setTyped(e.target.value)} enterKeyHint="done" />
       <button disabled={!available || solved} type="submit">Check</button>
-      <button disabled={!available || solved || hint} type="button"
+      <button disabled={!available || solved || hint || revealed} type="button"
         onClick={() => { setHint(true); input.current?.focus(); }}>Hint</button>
+      {reveal === 'available' && <button type="button" disabled={!available}
+        onClick={() => {
+          setTyped('');
+          onReveal();
+          input.current?.focus();
+        }}>Reveal</button>}
     </form>}
   </section>;
 }

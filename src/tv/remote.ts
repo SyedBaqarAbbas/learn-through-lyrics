@@ -7,6 +7,11 @@ const duplicatePressMs = 400;
 export function handleRemote(event: KeyboardEvent) {
   const { key } = event;
   const active = document.activeElement;
+  // The solved question has no enabled choices until the next prompt or results.
+  if ((key.startsWith('Arrow') || key === 'Enter') && active?.matches('.exercise [role="status"]')) {
+    event.preventDefault();
+    return;
+  }
   if (key === 'Enter' && active?.matches('.letter-bank button:not([type="submit"])')) {
     // Separate OK presses can spell doubled letters, holding OK cannot.
     if (event.repeat || event.timeStamp < guardUntil) event.preventDefault();

@@ -110,9 +110,9 @@ test('web progress is opt-in and separate from an existing TV attempt across rel
     window.dispatchEvent(new MessageEvent('message', { data: 'ltl', ports: [port2] }));
   });
   await button(page, 'Add lesson').click();
-  await expect(page.locator('.dialog')).toContainText('Type · Question 3 of 3 · Blank 1 · 2 to review · 14 points');
+  await expect(page.locator('.dialog')).toContainText('Type · Question 5 of 6 · Blank 1 · 2 to review · 14 points');
   await button(page, 'Save and resume').click();
-  await expect(page.locator('.exercise')).toContainText('Question 3/3');
+  await expect(page.locator('.exercise')).toContainText('Question 5/6');
   await expect(page.getByText('14 pts')).toBeVisible();
   await page.keyboard.press('Escape');
   await button(page, 'Add lesson').click();
@@ -127,7 +127,7 @@ test('web progress is opt-in and separate from an existing TV attempt across rel
   await expect(page.locator('.project')).toHaveCount(2);
   await expect(page.locator('.project').filter({ hasText: 'Watch' })).toHaveCount(1);
   await button(page, 'Continue').click();
-  await expect(page.locator('.exercise')).toContainText('Question 3/3');
+  await expect(page.locator('.exercise')).toContainText('Question 5/6');
   await expect(page.getByText('14 pts')).toBeVisible();
 });
 

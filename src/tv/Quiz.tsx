@@ -10,7 +10,7 @@ import { preferredTargets, wordKey } from './targets';
 interface QuizProps {
   isStarter?: boolean;
   index: number;
-  cues: (SubtitleCue & { sourceCount?: number })[];
+  cues: SubtitleCue[];
   mode: PracticeMode;
   round: Round;
   retryWord?: number;
@@ -102,7 +102,6 @@ export function Quiz({ isStarter, index, cues, mode, round, retryWord, available
   return <section className="exercise" ref={panel}>
     {drill ? <span className="eyebrow">Missed word {drill.index + 1} of {drill.total}</span>
     : <span className="eyebrow">Question {index + 1}/{cues.length}
-      {(cue.sourceCount ?? 1) > 1 && ' · ' + cue.sourceCount + ' lines'}
       {' · Blank ' + (blank + 1) + '/' + question.items.length}</span>}
     <h2 dir="auto" className={cue.text.length > 85 ? 'long' : ''}>
       {question.words.map((word, i) => <span key={i}>

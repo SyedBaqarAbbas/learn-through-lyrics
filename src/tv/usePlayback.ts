@@ -68,7 +68,7 @@ export function usePlayback(cue: SubtitleCue, practice: boolean, repeat: boolean
       const length = Math.round(adapter.getDuration() * 1000);
       if (length > 0) setDuration(length);
       const end = length > 0 ? Math.min(cue.endMs, length) : cue.endMs;
-      if ((repeat || (practice && !continuous)) && now >= end - 30) {
+      if ((repeat || (practice && !continuous)) && now >= Math.max(cue.startMs, end - 30)) {
         if (repeat) {
           adapter.seekTo(cue.startMs / 1000);
           setCurrentTimeMs(cue.startMs);

@@ -1,3 +1,4 @@
+import { practiceLines } from '../features/exercises/exerciseGenerator';
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Play, Headphones, Trash2, Film, Plus, Search } from 'lucide-react';
@@ -10,7 +11,6 @@ import { SongSearch } from './SongSearch';
 import { Receive } from './Receive';
 import { Lesson } from './Lesson';
 import { questionIndex, restoreRounds, type TvProgress } from './round';
-import { practiceCues } from './practiceCues';
 import { exerciseStatus, homeLibrary, lessonIdentity, type HomeLibrary } from '../features/persistence/home';
 import { starter } from './starter';
 import { handleRemote } from './remote';
@@ -19,9 +19,9 @@ import './tv.css';
 
 function tvExercise(project: VideoProject, saved: TvProgress) {
   if (saved.mode !== 'multiple-choice' && saved.mode !== 'typing') return;
-  const cues = practiceCues(project.tracks[0].cues, !!project.youtubeVideoId);
+  const cues = practiceLines(project.tracks[0].cues);
   if (!cues.length) return;
-  const round = restoreRounds(saved, cues)[saved.mode];
+  const round = restoreRounds(saved, cues, project)[saved.mode];
   const label = saved.mode === 'typing' ? 'Type' : 'Quiz';
   if (round.drill?.active) {
     return { unfinished: true, text: `${label} · Missed word ${round.drill.index + 1} of ${round.drill.total}` };

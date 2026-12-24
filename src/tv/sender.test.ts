@@ -62,7 +62,7 @@ describe('one-time TV sender', () => {
     expect(post).toHaveBeenCalledTimes(1);
   });
 
-  it.each([2, 3])('previews a version %i attempt before TV confirmation', async quizVersion => {
+  it.each([2, 3, 4])('previews a version %i attempt before TV confirmation', async quizVersion => {
     const { select, form, post } = sender();
     const progress = { mode: 'typing', quizVersion, difficulty: 'beginner', activeCueIndex: 0,
       currentTimeMs: 0, completedCueIds: [], score: 14, correctAnswers: 2, totalAttempts: 5,

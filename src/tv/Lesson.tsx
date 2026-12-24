@@ -1,11 +1,11 @@
 import { starter } from './starter';
-import { prepareQuizCues } from '../features/exercises/exerciseGenerator';
+import { practiceLines, prepareQuizCues } from '../features/exercises/exerciseGenerator';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Pause, Play, Repeat1, ListRestart, RotateCcw, SkipBack, SkipForward, Minus, Gauge, Headphones, Film } from 'lucide-react';
 import { useLearningStore, type DifficultyLevel, type LearningMode } from '../stores/useLearningStore';
+import { QUIZ_VERSION } from '../features/persistence/webProgress';
 import { saveProgress } from '../features/persistence/db';
 import type { SubtitleCue } from '../types/transcript';
-import { practiceCues } from './practiceCues';
 import { WordHighlighter } from '../features/transcripts/WordHighlighter';
 import { AudioPlayer } from '../features/video/AudioPlayer';
 import { useLessonAudio } from '../features/video/lessonAudio';
@@ -39,10 +39,10 @@ function lineAt(lines: SubtitleCue[], time: number) {
 export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }) {
   const { project, playerState, mode: selected, setMode, currentTimeMs } = useLearningStore();
   const track = project!.tracks[0];
-  const questions = useMemo(() => practiceCues(track.cues, !!project!.youtubeVideoId), [project, track]);
+  const questions = useMemo(() => practiceLines(track.cues), [track]);
   const mode = !questions.length && isPractice(selected) ? 'watch' : selected;
   const practice = isPractice(mode);
-  const [rounds, setRounds] = useState(() => restoreRounds(saved, questions));
+  const [rounds, setRounds] = useState(() => restoreRounds(saved, questions, project!));
   const round = rounds[practice ? mode : 'multiple-choice'];
   // A resumed web round keeps the original word selection and segmentation.
   const prompts = useMemo(() => round.webLanguage === undefined ? questions
@@ -136,7 +136,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   useEffect(() => {
     // The player clock is not a quiz cursor. Persist both rounds even in Watch.
     const progress: TvProgress = {
-      projectId: project!.id, mode, rounds, playbackSpeed: speed, difficulty: round.difficulty, activeCueIndex: index,
+      projectId: project!.id, mode, rounds, quizVersion: QUIZ_VERSION, playbackSpeed: speed, difficulty: round.difficulty, activeCueIndex: index,
       currentTimeMs: practice ? cue.startMs : playerState === 'ended' ? 0 : useLearningStore.getState().currentTimeMs,
       score: points(round), correctAnswers: round.correctAnswers, totalAttempts: round.totalAttempts,
       mistakes: round.mistakes, completedCueIds: round.completedCueIds, updatedAt: '',
@@ -308,6 +308,9 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   </main>;
 
   const unavailable = textOnly || playerState === 'error';
+  // The first prompt needs only the saved subtitles. Keep player errors
+  // and explicit pauses actionable while the recording catches up.
+  const preloaded = index === 0 && !review && (playerState === 'loading' || playerState === 'buffering');
   const end = duration || track.cues[track.cues.length - 1].endMs;
   return <main className="lesson">
     {header}
@@ -328,7 +331,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
             : { ...round, textOnly: true }) : undefined}/>}</div>
       {practice && !replay ?
         <Quiz key={mode + ':' + cue.id + ':' + currentLevel + ':' + drill?.index + ':' + restartCount} mode={mode}
-          isStarter={project!.id === starter.id} index={index} cues={prompts} round={round} available={textOnly || started}
+          isStarter={project!.id === starter.id} index={index} cues={prompts} round={round} available={textOnly || started || preloaded}
           retryWord={review?.wordIndex} dialogOpen={!!pending}
           onEdit={(draft, hinted) => updateRound(drill
             ? { ...round, drill: { ...drill, draft, hinted } }

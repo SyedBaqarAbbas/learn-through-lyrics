@@ -326,7 +326,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
 
   if (summary) return <main className="lesson">
     {header}
-    <QuizSummary questions={questions.length} round={round} exit={exit}
+    <QuizSummary isStarter={project!.id === starter.id} questions={questions.length} round={round} exit={exit}
       targets={targets} focusIndex={replayFocus.current}
       replay={target => {
         replayFocus.current = target.mistakeIndex;
@@ -337,6 +337,8 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
         replayFocus.current = undefined;
         const next = beginDrill(round, targets.length);
         if (!next.drill) return;
+        const resuming = round.drill && round.drill.index < targets.length;
+        if (mode === 'typing' && !resuming) setTypingBank(false);
         updateRound(next);
         start(questions[targets[next.drill.index].questionIndex], !next.drill.textOnly);
       }}
@@ -381,7 +383,6 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
           onAssist={() => updateRound({ ...round, assisted: true })}
           onReveal={() => updateRound(revealAnswer(round))}
           onAnswer={answer => {
-            if (mode === 'typing' && answer.correct && answer.last) setTypingBank(false);
             updateRound(drill ? submitDrill(round, answer)
               : submit(silent ? { ...round, practicedSilently: true } : round, questions, index, answer));
           }}/>

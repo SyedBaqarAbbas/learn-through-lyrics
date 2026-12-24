@@ -1,6 +1,6 @@
 import { scoreAfterSubmission } from '../features/exercises/scoring';
 import type { SavedProjectProgress } from '../features/persistence/db';
-import { cleanTargetWord, quizWords } from '../features/exercises/exerciseGenerator';
+import { cleanTargetWord, practiceLines, quizWords } from '../features/exercises/exerciseGenerator';
 import type { DifficultyLevel, LearningMode, MistakeRecord } from '../stores/useLearningStore';
 import type { SubtitleCue, VideoProject } from '../types/transcript';
 import { legacyQuestions, splitRound } from './legacyQuestions';
@@ -123,7 +123,9 @@ export function beginDrill(round: Round, total: number): Round {
 export function restoreRounds(saved: TvProgress | undefined, cues: SubtitleCue[], project?: VideoProject): Rounds {
   if (saved?.rounds && saved.quizVersion === undefined && project?.youtubeVideoId) {
     const groups = legacyQuestions(project.tracks[0].cues);
-    const restore = (round: Round) => splitRound(finishQuestion(round, groups), groups, cues);
+    // Count blank and mistake offsets using the same separators as the saved questions.
+    const legacyLines = practiceLines(project.tracks[0].cues, false);
+    const restore = (round: Round) => splitRound(finishQuestion(round, groups), groups, legacyLines);
     return { 'multiple-choice': restore(saved.rounds['multiple-choice']), typing: restore(saved.rounds.typing) };
   }
   // Leaving during the tail of a solved clip should resume at the next blank.

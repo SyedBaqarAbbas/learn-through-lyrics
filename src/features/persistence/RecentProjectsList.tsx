@@ -1,10 +1,11 @@
-import { lessonIdentity, type HomeStatus } from './home';
+import { lessonAttempts, lessonIdentity, type HomeStatus } from './home';
 import React from 'react';
 import type { VideoProject } from '../../types/transcript';
 import { PlayIcon, TrashIcon, DownloadIcon, YoutubeIcon } from '../../components/icons';
 
 interface RecentProjectsListProps {
   projects: VideoProject[];
+  attempts?: Map<string, string>;
   statuses?: Map<string, HomeStatus>;
   onSelectProject: (project: VideoProject) => void;
   onNewAttempt?: (project: VideoProject) => void;
@@ -15,6 +16,7 @@ interface RecentProjectsListProps {
 
 export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
   projects,
+  attempts = lessonAttempts(projects),
   statuses,
   onSelectProject,
   onNewAttempt,
@@ -26,14 +28,6 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
     return null;
   }
 
-  // The list is newest first. Number attempts from the oldest saved copy.
-  const attempts = new Map<string, VideoProject[]>();
-  for (const project of projects) {
-    const group = attempts.get(project.youtubeVideoId) ?? [];
-    group.push(project);
-    attempts.set(project.youtubeVideoId, group);
-  }
-
   return (
     <div className={`w-full max-w-4xl mx-auto space-y-4 ${className}`}>
       <h3 className="text-lg font-bold text-slate-100 flex items-center gap-2 px-1">
@@ -43,8 +37,7 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {projects.map((proj) => {
-          const group = attempts.get(proj.youtubeVideoId)!;
-          const attempt = group.length > 1 ? `Attempt ${group.length - group.indexOf(proj)}` : '';
+          const attempt = attempts.get(proj.id);
           const track = proj.tracks[0];
           const lineCount = track?.cues.length || 0;
           const { language, title, detail } = lessonIdentity(proj);

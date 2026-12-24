@@ -13,7 +13,7 @@ import {
 interface SubtitleImportPanelProps {
   youtubeUrl: string;
   getRecordingDurationMs?: () => number | undefined;
-  onTrackImported: (track: SubtitleTrack) => void | Promise<void>;
+  onTrackImported: (track: SubtitleTrack, title: string) => void | Promise<void>;
   onCancel?: () => void;
 }
 
@@ -38,6 +38,7 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
   onTrackImported,
   onCancel,
 }) => {
+  const [title, setTitle] = useState('');
   const [copied, setCopied] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState('en');
   const [customLanguage, setCustomLanguage] = useState('');
@@ -92,7 +93,7 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
         cues,
       };
 
-      await onTrackImported(track);
+      await onTrackImported(track, title.trim());
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to import subtitle file.';
       setError(msg);
@@ -196,6 +197,10 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
             </div>
 
             <div className="space-y-2">
+              <label htmlFor="lesson-name" className="text-xs text-slate-400 block">Lesson name (optional)</label>
+              <input id="lesson-name" type="text" maxLength={100} value={title}
+                onChange={event => setTitle(event.target.value)}
+                className="w-full bg-slate-900 border border-slate-700 text-slate-200 rounded-lg px-3 py-2 text-xs" />
               <label htmlFor="subtitle-language" className="text-xs text-slate-400 block">Target language</label>
               <select
                 id="subtitle-language"
@@ -203,6 +208,7 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
                 onChange={(e) => setSelectedLanguage(e.target.value)}
                 className="w-full bg-slate-900 border border-slate-700 text-slate-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-indigo-500"
               >
+                <option value="">Language unknown</option>
                 {COMMON_LANGUAGES.map((lang) => (
                   <option key={lang.code} value={lang.code}>
                     {lang.name}

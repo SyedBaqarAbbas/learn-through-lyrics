@@ -32,6 +32,21 @@ function answer(value: string) {
 describe('TypingMode', () => {
   beforeEach(() => useLearningStore.getState().resetProgress());
 
+  it('explains why a plausible alternative misses and accepts the original word', () => {
+    const onSubmit = renderExercise('Visitors should bring a notebook.', 'intermediate');
+    expect(screen.getByText('____').closest('p')).toHaveTextContent('____ should bring a notebook.');
+
+    expect(screen.getByText('Type the missing word from the original line')).toBeVisible();
+    answer('You');
+    expect(screen.getByText('That doesn’t match the original line. Try again.')).toBeVisible();
+    expect(screen.getByText(/Starts with/)).toHaveTextContent('Starts with V (8 characters)');
+
+    answer('Visitors');
+    expect(onSubmit.mock.calls).toEqual([[false], [true]]);
+    expect(useLearningStore.getState().outcomes.assisted).toBe(1);
+    expect(screen.getByText('50%')).toBeVisible();
+  });
+
   it('counts a revealed retype as a correct submission without awarding first-try recall', () => {
     renderExercise('sueño', 'intermediate');
     answer('uno');

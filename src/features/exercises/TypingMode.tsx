@@ -167,9 +167,9 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   const spellingMiss = difficulty === 'expert' ? partial?.spellingMiss : undefined;
   const hintLetter = spellingMiss && spellingMiss.count >= 3
     ? splitCharacters(normalizeText(targetWord))[spellingMiss.index] : undefined;
-  const progress = question.items.length > 1
-    ? `Blank ${activeBlankIndex + 1} of ${question.items.length}`
-    : question.isPhrase ? 'Type the whole phrase' : 'Type the missing word';
+  const prompt = question.isPhrase
+    ? 'Type the whole phrase from the original line'
+    : 'Type the missing word from the original line';
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -219,7 +219,14 @@ export const TypingMode: React.FC<TypingModeProps> = ({
             }`}>
               {difficulty} mode
             </span>
-            <span className="text-slate-400" role="status">{isAnswered ? 'Complete' : progress}</span>
+            <span className="flex flex-wrap gap-x-2 text-slate-400" role="status">
+              {isAnswered ? 'Complete' : (
+                <>
+                  {question.items.length > 1 && <span>Blank {activeBlankIndex + 1} of {question.items.length}</span>}
+                  <span id="typing-prompt">{prompt}</span>
+                </>
+              )}
+            </span>
           </span>
           <QuizScore score={score} correctAnswers={correctAnswers} totalAttempts={totalAttempts} />
         </div>
@@ -264,7 +271,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
             placeholder="Type your answer here"
             className="min-w-0 flex-1 bg-transparent px-2 py-2 text-base sm:text-lg font-medium text-slate-100 placeholder-slate-500 focus:outline-none"
             aria-label={question.isPhrase ? 'Type whole phrase' : 'Type missing word'}
-            aria-describedby="typing-feedback"
+            aria-describedby={isAnswered ? 'typing-feedback' : 'typing-prompt typing-feedback'}
           />
           <button
             type="submit"
@@ -289,7 +296,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
                 {attempts > 0 && (
                   <span className="inline-flex items-center gap-2 text-rose-300">
                     <AlertCircleIcon className="w-4 h-4 shrink-0" />
-                    Try again.
+                    That doesn’t match the original line. Try again.
                   </span>
                 )}
                 {hintLetter && spellingMiss?.shown && (

@@ -23,7 +23,7 @@ test('Starter review survives reload and opens only the missed question', async 
   await page.getByRole('button', { name: /Try a starter lesson/ }).click();
   const lesson = page.getByRole('dialog', { name: 'The Last Train' });
   const choose = (name: string) => lesson.getByRole('button', { name, exact: true }).click();
-  await choose('train');
+  await page.getByRole('dialog', { name: 'Starter lesson' }).getByRole('button', { name: 'train' }).click();
   await choose('sea');
   await choose('sky');
   await expect(lesson).toContainText('1 of 2 correct on the first try · 1 corrected');
@@ -54,9 +54,10 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 667 
     await expect(start).toBeInViewport();
     await expect(page.getByRole('searchbox')).toBeInViewport();
     await start.press('Enter');
+    const opening = page.getByRole('dialog', { name: 'Starter lesson' });
     const lesson = page.getByRole('dialog', { name: 'The Last Train' });
-    await expect(lesson).toContainText('Question 1 of 2');
-    await lesson.getByRole('button', { name: 'train' }).press('Enter');
+    await expect(opening).toContainText('Question 1 of 2');
+    await opening.getByRole('button', { name: 'train' }).press('Enter');
     await expect(lesson).toContainText('Question 2 of 2');
     const sea = lesson.getByRole('button', { name: 'sea' });
     await sea.press('Enter');
@@ -72,9 +73,9 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 667 
     await expect(page.getByRole('searchbox')).toBeInViewport();
     await expect(page.getByRole('heading', { name: 'Recent lessons' })).toHaveCount(0);
     await start.press('Enter');
-    await expect(lesson).toContainText('Question 1 of 2');
+    await expect(opening).toContainText('Question 1 of 2');
     await page.keyboard.press('Escape');
-    await expect(lesson).toBeHidden();
+    await expect(opening).toBeHidden();
   });
 
   test(`Home keeps song search ahead of legal and backup details at ${viewport.width}px`, async ({ page }) => {

@@ -93,7 +93,9 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
       )}
       <dialog ref={dialog} aria-labelledby="starter-title"
         className="m-auto w-full max-w-md rounded-2xl bg-slate-900 p-6 text-slate-100 backdrop:bg-slate-950/80">
-        <h2 id="starter-title" className="text-xl font-bold">{starter.title}</h2>
+        <h2 id="starter-title" className="text-xl font-bold">
+          {question === starterQuestions[0] ? 'Starter lesson' : starter.title}
+        </h2>
         <div aria-live="polite" aria-atomic="true" className="my-5">
           {question ? (
             <>

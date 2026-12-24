@@ -156,6 +156,10 @@ describe('TypingMode', () => {
     answer('falls');
     expect(useLearningStore.getState()).toMatchObject({
       score: 10, totalAttempts: 2, outcomes: { firstTry: 0, assisted: 2 },
+      solvedBlanks: [
+        { question: 1, blank: 1, outcome: 'assisted', previewed: true },
+        { question: 1, blank: 2, outcome: 'assisted', previewed: true },
+      ],
     });
   });
 
@@ -191,6 +195,7 @@ describe('TypingMode', () => {
     fireEvent.click(screen.getByRole('button', { name: /reveal answer/i }));
     answer('SUEÑO');
     expect(screen.getByText('25%')).toBeVisible();
+    expect(screen.getByText(/Assisted by automatic spelling clue, answer reveal/)).toBeVisible();
     expect(screen.getByText('After reveal').nextElementSibling).toHaveTextContent('1');
     expect(useLearningStore.getState()).toMatchObject({
       outcomes: { firstTry: 0, retry: 0, assisted: 0, revealed: 1 },
@@ -215,6 +220,7 @@ describe('TypingMode', () => {
     expect(onSubmit).toHaveBeenCalledTimes(3);
     answer(guess);
     answer(retry);
+    expect(screen.getByText(/Assisted by requested spelling hint/)).toBeVisible();
     expect(onSubmit.mock.calls).toEqual([[false, 'typing'], [false, 'typing'], [false, 'typing'], [false, 'typing'], [true, 'typing']]);
     expect(useLearningStore.getState().outcomes).toEqual({ firstTry: 0, retry: 0, assisted: 1, revealed: 0 });
   });
@@ -283,6 +289,7 @@ describe('TypingMode', () => {
     answer(mistake);
     expect(screen.getByText(/Starts with/)).toHaveTextContent(`Starts with ${hint}`);
     answer(retry);
+    expect(screen.getByText(/Assisted by automatic spelling clue/)).toBeVisible();
     expect(onSubmit.mock.calls).toEqual([[false, 'typing'], [true, 'typing']]);
   });
 
@@ -301,6 +308,7 @@ describe('TypingMode', () => {
     expect(screen.getByText('Blank 3 of 3')).toBeVisible();
     expect(screen.queryByText(/Reveal Answer/i)).toBeNull();
     answer('falls');
+    expect(screen.getAllByText(/Unaided on first try/)).toHaveLength(2);
     expect(onSubmit.mock.calls).toEqual([[false, 'typing'], [true, 'typing']]);
     expect(useLearningStore.getState()).toMatchObject({
       outcomes: { firstTry: 2, retry: 1, assisted: 0, revealed: 0 },

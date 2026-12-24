@@ -1,6 +1,6 @@
 import { openDB } from 'idb';
 import type { DBSchema, IDBPDatabase } from 'idb';
-import type { BlankOutcomes, MistakeRecord, PartialAnswer, ReviewProgress, SubmissionMode } from '../../stores/useLearningStore';
+import type { BlankOutcomes, SolvedBlank, MistakeRecord, PartialAnswer, ReviewProgress, SubmissionMode } from '../../stores/useLearningStore';
 import { subtitleTrackSchema, type VideoProject } from '../../types/transcript';
 import { PLAYBACK_SPEEDS } from '../../types/player';
 import { z } from 'zod';
@@ -18,6 +18,7 @@ export interface SavedProjectProgress {
   correctAnswers: number;
   submissionMode?: SubmissionMode | null;
   outcomes?: BlankOutcomes;
+  solvedBlanks?: SolvedBlank[];
   completedCueIds: string[];
   mistakes?: MistakeRecord[];
   review?: ReviewProgress | null;
@@ -146,6 +147,13 @@ export const progressSchema = z.object({
     assisted: z.int().nonnegative(),
     revealed: z.int().nonnegative(),
   }).optional(),
+  solvedBlanks: z.array(z.object({
+    question: z.int().positive(),
+    blank: z.int().positive(),
+    outcome: z.enum(['firstTry', 'retry', 'assisted', 'revealed']),
+    clue: z.enum(['automatic', 'requested']).optional(),
+    previewed: z.boolean().optional(),
+  })).optional(),
   completedCueIds: z.array(z.string()),
   mistakes: z.array(z.object({
     targetWord: z.string(),
@@ -168,6 +176,7 @@ export const progressSchema = z.object({
     typingAttempts: z.int().nonnegative().optional(),
     spellingMiss: z.object({ count: z.int().positive(), index: z.int().nonnegative(), shown: z.boolean() }).optional(),
     hinted: z.boolean().optional(),
+    clue: z.enum(['automatic', 'requested']).optional(),
     previewed: z.boolean().optional(),
     revealed: z.boolean().optional(),
     unknownHistory: z.boolean().optional(),

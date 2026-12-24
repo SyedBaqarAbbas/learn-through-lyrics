@@ -100,12 +100,41 @@ test('a vocabulary clue keeps the starter question open for another guess', asyn
   expect(saveProgress).not.toHaveBeenCalled();
 });
 
-test('Home preserves starter mistakes through extra practice and review until a perfect replay', async () => {
+function mockStarterStorage() {
   const storage = new Map<string, string>();
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => storage.get(key) ?? null,
     setItem: (key: string, value: string) => storage.set(key, value),
   });
+}
+
+test('Home reload keeps starter review alongside a completed Typing lesson', async () => {
+  mockStarterStorage();
+  const first = await openStarter();
+  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  click('train');
+  click('sea');
+  click('sky');
+  click('Choose a song');
+  first.unmount();
+
+  // The saved library now includes a completed full Typing quiz.
+  library();
+  const { container } = render(<App/>);
+  const recent = await screen.findByRole('button', { name: /^Open done.csv/ });
+  expect(screen.getByRole('button', { name: /Try a starter lesson/ }))
+    .toHaveTextContent('Starter complete · 1 missed word');
+  const dialog = container.querySelector('dialog')!;
+  dialog.showModal = () => { dialog.open = true; };
+  click('Review missed words');
+  expect(screen.getByText('The ____ was pink above the trees.')).toBeVisible();
+  click('sky');
+  expect(screen.getByText('Review complete!')).toBeVisible();
+  expect(recent).toBeVisible();
+});
+
+test('Home preserves starter mistakes through extra practice and review until a perfect replay', async () => {
+  mockStarterStorage();
   const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
   const first = await openStarter();
   click('train');

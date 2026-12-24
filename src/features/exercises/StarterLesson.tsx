@@ -27,7 +27,7 @@ function readResult(): Result | null {
   }
 }
 
-export function StarterLesson() {
+export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [result, setResult] = useState(readResult);
   const [mode, setMode] = useState<Mode>('starter');
@@ -38,6 +38,7 @@ export function StarterLesson() {
   const [index, setIndex] = useState(0);
   const [misses, setMisses] = useState<string[]>([]);
   const question = questions[index];
+  if (hasLessons && !result) return null;
 
   function start(mode: Mode) {
     setMode(mode);

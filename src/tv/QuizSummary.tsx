@@ -21,7 +21,9 @@ export function QuizSummary({ questions, round, targets, replay, retry, focusInd
   const resume = drill && drill.index < targets.length;
   const count = resume ? targets.length - drill.index : targets.length;
   const { accuracy, title, rating, wrongAnswers } = quizResult(correctAnswers, totalAttempts, mistakes.length);
-  const heading = textOnly ? (rating === 'perfect' ? 'Perfect score!' : 'Practice complete') : title;
+  const heading = textOnly
+    ? (rating === 'perfect' ? 'Perfect score!' : 'Practice complete')
+    : rating === 'outstanding' ? 'Outstanding work!' : title;
   const review = useRef<HTMLDivElement>(null);
   const again = useRef<HTMLButtonElement>(null);
   const [scrollable, setScrollable] = useState(false);
@@ -100,8 +102,8 @@ export function QuizSummary({ questions, round, targets, replay, retry, focusInd
       })}
     </div> : rating === 'perfect' ? <div className="review-message">
       <CircleCheck/>
-      <h3>{textOnly ? 'Flawless practice!' : 'Flawless listening!'}</h3>
-      <p>You got every word right on your first try.</p>
+      <h3>{textOnly ? 'Flawless practice!' : 'Perfect quiz!'}</h3>
+      <p>You filled every blank correctly on your first try.</p>
     </div> : <div className="review-message">
       <h3>Only the score and totals were saved</h3>
       <p>Play again to see each missed word, the full line and your answers.</p>

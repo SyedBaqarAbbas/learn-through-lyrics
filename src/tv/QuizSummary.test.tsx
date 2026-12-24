@@ -43,3 +43,27 @@ it.each([
   expect(exit).not.toHaveBeenCalled();
   expect(window.tvBack).toBeUndefined();
 });
+
+it.each([
+  { attempts: 6, accuracy: '100%', perfect: true },
+  { attempts: 7, accuracy: '86%', perfect: false },
+])('describes six completed quiz questions in $attempts submissions', ({ attempts, accuracy, perfect }) => {
+  const mistakes = perfect ? [] : [
+    { targetWord: 'parcel', cueText: 'The parcel arrived today.', incorrectOptions: ['letter'] },
+  ];
+  const round = { ...newRound(), correctAnswers: 6, totalAttempts: attempts, mistakes };
+  render(<QuizSummary questions={6} round={round} targets={[]} replay={vi.fn()}
+    retry={vi.fn()} restart={vi.fn()} exit={vi.fn()}/>);
+
+  expect(screen.getByText(`6 of ${attempts} submissions correct`)).toBeVisible();
+  expect(screen.getByText(accuracy)).toBeVisible();
+  expect(screen.getByText('Questions completed').nextElementSibling).toHaveTextContent('6 / 6');
+  expect(screen.getByText('Wrong submissions').nextElementSibling).toHaveTextContent(String(attempts - 6));
+  expect(screen.queryByText(/listening/i)).toBeNull();
+  if (perfect) {
+    expect(screen.getByText('You filled every blank correctly on your first try.')).toBeVisible();
+  } else {
+    expect(screen.queryByText(/first try/i)).toBeNull();
+    expect(screen.getByText('parcel')).toBeVisible();
+  }
+});

@@ -50,7 +50,7 @@ test('waits on a quiz line, allows retries and completes the offline lesson', as
     await page.getByRole('button', { name: word, exact: true }).click();
   }
   await expect(page.getByText('Lesson complete')).toBeVisible();
-  await expect(page.getByText('Outstanding Listening!')).toBeVisible();
+  await expect(page.getByText('Outstanding work!')).toBeVisible();
   await expect(page.getByText('86%')).toBeVisible();
   await expect(page.getByText('Words to revise (1)')).toBeVisible();
   await expect(page.locator('.review h4')).toHaveText('train');

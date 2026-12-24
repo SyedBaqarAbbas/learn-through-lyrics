@@ -27,6 +27,7 @@ export interface Round {
   questionDifficulty?: DifficultyLevel;
   seed: number;
   webLanguage?: string;
+  preferUnique?: boolean;
   draft?: string;
   hinted?: boolean;
   activeId?: string;

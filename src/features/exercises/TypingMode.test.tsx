@@ -188,13 +188,11 @@ describe('TypingMode', () => {
   it('solves repeated words in order, preserves original punctuation and awards the line only once', () => {
     const onSubmit = renderExercise();
     answer('rain');
-    expect(screen.getByText('Rain,')).toBeVisible();
-    expect(screen.getAllByText('____')).toHaveLength(2);
+    expect(screen.getByText('____,').closest('p')).toHaveTextContent('____, ____ ____!');
     expect(input()).toHaveValue('');
     expect(screen.getByText('Blank 2 of 3')).toBeVisible();
     answer('rain');
-    expect(screen.getByText('rain')).toBeVisible();
-    expect(screen.getAllByText('____')).toHaveLength(1);
+    expect(screen.getByText('Rain,').closest('p')).toHaveTextContent('Rain, rain ____!');
     expect(onSubmit).not.toHaveBeenCalled();
     expect(useLearningStore.getState()).toMatchObject({ correctAnswers: 2, totalAttempts: 2, score: 0 });
     answer('rain');

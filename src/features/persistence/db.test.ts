@@ -27,6 +27,26 @@ describe('Project Persistence & JSON Export/Import', () => {
     ],
   };
 
+  it('keeps old drafts on their original target and uses unique targets after restart', () => {
+    const project = structuredClone(dummyProject);
+    project.tracks[0].cues[0].text = 'Verde verde mesa';
+    openLesson(project);
+    const saved = { ...captureProgress()!, exerciseSeed: 12345, preferUnique: undefined,
+      partialAnswer: { cueId: 'c1', activeBlankIndex: 0, disabledOptions: [], draft: 'Ver' } };
+    function question() {
+      const { preferUnique, exerciseSeed } = useLearningStore.getState();
+      const cues = prepareQuizCues(project.tracks[0].cues, project.title, 'en', preferUnique);
+      return generateMultipleChoiceQuestion(cues[0], cues, 'intermediate', exerciseSeed);
+    }
+    openLesson(project, saved);
+    expect(question()?.maskedText).toBe('____ ____ mesa');
+    openLesson(project, captureProgress());
+    expect(question()?.targetWord).toBe('Verde');
+    expect(useLearningStore.getState().partialAnswer?.draft).toBe('Ver');
+    useLearningStore.getState().resetProgress();
+    expect(question()?.targetWord).toBe('mesa');
+  });
+
   it('exports project to valid JSON string', () => {
     const jsonStr = exportProjectToJson(dummyProject);
     expect(jsonStr).toContain('test-proj-1');

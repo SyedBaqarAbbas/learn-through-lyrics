@@ -531,7 +531,7 @@ it.each(['typing', 'multiple choice'])('focuses the result after finishing in %s
 });
 
 it('resumes a typed review after finishing mixed practice in Multiple Choice', async () => {
-  await renderLesson(0, ['bench', 'hammer', 'tools', 'near']);
+  await renderLesson(0, ['bench!', 'hammer?', 'tools', 'near']);
   const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
   const typeAnswer = (value: string, action: string) => {
     fireEvent.change(screen.getByRole('textbox', { name: /type missing word/i }), { target: { value } });
@@ -543,8 +543,16 @@ it('resumes a typed review after finishing mixed practice in Multiple Choice', a
   click(/^multiple choice$/i);
   click(/^\d\s*near$/i);
   expect(screen.getByText('Mixed practice · Multiple Choice and Typing')).toBeVisible();
+  const expectReviewLine = (position: number, timestamp: string) => {
+    expect(screen.getByText(position === 1 ? '____!' : '____?')).toBeVisible();
+    expect(screen.getByText(`${position} / 4`)).toBeVisible();
+    expect(screen.getByText(timestamp)).toHaveClass('bg-indigo-600');
+    expect(screen.getAllByTitle('Lyrics hidden during exercise mode')).toHaveLength(4);
+  };
   click('Type missed words');
+  expectReviewLine(1, '00:00');
   typeAnswer('bench', 'Check answer');
+  expectReviewLine(2, '00:06');
 
   const project = useLearningStore.getState().project!;
   const saved = structuredClone(captureProgress()!);
@@ -556,6 +564,7 @@ it('resumes a typed review after finishing mixed practice in Multiple Choice', a
   await act(async () => { render(<App />); });
   expect(screen.getByRole('button', { name: /^multiple choice$/i })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByRole('heading', { name: 'Missed word 2 of 2' })).toBeVisible();
+  expectReviewLine(2, '00:06');
   typeAnswer('hammer', 'Check answer');
   expect(screen.getByText('Review complete!')).toBeVisible();
 });

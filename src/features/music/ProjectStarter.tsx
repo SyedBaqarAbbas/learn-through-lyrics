@@ -6,7 +6,7 @@ import { MusicSearch, SearchInstead } from './MusicSearch';
 
 const apiUrl = import.meta.env.VITE_MUSIC_API_URL?.replace(/\/+$/, '') || (import.meta.env.DEV ? '/api/music' : '');
 
-export type ProjectVideo = Pick<VideoProject, 'youtubeVideoId' | 'youtubeUrl' | 'title'>;
+export type ProjectVideo = Pick<VideoProject, 'youtubeVideoId' | 'youtubeUrl' | 'title'> & { durationMs?: number };
 
 interface ProjectStarterProps {
   onImport: (video: ProjectVideo) => void;
@@ -48,6 +48,7 @@ export function ProjectStarter({ onImport, onCreate }: ProjectStarterProps) {
             onSelect={async (item, track) => {
               const video = {
                 youtubeVideoId: item.videoId,
+                durationMs: item.duration * 1000,
                 youtubeUrl: `https://www.youtube.com/watch?v=${item.videoId}`,
                 title: `${item.title} — ${item.byline}`,
               };

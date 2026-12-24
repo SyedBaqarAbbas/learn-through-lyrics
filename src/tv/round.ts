@@ -12,6 +12,7 @@ interface Miss extends MistakeRecord {
   wordIndex?: number;
   question?: number;
   startMs?: number;
+  revealed?: boolean;
 }
 
 export interface Round {
@@ -83,6 +84,21 @@ export function restoreRounds(saved: TvProgress | undefined, cues: SubtitleCue[]
   return rounds;
 }
 
+// The last mistake belongs to the current blank only while it has rejected
+// guesses. Keeping the flag there lets both resume and review use it.
+export function revealStatus(round: Round) {
+  if (round.solved || round.rejected.length < 2) return;
+  return round.mistakes.at(-1)?.revealed ? 'revealed' : 'available';
+}
+
+export function revealAnswer(round: Round): Round {
+  if (revealStatus(round) !== 'available') return round;
+  const mistakes = round.mistakes.slice();
+  const last = mistakes.length - 1;
+  mistakes[last] = { ...mistakes[last], revealed: true };
+  return { ...round, mistakes };
+}
+
 export interface Answer {
   value: string;
   target: string;
@@ -102,11 +118,14 @@ export function submit(round: Round, cues: SubtitleCue[], index: number, answer:
       blank: last ? round.blank : round.blank + 1, solved: last };
   }
   const rejected = [...round.rejected, value];
-  const miss: Miss = { cueId: cue.id, wordIndex, targetWord: target, cueText: cue.text,
-    question: index + 1, startMs: cue.startMs, incorrectOptions: rejected };
   const mistakes = round.mistakes.slice();
-  if (round.rejected.length) mistakes[mistakes.length - 1] = miss;
-  else mistakes.push(miss);
+  if (round.rejected.length) {
+    const last = mistakes.length - 1;
+    mistakes[last] = { ...mistakes[last], incorrectOptions: rejected };
+  } else {
+    mistakes.push({ cueId: cue.id, wordIndex, targetWord: target, cueText: cue.text,
+      question: index + 1, startMs: cue.startMs, incorrectOptions: rejected });
+  }
   return { ...next, rejected, mistakes };
 }
 

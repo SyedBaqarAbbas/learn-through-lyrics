@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { finishQuestion, newRound, points, questionIndex, restoreRounds, submit } from './round';
+import { finishQuestion, newRound, points, questionIndex, restoreRounds, revealAnswer, revealStatus, submit } from './round';
 import type { Answer, TvProgress } from './round';
 import { starter } from './starter';
 
@@ -33,6 +33,32 @@ describe('TV quiz rounds', () => {
     const restored = restoreRounds(structuredClone({ ...saved, rounds }), cues);
     expect(restored.typing).toEqual(newRound());
     expect(restored['multiple-choice']).toMatchObject({ blank: 1, rejected: ['car'], difficulty: 'expert' });
+  });
+
+  it('keeps a reveal on just the missed blank through resume, more guesses and retyping', () => {
+    const first = submit(newRound('expert'), cues, 0, miss);
+    expect(revealAnswer(first)).toBe(first);
+    const second = submit(first, cues, 0, { ...miss, value: 'bus' });
+    expect(revealStatus(second)).toBe('available');
+    const revealed = revealAnswer(second);
+    expect(revealed).toMatchObject({ solved: false, blank: 0, correctAnswers: 0, totalAttempts: 2 });
+    expect(revealAnswer(revealed)).toBe(revealed);
+    expect(second.mistakes[0].revealed).toBeUndefined();
+
+    const rounds = { ...restoreRounds(undefined, cues), typing: revealed };
+    const restored = restoreRounds(structuredClone({ ...saved, mode: 'typing', rounds }), cues);
+    expect(revealStatus(restored.typing)).toBe('revealed');
+    expect(restored['multiple-choice']).toEqual(newRound());
+    const retry = submit(restored.typing, cues, 0, { ...miss, value: 'bike' });
+    expect(revealStatus(retry)).toBe('revealed');
+    const next = submit(retry, cues, 0, { ...answer, last: false });
+    expect(next).toMatchObject({ blank: 1, correctAnswers: 1, totalAttempts: 4,
+      mistakes: [{ targetWord: 'train', incorrectOptions: ['car', 'bus', 'bike'], revealed: true }] });
+    expect(points(next)).toBe(4);
+    expect(revealStatus(next)).toBeUndefined();
+    const wrong = submit(next, cues, 0, { ...miss, wordIndex: 5, target: 'to' });
+    expect(wrong.mistakes[1].revealed).toBeUndefined();
+    expect(revealStatus(wrong)).toBeUndefined();
   });
 
   it('counts individual blanks and charges each mistake regardless of order', () => {

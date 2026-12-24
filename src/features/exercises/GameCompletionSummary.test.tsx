@@ -107,6 +107,19 @@ describe('GameCompletionSummary Component', () => {
     expect(handleRestart).toHaveBeenCalledTimes(1);
   });
 
+  it('focuses the review answer without letting browser focus scroll past the prompt', () => {
+    useLearningStore.getState().recordMistake('rain', 'rain falls', 'snow');
+    render(<GameCompletionSummary totalCues={1} onRestartGame={vi.fn()} />);
+    const focus = vi.spyOn(HTMLInputElement.prototype, 'focus');
+    try {
+      fireEvent.click(screen.getByText('Retry missed words'));
+      expect(screen.getByRole('textbox', { name: 'Type missing word' })).toHaveFocus();
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    } finally {
+      focus.mockRestore();
+    }
+  });
+
   it.each([
     ['北京', '我喜欢北京。', '我喜欢____。'],
     ['喜欢', '我喜欢北京。', '我____北京。'],

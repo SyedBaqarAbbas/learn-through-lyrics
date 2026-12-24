@@ -55,6 +55,13 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
     return byText;
   }, [allCues]);
   const active = review?.active ? mistakes[reviewed] : null;
+  React.useLayoutEffect(() => {
+    const input = answerInput.current;
+    if (!input) return;
+    input.form?.scrollIntoView?.({ block: 'start' });
+    input.focus({ preventScroll: true });
+  }, [active, reviewed]);
+
   const replayButton = (text: string, word?: string) => {
     const cue = cuesByText.get(text);
     if (!cue || !onReplayPhrase) return null;
@@ -71,7 +78,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
     const target = normalizeText(active.targetWord) || active.targetWord;
     const prompt = retryPrompt(active.cueText, active.targetWord);
     return (
-      <form key={reviewed} className="p-6 space-y-4 bg-slate-900 rounded-2xl text-center text-white"
+      <form key={reviewed} className="scroll-mt-28 p-6 space-y-4 bg-slate-900 rounded-2xl text-center text-white"
         onSubmit={event => {
           event.preventDefault();
           const input = answerInput.current;
@@ -89,7 +96,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
         <h2 className="font-bold">Missed word {reviewed + 1} of {mistakes.length}</h2>
         <p className="text-lg">{prompt}</p>
         {replayButton(active.cueText)}
-        <input autoFocus ref={answerInput} aria-label="Type missing word" placeholder="Type missing word"
+        <input ref={answerInput} aria-label="Type missing word" placeholder="Type missing word"
           autoComplete="off" spellCheck={false} className="block w-full bg-slate-800 rounded-xl p-3" />
         <p role="status" className="text-rose-300">{incorrect && 'Try again.'}</p>
         <div className="flex flex-wrap justify-center gap-4">

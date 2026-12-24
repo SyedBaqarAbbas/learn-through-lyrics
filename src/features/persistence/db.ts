@@ -155,6 +155,7 @@ export const progressSchema = z.object({
     cueId: z.string(),
     activeBlankIndex: z.int().nonnegative(),
     typingAttempts: z.int().nonnegative().optional(),
+    spellingMiss: z.object({ count: z.int().positive(), index: z.int().nonnegative(), shown: z.boolean() }).optional(),
     hinted: z.boolean().optional(),
     revealed: z.boolean().optional(),
     unknownHistory: z.boolean().optional(),

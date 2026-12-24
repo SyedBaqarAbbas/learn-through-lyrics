@@ -11,6 +11,7 @@ import { TranscriptView } from './features/transcripts/TranscriptView';
 import { WatchMode } from './features/exercises/WatchMode';
 import { KaraokeMode } from './features/exercises/KaraokeMode';
 import { MultipleChoiceMode } from './features/exercises/MultipleChoiceMode';
+import { StarterLesson } from './features/exercises/StarterLesson';
 import { TypingMode } from './features/exercises/TypingMode';
 import { LineRepeatControls, CUE_REPLAY_LEAD_IN_MS } from './features/exercises/LineRepeatControls';
 import { prepareQuizCues } from './features/exercises/exerciseGenerator';
@@ -631,6 +632,7 @@ export function App() {
               <h1 className={resume ? "sr-only" : "text-[22px] sm:text-4xl text-balance font-black text-slate-100 tracking-tight leading-tight"}>
                 Master Any Language Through <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">Song Lyrics & Videos</span>
               </h1>
+              {library?.projects.length === 0 && <StarterLesson />}
               <ProjectStarter onImport={startImport} onCreate={openSearchResult} />
 
             </div>

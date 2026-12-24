@@ -201,7 +201,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     await expect(page.getByRole('heading', { name: /Weather observations/ })).toBeVisible();
     const button = (name: string) => page.getByRole('button', { name, exact: true });
     await page.getByRole('button', { name: /^typing$/i }).click();
-    await expect(page.getByText('Question 1 of 2')).toBeVisible();
+    await expect(page.getByText('Question 1 of 2', { exact: true })).toBeVisible();
     const input = page.getByRole('textbox', { name: /type missing word/i });
     const gap = page.getByText('____', { exact: true }).first();
     async function checkQuestion() {

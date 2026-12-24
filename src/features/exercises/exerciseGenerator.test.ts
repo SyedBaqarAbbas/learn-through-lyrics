@@ -29,6 +29,24 @@ describe('quiz vocabulary', () => {
     expect(new Set(item.options)).toEqual(new Set(['나는', '너를', '사랑해', '오늘']));
   });
 
+  it('limits short Latin-script lessons to distinct answers, even without a language tag', () => {
+    expect(exercise('Hola')[0].options).toEqual(['Hola']);
+    for (const item of exercise('¡Hola! hola NO no.')) {
+      expect(item.options.map(normalizeText).sort()).toEqual(['hola', 'no']);
+      expect(item.options[item.correctOptionIndex]).toBe(item.targetWord);
+    }
+  });
+
+  it('keeps four distinct lesson choices for a larger Spanish vocabulary', () => {
+    const words = ['mesa', 'silla', 'puerta', 'ventana', 'pared', 'suelo'];
+    for (const item of exercise(words.join(' '))) {
+      expect(item.options).toHaveLength(4);
+      expect(new Set(item.options).size).toBe(4);
+      expect(item.options.every(word => words.includes(word))).toBe(true);
+      expect(item.options[item.correctOptionIndex]).toBe(item.targetWord);
+    }
+  });
+
   it('uses distinct lesson vocabulary regardless of case and punctuation', () => {
     const items = exercise('sol LUNA Luna. cielo azul');
     for (const item of items) {

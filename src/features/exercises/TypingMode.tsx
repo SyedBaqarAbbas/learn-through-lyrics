@@ -10,6 +10,27 @@ import { RotateCcwIcon, CheckIcon, AlertCircleIcon, ArrowRightIcon } from '../..
 
 const graphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter() : null;
 
+function splitCharacters(word: string) {
+  return graphemes
+    ? Array.from(graphemes.segment(word), part => part.segment)
+    : Array.from(word);
+}
+
+// Used only after exact grading. Allow one substitution in longer words,
+// or any number of differences confined to combining marks.
+function spellingMissIndex(target: string, guess: string) {
+  const expected = splitCharacters(target);
+  const entered = splitCharacters(guess);
+  if (expected.length !== entered.length) return -1;
+
+  const first = expected.findIndex((letter, i) => letter !== entered[i]);
+  if (first < 0) return -1;
+  const withoutMarks = (word: string) => word.normalize('NFD').replace(/\p{M}/gu, '');
+  if (withoutMarks(target) === withoutMarks(guess)) return first;
+  return expected.length >= 3 && expected.every((letter, i) => i === first || letter === entered[i])
+    ? first : -1;
+}
+
 interface TypingModeProps {
   firstPlay?: boolean;
   inputRef?: React.RefObject<HTMLInputElement | null>;
@@ -142,9 +163,10 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   }
 
   const { targetWord } = activeItem;
-  const characters = graphemes
-    ? Array.from(graphemes.segment(targetWord), part => part.segment)
-    : Array.from(targetWord);
+  const characters = splitCharacters(targetWord);
+  const spellingMiss = difficulty === 'expert' ? partial?.spellingMiss : undefined;
+  const hintLetter = spellingMiss && spellingMiss.count >= 3
+    ? splitCharacters(normalizeText(targetWord))[spellingMiss.index] : undefined;
   const progress = question.items.length > 1
     ? `Blank ${activeBlankIndex + 1} of ${question.items.length}`
     : question.isPhrase ? 'Type the whole phrase' : 'Type the missing word';
@@ -156,14 +178,18 @@ export const TypingMode: React.FC<TypingModeProps> = ({
 
     const store = useLearningStore.getState();
     const target = normalizeText(targetWord);
-    const correct = target ? normalizeText(answer) === target : answer === targetWord;
+    const guess = normalizeText(answer);
+    const correct = target ? guess === target : answer === targetWord;
     if (!correct) {
+      const index = difficulty === 'expert' ? spellingMissIndex(target, guess) : -1;
       store.setPartialAnswer({
         ...(partial ?? { cueId: currentCue.id, activeBlankIndex, disabledOptions: [] }),
         typingAttempts: attempts + 1,
+        spellingMiss: index < 0 ? undefined : { index, count: (spellingMiss?.count ?? 0) + 1, shown: false },
       });
       store.recordMistake(targetWord, currentCue.text, answer);
       onAnswerSubmit(false);
+      inputRef.current?.focus();
       inputRef.current?.select();
       return;
     }
@@ -266,6 +292,11 @@ export const TypingMode: React.FC<TypingModeProps> = ({
                     Try again.
                   </span>
                 )}
+                {hintLetter && spellingMiss?.shown && (
+                  <span className="text-amber-300">
+                    Character #{spellingMiss.index + 1} is <strong>{hintLetter}</strong>.
+                  </span>
+                )}
                 {showHint && (
                   <span className="text-amber-300 wrap-anywhere">
                     {revealed
@@ -278,6 +309,21 @@ export const TypingMode: React.FC<TypingModeProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {!isAnswered && partial && hintLetter && spellingMiss && !spellingMiss.shown && (
+              <button
+                type="button"
+                onClick={() => {
+                  useLearningStore.getState().setPartialAnswer({
+                    ...partial, hinted: true, spellingMiss: { ...spellingMiss, shown: true },
+                  });
+                  inputRef.current?.focus();
+                  inputRef.current?.select();
+                }}
+                className="text-xs text-indigo-400 hover:text-indigo-300 underline cursor-pointer"
+              >
+                Show spelling hint
+              </button>
+            )}
             {partial && showHint && attempts >= 2 && !revealed && (
               <button
                 type="button"

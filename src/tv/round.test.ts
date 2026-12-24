@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { beginDrill, finishQuestion, newRound, points, practiceTextFromWatch, questionIndex, restoreRounds, reviewTargets, submit, submitDrill } from './round';
+import {
+  beginDrill, finishQuestion, newRound, points, practiceTextFromWatch, questionIndex, restoreRounds,
+  revealAnswer, revealStatus, reviewTargets, submit, submitDrill,
+} from './round';
 import type { Answer, TvProgress } from './round';
 import { starter } from './starter';
 
@@ -11,6 +14,19 @@ const saved: TvProgress = { projectId: 'test', mode: 'multiple-choice', difficul
   completedCueIds: [cues[0].id], updatedAt: '' };
 
 describe('TV quiz rounds', () => {
+  it('keeps a revealed Type word and both guesses when continuing in text mode from Watch', () => {
+    const first = submit(newRound(), cues, 0, miss);
+    const second = submit(first, cues, 0, { ...miss, value: 'bus' });
+    const resumed = practiceTextFromWatch(revealAnswer(second));
+    expect(resumed.textOnly).toBe(true);
+    expect(revealStatus(resumed)).toBe('revealed');
+    const retyped = submit(resumed, cues, 0, answer);
+    expect(retyped.mistakes).toMatchObject([{ revealed: true, incorrectOptions: ['car', 'bus'] }]);
+    expect(reviewTargets(retyped.mistakes, cues)).toEqual([
+      { mistakeIndex: 0, questionIndex: 0, wordIndex: answer.wordIndex },
+    ]);
+  });
+
   it('continues an active Quiz drill in text mode from Watch without resetting progress', () => {
     const round = { ...newRound(), correctAnswers: 2, totalAttempts: 4,
       drill: { active: true, index: 1, total: 2, solved: false, rejected: ['folder'], textOnly: false } };
@@ -41,6 +57,32 @@ describe('TV quiz rounds', () => {
     const restored = restoreRounds(structuredClone({ ...saved, rounds }), cues);
     expect(restored.typing).toEqual(newRound());
     expect(restored['multiple-choice']).toMatchObject({ blank: 1, rejected: ['car'], difficulty: 'expert' });
+  });
+
+  it('keeps a reveal on just the missed blank through resume, more guesses and retyping', () => {
+    const first = submit(newRound('expert'), cues, 0, miss);
+    expect(revealAnswer(first)).toBe(first);
+    const second = submit(first, cues, 0, { ...miss, value: 'bus' });
+    expect(revealStatus(second)).toBe('available');
+    const revealed = revealAnswer(second);
+    expect(revealed).toMatchObject({ solved: false, blank: 0, correctAnswers: 0, totalAttempts: 2 });
+    expect(revealAnswer(revealed)).toBe(revealed);
+    expect(second.mistakes[0].revealed).toBeUndefined();
+
+    const rounds = { ...restoreRounds(undefined, cues), typing: revealed };
+    const restored = restoreRounds(structuredClone({ ...saved, mode: 'typing', rounds }), cues);
+    expect(revealStatus(restored.typing)).toBe('revealed');
+    expect(restored['multiple-choice']).toEqual(newRound());
+    const retry = submit(restored.typing, cues, 0, { ...miss, value: 'bike' });
+    expect(revealStatus(retry)).toBe('revealed');
+    const next = submit(retry, cues, 0, { ...answer, last: false });
+    expect(next).toMatchObject({ blank: 1, correctAnswers: 1, totalAttempts: 4,
+      mistakes: [{ targetWord: 'train', incorrectOptions: ['car', 'bus', 'bike'], revealed: true }] });
+    expect(points(next)).toBe(4);
+    expect(revealStatus(next)).toBeUndefined();
+    const wrong = submit(next, cues, 0, { ...miss, wordIndex: 5, target: 'to' });
+    expect(wrong.mistakes[1].revealed).toBeUndefined();
+    expect(revealStatus(wrong)).toBeUndefined();
   });
 
   it('counts individual blanks and charges each mistake regardless of order', () => {
@@ -84,6 +126,21 @@ describe('TV quiz rounds', () => {
     expect(finished).toMatchObject(result);
     expect(points(finished)).toBe(14);
     expect(beginDrill(finished, 2).drill?.index).toBe(0);
+  });
+
+  it('keeps reveals during a retry drill separate from the original mistakes', () => {
+    const original = submit(newRound(), cues, 0, miss);
+    const first = submitDrill(beginDrill(original, 2), miss);
+    const second = submitDrill(first, { ...miss, value: 'bus' });
+    expect(revealStatus(second)).toBe('available');
+    const revealed = revealAnswer(second);
+    expect(revealStatus(revealed)).toBe('revealed');
+    expect(revealed.mistakes).toBe(original.mistakes);
+    expect(revealed.mistakes[0].revealed).toBeUndefined();
+    const next = finishQuestion(submitDrill(revealed, answer), cues);
+    expect(next.drill?.index).toBe(1);
+    expect(revealStatus(next)).toBeUndefined();
+    expect(next.drill?.revealed).toBeFalsy();
   });
 
   it('uses exact occurrences for replay and skips ambiguous or missing legacy phrases', () => {

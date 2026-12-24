@@ -344,6 +344,31 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
   });
 }
 
+for (const silent of [false, true]) {
+  test(`beginner typing reports hinted spelling with ${silent ? 'text only' : 'playback'}`, async ({ page }) => {
+    await openTyping(page, '0,6,parcel');
+    await page.getByRole('combobox').selectOption('beginner');
+    await page.getByRole('button', { name: 'Restart quiz' }).click();
+    await page.getByRole('button', { name: /confirm & restart/i }).click();
+    if (silent) {
+      await page.waitForFunction(() => !!window.tvPlayer);
+      await page.evaluate(() => window.tvPlayer.fail(100));
+      await page.getByRole('button', { name: 'Practice text' }).click();
+      await expect(page.getByRole('button', { name: /replay/i })).toHaveCount(0);
+    }
+    await expect(page.getByText(/Starts with/)).toBeVisible();
+    await typeAnswer(page, 'parcel');
+    const practice = page.getByText('Assisted typing', { exact: true });
+    await expect(practice).toBeVisible();
+    await expect(practice.locator('..')).toHaveText(silent ? 'Assisted typing · Text only' : 'Assisted typing');
+    await expect(page.getByText(/1 of 1 answers correct/)).toBeVisible();
+    await expect(page.getByText('100%', { exact: true })).toBeVisible();
+    await expect(page.getByText('First try').locator('..').locator('dd')).toHaveText('0');
+    await expect(page.getByText('With a letter hint').locator('..').locator('dd')).toHaveText('1');
+    await expect(page.getByText(/flawless|first attempt|master listener|listening/i)).toHaveCount(0);
+  });
+}
+
 test('mixed-script review hides both copies of a missed word beside unspaced text', async ({ page }) => {
   await openTyping(page, '0,6,今天desk，明天desk！');
   await chooseExpert(page);

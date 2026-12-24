@@ -10,6 +10,7 @@ import { useLearningStore } from '../../stores/useLearningStore';
 import { TrophyIcon, StarIcon, BookOpenIcon, RefreshCwIcon, ArrowRightIcon, CheckIcon } from '../../components/icons';
 
 interface GameCompletionSummaryProps {
+  textOnly?: boolean;
   totalCues: number;
   allCues?: SubtitleCue[];
   onReplayPhrase?: (cue: SubtitleCue) => void;
@@ -44,6 +45,7 @@ function retryPrompt(cueText: string, targetWord: string) {
 }
 
 export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
+  textOnly,
   totalCues,
   allCues = [],
   onReplayPhrase,
@@ -74,7 +76,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
 
   const replayButton = (text: string, word?: string) => {
     const cue = cuesByText.get(text);
-    if (!cue || !onReplayPhrase) return null;
+    if (textOnly || !cue || !onReplayPhrase) return null;
     return (
       <button type="button" onClick={() => onReplayPhrase(cue)}
         aria-label={word ? `Replay phrase for ${word}` : 'Replay phrase'}
@@ -122,17 +124,22 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
   const displayMistakes = reviewed && remaining ? [...mistakes.slice(reviewed), ...mistakes.slice(0, reviewed)] : mistakes;
   const unknown = correctAnswers - Object.values(outcomes).reduce((sum, count) => sum + count, 0);
   const { accuracy, rating, wrongAnswers, title: ratingTitle } = quizResult(correctAnswers, totalAttempts, mistakes.length);
+  const assisted = outcomes.assisted > 0 || outcomes.revealed > 0;
+  const practice = submissionMode === 'mixed' ? 'Mixed practice · Multiple Choice and Typing'
+    : submissionMode === 'multiple-choice' ? 'Multiple Choice · Word recognition'
+    : submissionMode === 'typing' ? (assisted ? 'Assisted typing' : 'Typing practice')
+    : 'Quiz practice';
   let ratingColor = 'from-amber-400 to-orange-500';
-  let badgeText = 'Practice Makes Perfect 💪';
+  let badgeText = 'Practice complete';
   let IconComponent = BookOpenIcon;
 
   if (rating === 'perfect') {
     ratingColor = 'from-amber-300 via-yellow-400 to-amber-500';
-    badgeText = 'Perfect Score! 🏆';
+    badgeText = '100% submission accuracy';
     IconComponent = TrophyIcon;
   } else if (rating === 'outstanding') {
     ratingColor = 'from-emerald-400 to-teal-500';
-    badgeText = 'Master Listener 🌟';
+    badgeText = 'Strong accuracy';
     IconComponent = StarIcon;
   } else if (rating === 'great') {
     ratingColor = 'from-indigo-400 to-purple-500';
@@ -165,13 +172,15 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
               {badgeText}
             </span>
             <h2 className={`text-3xl sm:text-5xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r ${ratingColor}`}>
-              {ratingTitle}
+              {rating === 'perfect' ? 'All submissions correct' : ratingTitle}
             </h2>
           </>
         )}
-        {submissionMode === 'mixed' && (
-          <p className="text-sm font-semibold text-indigo-300">Mixed practice · Multiple Choice and Typing</p>
-        )}
+        <p className="text-sm font-semibold text-indigo-300">
+          <span>{practice}</span>
+          {assisted && submissionMode !== 'typing' && ' · Assisted'}
+          {textOnly && ' · Text only'}
+        </p>
         <p className="text-sm text-slate-400 max-w-md mx-auto">
           You completed {totalCues > 1 && 'all '}<strong className="text-slate-200">{totalCues}</strong> {totalCues === 1 ? 'question' : 'questions'}.
           {' '}{correctAnswers} of {totalAttempts} answers correct, counting each blank and retry during the quiz.
@@ -225,7 +234,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
             <span>{reviewComplete ? `Missed in the quiz (${mistakes.length})` : `Words to Revise (${remaining})`}</span>
           </h3>
           <span className="text-xs text-slate-400 font-medium">
-            {mistakes.length > 0 ? 'Select a missed word for its meaning' : wrongAnswers ? '' : 'No review needed!'}
+            {mistakes.length > 0 ? 'Select a missed word for its meaning' : ''}
           </span>
         </div>
 
@@ -236,9 +245,9 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
             <div className="inline-flex p-2 bg-emerald-500/20 text-emerald-400 rounded-full mb-1">
               <CheckIcon className="w-6 h-6" />
             </div>
-            <p className="text-sm font-semibold text-emerald-300">Flawless Listening!</p>
+            <p className="text-sm font-semibold text-emerald-300">No incorrect submissions</p>
             <p className="text-xs text-emerald-400/80">
-              You answered every question correctly on your first attempt without any incorrect choices.
+              {assisted ? 'You used help to complete the quiz.' : 'There are no missed words to review.'}
             </p>
           </div>
         ) : (
@@ -294,7 +303,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
           className="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold inline-flex items-center gap-2 transition shadow-lg cursor-pointer"
         >
           <RefreshCwIcon className="w-4 h-4" />
-          <span>Play Again / Replay Game</span>
+          <span>Play Again</span>
         </button>
 
         {onSwitchMode && (

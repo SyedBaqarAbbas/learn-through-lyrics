@@ -6,6 +6,8 @@ import { starterMeaning } from './starter';
 import { points, type ReviewTarget, type Round } from './round';
 
 interface Props {
+  typing?: boolean;
+  canReplay?: boolean;
   isStarter?: boolean;
   questions: number;
   round: Round;
@@ -17,15 +19,14 @@ interface Props {
   exit: () => void;
 }
 
-export function QuizSummary({ isStarter, questions, round, targets, replay, retry, focusIndex, restart, exit }: Props) {
+export function QuizSummary({ isStarter, typing, questions, round, canReplay = !round.textOnly, targets, replay, retry, focusIndex, restart, exit }: Props) {
   const { totalAttempts, correctAnswers, mistakes, drill } = round;
   const textOnly = round.textOnly || round.practicedSilently;
   const resume = drill && drill.index < targets.length;
   const count = resume ? targets.length - drill.index : targets.length;
   const { accuracy, title, rating, wrongAnswers } = quizResult(correctAnswers, totalAttempts, mistakes.length);
-  const heading = textOnly
-    ? (rating === 'perfect' ? 'Perfect score!' : 'Practice complete')
-    : rating === 'outstanding' ? 'Outstanding work!' : title;
+  const assisted = round.assisted || mistakes.some(mistake => mistake.revealed);
+  const heading = assisted || textOnly ? 'Practice complete' : title;
   const review = useRef<HTMLDivElement>(null);
   const again = useRef<HTMLButtonElement>(null);
   const [scrollable, setScrollable] = useState(false);
@@ -36,7 +37,8 @@ export function QuizSummary({ isStarter, questions, round, targets, replay, retr
     const overflows = !!list && list.scrollHeight > list.clientHeight;
     setScrollable(overflows);
     const row = list?.children[focusIndex ?? 0];
-    const action = (overflows || focusIndex !== undefined) && row?.querySelector<HTMLElement>('button, [data-scroll]');
+    const focusReview = focusIndex !== undefined || (overflows && mistakes.length > 1);
+    const action = focusReview && row?.querySelector<HTMLElement>('button, [data-scroll]');
     (action || again.current)?.focus();
   }, [mistakes, focusIndex]);
 
@@ -62,8 +64,9 @@ export function QuizSummary({ isStarter, questions, round, targets, replay, retr
   return <section className="summary">
     <div className="result">
       <div>
-        <span className="eyebrow"><Trophy/> Lesson complete{round.assisted && " · Assisted"}{textOnly && ' · Text only'}</span>
+        <span className="eyebrow"><Trophy/> Lesson complete{assisted && " · Assisted"}{textOnly && ' · Text only'}</span>
         <h2>{heading}</h2>
+        <p>{typing ? 'Typing practice' : 'Word recognition'}</p>
         <p>{correctAnswers} of {totalAttempts} submissions correct</p>
       </div>
       <dl>
@@ -97,11 +100,11 @@ export function QuizSummary({ isStarter, questions, round, targets, replay, retr
               {incorrectOptions.map(option => <s key={option}><X/><bdi>{option}</bdi></s>)}
             </div>
           </div>
-          {target ? <button aria-describedby={unavailableId} onClick={() => replay(target)}
+          {!canReplay ? <span/> : target ? <button aria-describedby={unavailableId} onClick={() => replay(target)}
             aria-label={'Replay phrase for ' + targetWord + (question ? ', question ' + question : '')}>
             <Play/> Replay phrase
           </button> : <span aria-describedby={unavailableId} tabIndex={-1} data-scroll>Replay unavailable</span>}
-          {unavailableId ? <span id={unavailableId}>Meaning unavailable</span> :
+          {unavailableId ? <span id={unavailableId} data-scroll={!canReplay || undefined} tabIndex={canReplay ? undefined : -1}>Meaning unavailable</span> :
           <button aria-label={`Meaning of ${targetWord}`} aria-expanded={lookup?.index === i}
             onClick={event => setLookup(lookup?.index === i ? undefined : { index: i, trigger: event.currentTarget })}
             onBlur={() => setLookup(undefined)}>
@@ -111,8 +114,8 @@ export function QuizSummary({ isStarter, questions, round, targets, replay, retr
       })}
     </div> : rating === 'perfect' ? <div className="review-message">
       <CircleCheck/>
-      <h3>{textOnly ? 'Flawless practice!' : 'Perfect quiz!'}</h3>
-      <p>You filled every blank correctly on your first try.</p>
+      <h3>All submissions correct</h3>
+      <p>{assisted ? 'You completed the blanks with help.' : 'You filled every blank correctly on your first try.'}</p>
     </div> : <div className="review-message">
       <h3>Only the score and totals were saved</h3>
       <p>Play again to see each missed word, the full line and your answers.</p>

@@ -162,6 +162,7 @@ export const progressSchema = z.object({
     typingAttempts: z.int().nonnegative().optional(),
     spellingMiss: z.object({ count: z.int().positive(), index: z.int().nonnegative(), shown: z.boolean() }).optional(),
     hinted: z.boolean().optional(),
+    previewed: z.boolean().optional(),
     revealed: z.boolean().optional(),
     unknownHistory: z.boolean().optional(),
     disabledOptions: z.array(z.int().min(0).max(3)).max(3),

@@ -71,6 +71,41 @@ async function chooseExpert(page: Page) {
   await page.getByRole('button', { name: /confirm & restart/i }).click();
 }
 
+test('text Typing allows direct recall and resumes a previewed draft without grading it', async ({ page }) => {
+  await page.route('https://**', route => route.abort());
+  await openTyping(page, '0,6,rain\n6,6,clouds gather');
+  await page.waitForFunction(() => !!window.tvPlayer);
+  await page.evaluate(() => window.tvPlayer.fail(100));
+  await page.getByRole('button', { name: 'Practice text' }).click();
+
+  const preview = page.getByRole('button', { name: /Preview line · Unscored/ });
+  const input = page.getByRole('textbox', { name: /type missing word/i });
+  await expect(preview).toBeVisible();
+  await expect(input).toBeEnabled();
+  await typeAnswer(page, 'rain');
+  await expect(page.getByText('Question 2 of 2', { exact: true })).toBeVisible();
+  await input.fill('cl');
+  await preview.click();
+  const study = page.getByRole('region', { name: 'Line preview' });
+  await expect(study).toContainText('clouds gather');
+  await expect(input).toHaveCount(0);
+  await study.getByRole('button', { name: 'Back to Typing' }).click();
+  await expect(study).toHaveCount(0);
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('cl');
+  await expect(page.getByText('100% (1/1)')).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('button', { name: /^Open weather\.csv/ }).click();
+  await expect(input).toHaveValue('cl');
+  await expect(page.getByText('100% (1/1)')).toBeVisible();
+  await expect(page.getByText(/Score:\s*10/)).toBeVisible();
+  const sentence = page.locator('p').filter({ hasText: '____' });
+  await typeAnswer(page, (await sentence.innerText()).includes('clouds') ? 'gather' : 'clouds');
+  await expect(page.locator('dl div').filter({ hasText: 'First try' }).locator('dd')).toHaveText('1');
+  await expect(page.locator('dl div').filter({ hasText: 'With a hint or preview' }).locator('dd')).toHaveText('1');
+});
+
 test('Typing waits for every blank and reviews the word the learner actually missed', async ({ page }) => {
   await openTyping(page, '0,6,rain falls\n6,6,sun');
   await chooseExpert(page);

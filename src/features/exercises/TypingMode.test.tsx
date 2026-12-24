@@ -33,8 +33,13 @@ function answer(value: string) {
 describe('TypingMode', () => {
   beforeEach(() => useLearningStore.getState().resetProgress());
 
-  it.each([['Pen', true], ['Pencil', true], ['Pencil', false]] as const)(
-    'restores draft %s after a rejection (%s)', (draft, rejected) => {
+  it.each([
+    ['Pen', true, false],
+    ['Pencil', true, false],
+    ['Pencil', false, false],
+    ['Pe', false, true],
+  ] as const)(
+    'restores draft %s (rejected %s, previewed %s)', (draft, rejected, previewed) => {
       const text = 'Pencil';
       const project = {
         id: 'desk', title: 'Desk', youtubeVideoId: '', youtubeUrl: '', createdAt: '', updatedAt: '',
@@ -46,12 +51,15 @@ describe('TypingMode', () => {
       renderExercise(text, 'intermediate');
       if (rejected) answer('marker');
       fireEvent.change(input(), { target: { value: draft } });
+      if (previewed) fireEvent.click(screen.getByRole('button', { name: /preview line/i }));
       const saved = structuredClone(captureProgress());
       cleanup();
       openLesson(project, saved);
       renderExercise(text, 'intermediate');
       expect(input()).toHaveValue(draft);
+      expect(screen.queryByRole('region', { name: 'Line preview' })).toBeNull();
       if (rejected) {
+        expect(screen.queryByRole('button', { name: /preview line/i })).toBeNull();
         expect(screen.getByText(/Previous submission/)).toBeVisible();
         expect(screen.getByText(/Starts with/)).toHaveTextContent('Starts with P');
       } else {
@@ -60,12 +68,36 @@ describe('TypingMode', () => {
       expect(useLearningStore.getState()).toMatchObject({ totalAttempts: rejected ? 1 : 0, score: 0 });
       answer(text);
       expect(captureProgress()?.partialAnswer).toBeNull();
+      expect(useLearningStore.getState().outcomes.assisted).toBe(rejected || previewed ? 1 : 0);
       cleanup();
       openLesson(project, saved);
       useLearningStore.getState().resetProgress();
       renderExercise(text, 'intermediate');
       expect(input()).toHaveValue('');
     });
+
+  it('previews a line without grading and counts every exposed blank as assisted', () => {
+    const onSubmit = renderExercise('Rain falls');
+    fireEvent.change(input(), { target: { value: 'Ra' } });
+    fireEvent.click(screen.getByRole('button', { name: /preview line/i }));
+    expect(screen.getByText('Rain falls')).toBeVisible();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Submit' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /back to typing/i }));
+    expect(screen.queryByText('Rain falls')).toBeNull();
+    expect(input()).toHaveFocus();
+    expect(input()).toHaveValue('Ra');
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(useLearningStore.getState()).toMatchObject({
+      score: 0, totalAttempts: 0, completedCueIds: new Set(), mistakes: [],
+    });
+    answer('Rain');
+    expect(screen.queryByRole('button', { name: /preview line/i })).toBeNull();
+    answer('falls');
+    expect(useLearningStore.getState()).toMatchObject({
+      score: 10, totalAttempts: 2, outcomes: { firstTry: 0, assisted: 2 },
+    });
+  });
 
   it('explains why a plausible alternative misses and accepts the original word', () => {
     const onSubmit = renderExercise('Visitors should bring a notebook.', 'intermediate');

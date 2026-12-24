@@ -18,6 +18,7 @@ final class AudioPicker extends WebChromeClient {
     private static final String AUDIO = "audio/*";
     private final Activity activity;
     private final String page;
+    private WebView connected;
     private String marker;
     private ValueCallback<Uri[]> pending;
 
@@ -28,20 +29,33 @@ final class AudioPicker extends WebChromeClient {
 
     void connect(WebView web) {
         if (marker != null || !page.equals(web.getUrl())) return;
+        connected = web;
         // WebView doesn't identify the requesting frame. Only the packaged top
         // document can add this private MIME type before a file input opens.
         marker = "application/x-ltl-" + UUID.randomUUID();
         web.evaluateJavascript(String.format("""
-            if (location.href === '%s') document.addEventListener('click', ({target}) => {
-                if (target instanceof HTMLInputElement && target.type === 'file' && target.accept === 'audio/*') {
-                    target.accept = 'audio/*,%s';
-                    setTimeout(() => { target.accept = 'audio/*'; }, 0);
-                }
-            }, true);
+            if (location.href === '%s') {
+                document.addEventListener('click', ({target}) => {
+                    if (target instanceof HTMLInputElement && target.type === 'file' && target.accept === 'audio/*') {
+                        target.dataset.ltlPicker = 'open';
+                        target.accept = 'audio/*,%s';
+                        setTimeout(() => { target.accept = 'audio/*'; }, 0);
+                    }
+                }, true);
+                document.addEventListener('cancel', event => {
+                    const input = event.target;
+                    if (input.dataset?.ltlPicker === 'cancelled') event.stopImmediatePropagation();
+                    else if (input.dataset?.ltlPicker === 'open') input.dataset.ltlPicker = 'cancelled';
+                }, true);
+                document.addEventListener('change', ({target}) => {
+                    if (target.dataset?.ltlPicker === 'open') delete target.dataset.ltlPicker;
+                }, true);
+            }
             """, page, marker), null);
     }
 
     void disconnect() {
+        connected = null;
         marker = null;
         finish(null);
     }
@@ -100,6 +114,14 @@ final class AudioPicker extends WebChromeClient {
     private void finish(Uri[] selection) {
         ValueCallback<Uri[]> callback = pending;
         pending = null;
-        if (callback != null) callback.onReceiveValue(selection);
+        if (callback == null) return;
+        callback.onReceiveValue(selection);
+        // Older TV WebViews don't fire cancel. Deliver it once even if the
+        // browser also fires it, so the lesson can resume after the picker.
+        if (selection == null && connected != null) {
+            connected.evaluateJavascript("""
+                document.querySelector('input[data-ltl-picker="open"]')?.dispatchEvent(new Event('cancel'));
+                """, null);
+        }
     }
 }

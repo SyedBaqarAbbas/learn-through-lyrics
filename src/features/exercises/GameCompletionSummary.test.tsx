@@ -12,6 +12,7 @@ describe('GameCompletionSummary Component', () => {
       correctAnswers: 10,
       completedCueIds: new Set(['c1', 'c2']),
       mistakes: [],
+      review: null,
     });
   });
 
@@ -107,7 +108,7 @@ describe('GameCompletionSummary Component', () => {
     expect(screen.getByText(expected, { normalizer: text => text })).toBeVisible();
   });
 
-  it('replays and retries distinct misses without changing saved results', () => {
+  it('replays and resumes distinct misses without changing saved results', () => {
     const cues = ['rain falls', 'sun shines', 'clouds gather'].map((text, index) => ({
       id: String(index), index, text, normalizedText: text, startMs: index * 6000, endMs: index * 6000 + 6000,
     }));
@@ -118,6 +119,7 @@ describe('GameCompletionSummary Component', () => {
     openLesson(project);
     useLearningStore.setState({
       mode: 'multiple-choice', score: 22, totalAttempts: 7, correctAnswers: 3,
+      outcomes: { firstTry: 1, retry: 2, assisted: 0, revealed: 0 },
       completedCueIds: new Set(cues.map(cue => cue.id)),
     });
     const { recordMistake } = useLearningStore.getState();
@@ -142,14 +144,32 @@ describe('GameCompletionSummary Component', () => {
     expect(screen.getByText('____ falls')).toBeVisible();
     answer('Rain');
     expect(screen.getByText('clouds ____')).toBeVisible();
-    answer('gather');
-    expect(screen.getByText('Words to Revise (2)')).toBeVisible();
+    answer('wrong again');
     view.unmount();
     openLesson(project, structuredClone(captureProgress()));
+    const resumed = render(summary);
+    expect(screen.getByText('Missed word 2 of 2')).toBeVisible();
+    expect(screen.getByText('clouds ____')).toBeVisible();
+    fireEvent.click(screen.getByText('Back to results'));
+    expect(screen.getByText('Words to Revise (1)')).toBeVisible();
+    const [pending, corrected] = screen.getAllByRole('article');
+    expect(pending).toHaveTextContent(/gather.*Needs practice/);
+    expect(corrected).toHaveTextContent(/rain.*Reviewed/);
+    fireEvent.click(screen.getByText('Retry missed words'));
+    expect(screen.getByText('clouds ____')).toBeVisible();
+    answer('gather');
+    expect(screen.getByText('Review complete!')).toBeVisible();
+    expect(screen.getByText('Missed in the quiz (2)')).toBeVisible();
+    resumed.unmount();
+    openLesson(project, structuredClone(captureProgress()));
     render(summary);
+    expect(screen.getByText('Review complete!')).toBeVisible();
+    expect(screen.queryByText('Retry missed words')).toBeNull();
     expect(screen.getByText('22')).toBeVisible();
     expect(screen.getByText('3 incorrect attempts')).toBeVisible();
     expect(screen.getByText(/3 of 7 answers correct/)).toBeVisible();
+    expect(screen.getByText('First try').nextElementSibling).toHaveTextContent('1');
+    expect(screen.getByText('Retry without a hint').nextElementSibling).toHaveTextContent('2');
     expect(useLearningStore.getState().mistakes).toEqual(original?.mistakes);
   });
 });

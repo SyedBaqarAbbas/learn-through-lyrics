@@ -62,6 +62,22 @@ describe('GameCompletionSummary Component', () => {
     expect(screen.getByText('need')).toBeInTheDocument();
   });
 
+  it.each([
+    ['Frère', 'French · brother'],
+    ['Pedimos', 'Spanish · we ask for, we order'],
+  ])('looks up %s without changing the recorded answer', (targetWord, meaning) => {
+    useLearningStore.setState({
+      mistakes: [{ targetWord, cueText: targetWord, incorrectOptions: ['sample'] }],
+      correctAnswers: 9,
+    });
+    render(<GameCompletionSummary totalCues={10} onRestartGame={vi.fn()} />);
+    const before = useLearningStore.getState();
+    fireEvent.click(screen.getByRole('button', { name: 'Meaning of ' + targetWord }));
+    expect(screen.getByText(meaning)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /close meaning/i }));
+    expect(useLearningStore.getState()).toBe(before);
+  });
+
   it('counts each blank and retry separately from questions and unique words', () => {
     useLearningStore.setState({
       correctAnswers: 7, totalAttempts: 9,

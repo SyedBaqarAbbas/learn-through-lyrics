@@ -322,3 +322,11 @@ export function parseSubtitleFile(content: string, filename: string, recordingDu
 
   return cues;
 }
+
+export function practiceText(raw: string): string {
+  return sanitizeSubtitleText(raw)
+    .replace(/\[(?:music|instrumental|applause|laughter)\]|\((?:music|instrumental|applause|laughter)\)/gi, ' ')
+    .split(/\s+/)
+    .filter(word => /[\p{L}\p{N}]/u.test(word))
+    .join(' ');
+}

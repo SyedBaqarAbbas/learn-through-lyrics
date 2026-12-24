@@ -13,6 +13,7 @@ interface Miss extends MistakeRecord {
   wordIndex?: number;
   question?: number;
   startMs?: number;
+  revealed?: boolean;
 }
 
 export interface Round {
@@ -22,6 +23,8 @@ export interface Round {
   seed: number;
   activeId?: string;
   blank: number;
+  targets?: number[];
+  previousTarget?: string;
   rejected: string[];
   solved: boolean;
   completedCueIds: string[];
@@ -30,7 +33,10 @@ export interface Round {
   mistakes: Miss[];
   textOnly: boolean;
   // The completed round remains the source of truth for points and guesses.
-  drill?: { index: number; total: number; active: boolean; rejected: string[]; solved: boolean; textOnly: boolean };
+  drill?: {
+    index: number; total: number; active: boolean; rejected: string[];
+    solved: boolean; textOnly: boolean; revealed?: boolean;
+  };
   // Keep pre-upgrade points and their historical scoring rules intact.
   legacy?: { score: number; correct: number; attempts: number };
 }
@@ -45,6 +51,11 @@ export function newRound(difficulty: DifficultyLevel = 'beginner', seed = 12345)
 export function selectDifficulty(round: Round, difficulty: DifficultyLevel): Round {
   const current = round.questionDifficulty ?? round.difficulty;
   return { ...round, difficulty, questionDifficulty: current === difficulty ? undefined : current };
+}
+
+export function practiceTextFromWatch(round: Round): Round {
+  const { drill } = round;
+  return { ...round, textOnly: true, drill: drill?.active ? { ...drill, textOnly: true } : drill };
 }
 
 export function points(round: Round) {
@@ -125,12 +136,32 @@ export function restoreRounds(saved: TvProgress | undefined, cues: SubtitleCue[]
   return rounds;
 }
 
+// The last mistake belongs to the current blank only while it has rejected
+// guesses. Keeping the flag there lets both resume and review use it.
+export function revealStatus(round: Round) {
+  const drill = round.drill?.active ? round.drill : undefined;
+  const { solved, rejected } = drill ?? round;
+  if (solved || rejected.length < 2) return;
+  const revealed = drill ? drill.revealed : round.mistakes.at(-1)?.revealed;
+  return revealed ? 'revealed' : 'available';
+}
+
+export function revealAnswer(round: Round): Round {
+  if (revealStatus(round) !== 'available') return round;
+  if (round.drill?.active) return { ...round, drill: { ...round.drill, revealed: true } };
+  const mistakes = round.mistakes.slice();
+  const last = mistakes.length - 1;
+  mistakes[last] = { ...mistakes[last], revealed: true };
+  return { ...round, mistakes };
+}
+
 export interface Answer {
   value: string;
   target: string;
   wordIndex: number;
   correct: boolean;
   last: boolean;
+  targets?: number[];
 }
 
 export function submitDrill(round: Round, { value, correct }: Answer): Round {
@@ -145,17 +176,20 @@ export function submit(round: Round, cues: SubtitleCue[], index: number, answer:
   if (round.solved || !value.trim() || round.rejected.includes(value)
     || index < 0 || questionIndex(round, cues) !== index) return round;
   const cue = cues[index];
-  const next = { ...round, activeId: cue.id, totalAttempts: round.totalAttempts + 1 };
+  const next = { ...round, targets: answer.targets, activeId: cue.id, totalAttempts: round.totalAttempts + 1 };
   if (correct) {
-    return { ...next, correctAnswers: round.correctAnswers + 1, rejected: [],
+    return { ...next, previousTarget: target, correctAnswers: round.correctAnswers + 1, rejected: [],
       blank: last ? round.blank : round.blank + 1, solved: last };
   }
   const rejected = [...round.rejected, value];
-  const miss: Miss = { cueId: cue.id, wordIndex, targetWord: target, cueText: cue.text,
-    question: index + 1, startMs: cue.startMs, incorrectOptions: rejected };
   const mistakes = round.mistakes.slice();
-  if (round.rejected.length) mistakes[mistakes.length - 1] = miss;
-  else mistakes.push(miss);
+  if (round.rejected.length) {
+    const last = mistakes.length - 1;
+    mistakes[last] = { ...mistakes[last], incorrectOptions: rejected };
+  } else {
+    mistakes.push({ cueId: cue.id, wordIndex, targetWord: target, cueText: cue.text,
+      question: index + 1, startMs: cue.startMs, incorrectOptions: rejected });
+  }
   return { ...next, rejected, mistakes };
 }
 
@@ -165,11 +199,11 @@ export function finishQuestion(round: Round, cues: SubtitleCue[]): Round {
   if (round.drill?.solved) {
     const index = round.drill.index + 1;
     const active = index < round.drill.total;
-    return { ...round, drill: { ...round.drill, index, active, solved: false } };
+    return { ...round, drill: { ...round.drill, index, active, solved: false, revealed: false } };
   }
   if (!round.solved || !round.activeId) return round;
   const next: Round = { ...round, completedCueIds: [...round.completedCueIds, round.activeId],
-    blank: 0, solved: false, activeId: undefined, questionDifficulty: undefined };
+    blank: 0, solved: false, activeId: undefined, targets: undefined, questionDifficulty: undefined };
   next.activeId = cues[questionIndex(next, cues)]?.id;
   return next;
 }

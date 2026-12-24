@@ -79,6 +79,7 @@ progress::-webkit-progress-value { background: var(--mint) }
 .exercise { max-height: 100%; overflow-y: auto; margin: -.7vw; padding: .7vw; scroll-padding: .7vw }
 .exercise .eyebrow:first-child { color: var(--muted) }
 .exercise [data-row] { margin-top: 1.2vw; gap: 1.55vw }
+.typing form button { padding-inline: .7em }
 .choices button { flex: 1; min-width: 0; font-size: 1.18rem; line-height: 1.17; overflow-wrap: anywhere; padding: .52em }
 .choices .correct { opacity: 1; background: var(--mint); color: #112233 }
 .choices .wrong { opacity: 1; background: #6e304a; color: #ffc4c4; text-decoration: line-through }
@@ -114,7 +115,7 @@ input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
   display: flex; align-items: center; gap: .65em;
 }
 .result, .review-title { justify-content: space-between }
-.result { background: linear-gradient(110deg,#302a4c,#21253d); padding: 2vw 2.2vw; border-radius: 1.4vw }
+.result { position: relative; background: linear-gradient(110deg,#302a4c,#21253d); padding: 2vw 2.2vw; border-radius: 1.4vw }
 .result h2 { font-size: 1.8rem; line-height: 1.2; margin-top: .35em; letter-spacing: -.035em }
 .result p { margin: .3em 0 0; color: var(--muted); font-size: .94rem }
 .result dl { margin: 0; gap: 0 }
@@ -129,9 +130,15 @@ input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
 .review { overflow-y: auto; border-radius: 1.15vw; background: #1b1e35 }
 .review article:focus-within { background: #292f4c }
 .review article {
-  display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) auto; align-items: center;
+  display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) auto 9rem; align-items: center;
   gap: 2vw; padding: 1.25vw 1.8vw; min-height: 50%; overflow-wrap: anywhere;
 }
+.review article > button { padding-inline: .4em }
+.review-meaning {
+  position: absolute; inset: 0; display: grid; align-content: center; gap: .4em;
+  background: #224346; border-radius: inherit; font-size: 1.25rem; text-align: center;
+}
+.review-meaning strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .review article:only-child { min-height: 100% }
 .review article:only-child h4 { font-size: 1.55rem }
 .review article:only-child p { font-size: 1.26rem }

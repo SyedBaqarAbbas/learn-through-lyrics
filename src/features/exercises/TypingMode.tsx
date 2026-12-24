@@ -22,6 +22,7 @@ interface TypingModeProps {
   totalAttempts: number;
   correctAnswers: number;
   onAnswerSubmit: (isCorrect: boolean) => void;
+  textOnly?: boolean;
   onReplayLine: () => void;
   onReplayPhrase?: (cue: SubtitleCue) => void;
   onRestartGame?: () => void;
@@ -40,6 +41,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   totalAttempts,
   correctAnswers,
   onAnswerSubmit,
+  textOnly,
   onReplayLine,
   onReplayPhrase,
   onRestartGame,
@@ -253,8 +255,9 @@ export const TypingMode: React.FC<TypingModeProps> = ({
             {firstPlay ? <QuizStart available onPlay={onReplayLine} /> : (
               <button
                 type="button"
+                disabled={textOnly}
                 onClick={onReplayLine}
-                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl inline-flex items-center gap-1.5 cursor-pointer font-medium"
+                className="disabled:opacity-50 disabled:cursor-not-allowed px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl inline-flex items-center gap-1.5 cursor-pointer font-medium"
               >
                 <RotateCcwIcon className="w-3.5 h-3.5" />
                 <span>Replay Audio (F2)</span>

@@ -18,6 +18,7 @@ test('word lookup is optional, leaves playback paused and stays out of recall', 
   const meaning = (word: string) => page.getByRole('button', { name: 'Meaning of ' + word }).first();
   const known = meaning('Toujours');
   await expect(known).toBeVisible();
+  await expect(page.getByText(/click an underlined word.*tab.*enter/i)).toBeVisible();
   await page.waitForFunction(() => !!window.tvPlayer);
   const position = () => page.evaluate(() => [window.tvPlayer.time, window.tvPlayer.getPlayerState()]);
   const before = await position();
@@ -34,6 +35,8 @@ test('word lookup is optional, leaves playback paused and stays out of recall', 
   await expect(link).toHaveAttribute('rel', /noreferrer/);
   await page.keyboard.press('Tab');
   await expect(link).toBeFocused();
+  await page.keyboard.press('Space');
+  expect(await position()).toEqual(before);
   await page.keyboard.press('Escape');
   await expect(unknown).toBeFocused();
   expect(await position()).toEqual(before);

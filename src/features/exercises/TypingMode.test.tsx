@@ -46,6 +46,56 @@ describe('TypingMode', () => {
     });
   });
 
+  it.each([
+    ['español', 'espanol', '5', 'ñ', '¡ESPAÑOL!'],
+    ['été', 'ete', '1', 'é', 'e\u0301te\u0301'],
+  ])('offers optional Expert spelling help for %s and still requires a correct retype', (word, guess, position, letter, retry) => {
+    const onSubmit = renderExercise(word);
+    answer(guess);
+    answer(guess);
+    expect(screen.queryByRole('button', { name: /spelling hint/i })).toBeNull();
+    answer(guess);
+    const hint = screen.getByRole('button', { name: /spelling hint/i });
+    expect(screen.queryByText(/Character #/)).toBeNull();
+    hint.focus();
+    fireEvent.click(hint);
+    expect(input()).toHaveFocus();
+    expect(screen.getByText(/Character #/)).toHaveTextContent(`Character #${position} is ${letter}`);
+    expect(onSubmit).toHaveBeenCalledTimes(3);
+    answer(guess);
+    answer(retry);
+    expect(onSubmit.mock.calls).toEqual([[false], [false], [false], [false], [true]]);
+    expect(useLearningStore.getState().outcomes).toEqual({ firstTry: 0, retry: 0, assisted: 1, revealed: 0 });
+  });
+
+  it('limits a single-letter hint to the current Expert blank', () => {
+    renderExercise('desk lamp');
+    input().blur();
+    for (let attempt = 0; attempt < 3; attempt++) answer('disk');
+    expect(input()).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: /spelling hint/i }));
+    expect(screen.getByText(/Character #/)).toHaveTextContent('Character #2 is e');
+    answer('desk');
+    expect(input()).toHaveFocus();
+    expect(screen.queryByText(/Character #/)).toBeNull();
+    answer('limp');
+    expect(screen.queryByRole('button', { name: /spelling hint/i })).toBeNull();
+    answer('lamp');
+    expect(useLearningStore.getState().outcomes).toMatchObject({ assisted: 1, retry: 1 });
+  });
+
+  it('counts only consecutive close misses and keeps unused Expert help unaided', () => {
+    renderExercise('español');
+    for (const guess of ['sol', 'luna', 'mar', 'espanol', 'espanol', 'mar', 'espanol', 'espanol']) {
+      answer(guess);
+      expect(screen.queryByRole('button', { name: /spelling hint/i })).toBeNull();
+    }
+    answer('espanol');
+    expect(screen.getByRole('button', { name: /spelling hint/i })).toBeVisible();
+    answer('español');
+    expect(useLearningStore.getState().outcomes.retry).toBe(1);
+  });
+
   it('separates a hinted correction from an unassisted retry', () => {
     renderExercise('sueño', 'intermediate');
     answer('sol');
@@ -136,5 +186,32 @@ describe('TypingMode', () => {
     expect(useLearningStore.getState().partialAnswer).toEqual({ ...partial, typingAttempts: 1 });
     answer('two');
     expect(useLearningStore.getState().partialAnswer).toEqual({ ...partial, activeBlankIndex: 2, disabledOptions: [] });
+  });
+
+  it('keeps the draft and brings the answer row above a shrinking visual viewport', () => {
+    const viewport = Object.assign(new EventTarget(), { height: 568, offsetTop: 20 });
+    const scroll = vi.fn();
+    vi.stubGlobal('visualViewport', viewport);
+    vi.stubGlobal('scrollBy', scroll);
+    try {
+      renderExercise();
+      fireEvent.change(input(), { target: { value: 'rai' } });
+      const form = input().closest('form')!;
+      vi.spyOn(form, 'getBoundingClientRect').mockReturnValue(new DOMRect(16, 290, 288, 120));
+      viewport.height = 300;
+      viewport.dispatchEvent(new Event('resize'));
+      expect(scroll).toHaveBeenCalled();
+      expect(scroll.mock.calls.at(-1)![1]).toBeGreaterThanOrEqual(90);
+      expect(input()).toHaveValue('rai');
+      expect(input()).toHaveFocus();
+
+      scroll.mockClear();
+      answer('rain');
+      expect(screen.getByText('Blank 2 of 3')).toBeVisible();
+      expect(scroll).toHaveBeenCalled();
+      expect(input()).toHaveFocus();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

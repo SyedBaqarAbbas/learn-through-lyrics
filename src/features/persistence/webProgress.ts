@@ -34,7 +34,8 @@ export function webExercise(project: VideoProject, saved: SavedProjectProgress) 
 }
 
 // Unversioned saves used every merged cue and sampled all words equally.
-const QUIZ_VERSION = 2;
+// Version 2 still padded short Latin-script lessons to four choices.
+const QUIZ_VERSION = 3;
 
 function restorePartialAnswer(
   progress: ReturnType<typeof progressSchema.parse>,
@@ -51,18 +52,20 @@ function restorePartialAnswer(
   const items = generateMultipleChoiceQuestion(pending, cues, difficulty, seed, project.tracks[0]?.languageCode)?.items;
   if (!items?.[activeBlankIndex]) return null;
   if (quizVersion === QUIZ_VERSION) return partialAnswer;
-  if (quizVersion !== undefined) return null;
+  if (quizVersion !== undefined && quizVersion !== 2) return null;
 
   // A matching cue ID doesn't imply that the learner solved the same words.
-  const legacyCues = mergeShortCues(project.tracks[0]?.cues ?? []);
+  const legacyCues = quizVersion === 2 ? cues : mergeShortCues(project.tracks[0]?.cues ?? []);
   const legacyCue = legacyCues.find(cue => cue.id === pending.id);
-  const previous = legacyCue && generateMultipleChoiceQuestion(legacyCue, legacyCues, difficulty, seed)?.items;
+  const previous = legacyCue && generateMultipleChoiceQuestion(
+    legacyCue, legacyCues, difficulty, seed, quizVersion === 2 ? project.tracks[0]?.languageCode : undefined, 'legacy',
+  )?.items;
   if (!previous?.[activeBlankIndex]) return null;
   for (let i = 0; i <= activeBlankIndex; i++) {
     if (previous[i].wordIndex !== items[i].wordIndex || previous[i].targetWord !== items[i].targetWord) return null;
   }
 
-  // Skipping an intro can change the distractors even if the blanks match.
+  // Skipping an intro or removing filler can change the distractors even if the blanks match.
   const active = items[activeBlankIndex];
   const rejected = disabledOptions.map(index => active.options.indexOf(previous[activeBlankIndex].options[index]))
     .filter(index => index >= 0 && index !== active.correctOptionIndex);

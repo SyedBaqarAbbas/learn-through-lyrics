@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { exportProjectToJson, importProjectFromJson } from './db';
 import { captureProgress, openLesson, webExercise } from './webProgress';
 import { useLearningStore } from '../../stores/useLearningStore';
+import { generateMultipleChoiceQuestion, prepareQuizCues } from '../exercises/exerciseGenerator';
 import type { VideoProject } from '../../types/transcript';
 
 describe('Project Persistence & JSON Export/Import', () => {
@@ -154,18 +155,27 @@ describe('Project Persistence & JSON Export/Import', () => {
     });
   });
 
-  it('keeps matching legacy blanks and moves rejected choices with their words', () => {
+  it.each([
+    // Unversioned choices included the skipped intro "Oh" at 0 and "gather" at 1.
+    { quizVersion: undefined, disabledOptions: [0, 1] },
+    // Version 2 skipped the intro but padded the question to four choices.
+    { quizVersion: 2, disabledOptions: [3] },
+  ])('moves rejected choices with their words from quiz version $quizVersion', ({ quizVersion, disabledOptions }) => {
     const project = projectWithLyrics('Oh oh oh', 'rain clouds gather');
-    // Removing the chant drops “Oh” from the choices for “clouds” and moves “gather” from 1 to 3.
+
     openLesson(project, {
       projectId: project.id, mode: 'multiple-choice', difficulty: 'expert',
       currentTimeMs: 9000, activeCueIndex: 1, score: 6, totalAttempts: 6, correctAnswers: 4,
       completedCueIds: ['c1'], updatedAt: '',
-      partialAnswer: { cueId: 'c2', activeBlankIndex: 1, disabledOptions: [0, 1] },
+      quizVersion, partialAnswer: { cueId: 'c2', activeBlankIndex: 1, disabledOptions },
     });
-    expect(useLearningStore.getState().partialAnswer).toMatchObject({
-      cueId: 'c2', activeBlankIndex: 1, disabledOptions: [3],
-    });
+    const { partialAnswer, exerciseSeed } = useLearningStore.getState();
+    expect(partialAnswer).toMatchObject({ cueId: 'c2', activeBlankIndex: 1 });
+    const cues = prepareQuizCues(project.tracks[0].cues, project.title, 'en');
+    const active = generateMultipleChoiceQuestion(cues[0], cues, 'expert', exerciseSeed, 'en')!.items[1];
+    expect(active.targetWord).toBe('clouds');
+    expect(active.options).toHaveLength(3);
+    expect(partialAnswer!.disabledOptions.map(index => active.options[index])).toEqual(['gather']);
   });
 
   it('restores old saves without carrying obsolete cue IDs or invalid blanks forward', () => {

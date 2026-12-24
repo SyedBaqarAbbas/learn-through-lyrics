@@ -39,3 +39,11 @@ it('skips incomplete records without rejecting usable results or inventing artis
   expect(songs[0]).toMatchObject({ ...original, artistMatch: false });
   expect(() => searchResults(null, 'Road North', 'songs')).toThrow();
 });
+
+it.each(['songs', 'videos'] as const)('keeps distinct lookalikes in %s and labels their differences', kind => {
+  const report = { videoId: 'report00001', title: 'Weather briefing', artist: 'Desk', byline: 'Desk', duration: 65 };
+  const evening = { ...report, videoId: 'report00002', detail: 'Evening edition' };
+  const items = searchResults([report, report, evening, { ...report, videoId: 'report00003' }], report.title, kind);
+  expect(items.map(item => item.videoId)).toEqual(['report00001', 'report00002', 'report00003']);
+  expect(items.map(item => item.description)).toEqual(['Recording 0001', 'Evening edition', 'Recording 0003']);
+});

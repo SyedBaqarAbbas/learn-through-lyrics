@@ -1,7 +1,9 @@
+import { scoringRule } from './scoring';
+
 export function ScoringNote() {
   return (
     <p className="text-xs text-slate-400">
-      +10 points when you finish all blanks in a question. −2 per wrong submission, down to zero.
+      {scoringRule}
     </p>
   );
 }

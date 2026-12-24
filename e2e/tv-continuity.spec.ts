@@ -118,3 +118,29 @@ test('TV relaunch focuses the unfinished quiz with search one press away', async
   await page.keyboard.press('Enter');
   await expect(question(page)).toContainText('Question 2/2');
 });
+
+for (const rate of [0.75, 1.5]) {
+  test(`Library and reload restore ${rate}× in the TV control and player`, async ({ page }) => {
+    await begin(page);
+    if (rate === 0.75) await button(page, 'Slower').click();
+    else {
+      await button(page, '1×').click();
+      await button(page, '1.25×').click();
+    }
+    await button(page, 'rain').click();
+    await at(page, 10);
+    await expect(question(page)).toContainText('Question 2/2');
+    await button(page, 'rain').click();
+    for (const leave of ['Library', 'reload']) {
+      if (leave === 'Library') await button(page, 'Library').click();
+      else await page.reload();
+      await button(page, 'Continue').click();
+      await expect(question(page)).toContainText('Question 2/2');
+      await expect(button(page, 'clouds')).toBeEnabled();
+      await expect(button(page, 'rain')).toBeDisabled();
+      await expect(page.getByText('8 pts')).toBeVisible();
+      await expect(button(page, rate + '×')).toBeVisible();
+      expect(await page.evaluate(() => window.tvPlayer.rate)).toBe(rate);
+    }
+  });
+}

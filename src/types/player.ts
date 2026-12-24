@@ -6,6 +6,7 @@ export interface VideoPlayerAdapter {
   seekTo(seconds: number): void;
   getCurrentTime(): number;
   getDuration(): number;
+  getAvailablePlaybackRates?(): number[] | undefined;
   setPlaybackRate(rate: number): void;
   isReady(): boolean;
 }

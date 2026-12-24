@@ -105,6 +105,6 @@ test('Type offers assisted remote spelling at 720p and labels the result', async
   await expect(page.getByRole('status')).toHaveText('Correct!');
   await finishClip(page);
   await expect(page.locator('.summary')).toContainText('Assisted');
-  await expect(page.locator('.summary')).toContainText('1 of 1 answers correct');
+  await expect(page.locator('.summary')).toContainText('1 of 1 submissions correct');
   await expect(button('Quiz')).toBeEnabled();
 });

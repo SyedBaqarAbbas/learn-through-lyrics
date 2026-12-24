@@ -25,7 +25,7 @@ test('retry two missed words, resume the second and retain the original six-ques
   const guesses = page.locator('.review s');
   const retry = button(page, 'Retry 2 missed words');
   const repeat = button(page, 'Practice again · All 6 questions');
-  await expect(score).toHaveText(['54', '67%', '6 / 6', '3']);
+  await expect(score).toHaveText(['58', '67%', '6 / 6', '3']);
   await expect(guesses).toHaveCount(3);
   const original = await guesses.allTextContents();
   await expect(repeat).toBeInViewport({ ratio: 1 });
@@ -61,7 +61,7 @@ test('retry two missed words, resume the second and retain the original six-ques
   await expect(button(page, 'mile')).toBeEnabled();
   await expect(button(page, rejected)).toBeDisabled();
   await button(page, 'Back to results').click();
-  await expect(score).toHaveText(['54', '67%', '6 / 6', '3']);
+  await expect(score).toHaveText(['58', '67%', '6 / 6', '3']);
   await expect(guesses).toHaveText(original);
   await button(page, 'Resume 1 missed word').click();
   await button(page, 'mile').click();
@@ -70,7 +70,7 @@ test('retry two missed words, resume the second and retain the original six-ques
   await page.reload();
   await button(page, 'Open lesson').click();
   await expect(page.getByText('Practiced 2 of 2')).toBeVisible();
-  await expect(score).toHaveText(['54', '67%', '6 / 6', '3']);
+  await expect(score).toHaveText(['58', '67%', '6 / 6', '3']);
   await expect(guesses).toHaveText(original);
   await repeat.click();
   await expect(prompt).toContainText('Question 1/6');
@@ -81,7 +81,15 @@ test('a text-only Type drill targets just the missed blanks of one Expert questi
   await mockTvPlayer(page);
   await openTvLesson(page, 'Start,Duration,Text\n0,6,alpha beta gamma delta');
   await button(page, 'Type').click();
-  for (const level of ['beginner', 'intermediate', 'advanced']) await button(page, level).click();
+  for (const next of ['Intermediate', 'Advanced', 'Expert']) {
+    await page.locator('button.level').click();
+    const dialog = page.getByRole('dialog', { name: `Switch Type to ${next}?` });
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await expect(dialog.getByRole('button', { name: 'Next round' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Restart round' }).click();
+    await expect(button(page, next.toLowerCase())).toBeVisible();
+  }
+  await expect(page.locator('.exercise')).toContainText('Blank 1/4');
   await page.evaluate(() => window.tvPlayer.fail(150));
   await button(page, 'Text only').click();
   const input = page.getByPlaceholder('Missing word');
@@ -90,7 +98,7 @@ test('a text-only Type drill targets just the missed blanks of one Expert questi
     await input.press('Enter');
   }
   for (const word of ['alpha', 'wrong', 'beta', 'gamma', 'wrong', 'delta']) await answer(word);
-  await expect(page.locator('.result dd')).toHaveText(['36', '67%', '1 / 1', '2']);
+  await expect(page.locator('.result dd')).toHaveText(['10', '67%', '1 / 1', '2']);
   await button(page, 'Retry 2 missed words').click();
   const prompt = page.locator('.exercise h2');
   await expect(prompt).toHaveText('alpha ____ gamma delta');
@@ -101,6 +109,6 @@ test('a text-only Type drill targets just the missed blanks of one Expert questi
   await expect(input).toBeFocused();
   await answer('delta');
   await expect(page.getByText('Practiced 2 of 2')).toBeVisible();
-  await expect(page.locator('.result dd')).toHaveText(['36', '67%', '1 / 1', '2']);
+  await expect(page.locator('.result dd')).toHaveText(['10', '67%', '1 / 1', '2']);
   await expect(page.locator('.review s')).toHaveText(['wrong', 'wrong']);
 });

@@ -72,7 +72,10 @@ export function handleRemote(event: KeyboardEvent) {
     const box = node.getBoundingClientRect();
     return box.left + box.width / 2;
   };
-  const x = center(active);
+  // Keep the route up to the lesson controls anchored at the right edge
+  // of the review actions, even when Replay moves left to fit Meaning.
+  const leavingReview = article && key === 'ArrowUp' && next[0].closest('header');
+  const x = center(leavingReview ? row[row.length - 1] : active);
   const distance = (node: HTMLElement) => Math.abs(center(node) - x);
   next.reduce((best, node) => distance(node) < distance(best) ? node : best).focus();
 }

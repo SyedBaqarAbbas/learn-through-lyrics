@@ -1,8 +1,9 @@
+import { scoringRule } from '../features/exercises/scoring';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { generateMultipleChoiceQuestion } from '../features/exercises/exerciseGenerator';
 import { normalizeText } from '../features/transcripts/subtitleParser';
 import type { PracticeCue } from '../features/exercises/mergeShortCues';
-import type { Answer, PracticeMode, Round } from './round';
+import { revealStatus, type Answer, type PracticeMode, type Round } from './round';
 import { preferredTargets, wordKey } from './targets';
 
 interface QuizProps {
@@ -12,18 +13,23 @@ interface QuizProps {
   round: Round;
   retryWord?: number;
   available: boolean;
+  dialogOpen?: boolean;
   onAssist?: () => void;
+  onReveal: () => void;
   onAnswer: (answer: Answer) => void;
 }
 
-export function Quiz({ index, cues, mode, round, retryWord, available, onAssist, onAnswer }: QuizProps) {
+export function Quiz({ index, cues, mode, round, retryWord, available, dialogOpen, onAssist, onReveal, onAnswer }: QuizProps) {
   const cue = cues[index];
-  const { blank, difficulty, seed } = round;
+  const { blank, seed } = round;
+  const difficulty = round.questionDifficulty ?? round.difficulty;
   const drill = round.drill?.active ? round.drill : undefined;
   const { rejected, solved } = drill ?? round;
   const [typed, setTyped] = useState('');
   const [bank, setBank] = useState(false);
   const [hint, setHint] = useState(false);
+  const reveal = mode === 'typing' && revealStatus(round);
+  const revealed = reveal === 'revealed';
   const panel = useRef<HTMLElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const gap = useRef<HTMLElement>(null);
@@ -37,11 +43,12 @@ export function Quiz({ index, cues, mode, round, retryWord, available, onAssist,
     : question?.items.find(candidate => candidate.wordIndex === retryWord);
 
   useEffect(() => {
-    if (!bank) return;
+    // Release Back before the dialog saves its previous handler. Restart replaces this Quiz.
+    if (!bank || dialogOpen) return;
     const previous = window.tvBack;
     window.tvBack = () => { setBank(false); return true; };
     return () => { window.tvBack = previous; };
-  }, [bank]);
+  }, [bank, dialogOpen]);
 
   useEffect(() => {
     if (!available || solved) return;
@@ -57,7 +64,7 @@ export function Quiz({ index, cues, mode, round, retryWord, available, onAssist,
     if (mode !== 'typing') return;
     window.addEventListener('resize', revealGap);
     return () => window.removeEventListener('resize', revealGap);
-  }, [blank, rejected, available, solved, mode, bank]);
+  }, [blank, rejected, available, solved, mode, bank, revealed]);
   if (!question || !item) return null;
 
   const letters = bank ? [...new Set(item.targetWord.normalize('NFC').toLowerCase())].sort() : [];
@@ -76,6 +83,7 @@ export function Quiz({ index, cues, mode, round, retryWord, available, onAssist,
     }
   }
 
+  const gapText = revealed ? item.targetWord : (hint ? item.targetWord[0] : '') + '____';
   return <section className="exercise" ref={panel}>
     {drill ? <span className="eyebrow">Missed word {drill.index + 1} of {drill.total}</span>
     : <span className="eyebrow">Question {index + 1}/{cues.length}
@@ -83,13 +91,14 @@ export function Quiz({ index, cues, mode, round, retryWord, available, onAssist,
       {' · Blank ' + (blank + 1) + '/' + question.items.length}</span>}
     <h2 dir="auto" className={cue.text.length > 85 ? 'long' : ''}>
       {question.words.map((word, i) => <span key={i}>
-        {i === item.wordIndex ? <strong ref={gap}>{solved ? word : (hint ? item.targetWord[0] : '') + '____'}</strong>
+        {i === item.wordIndex ? <strong ref={gap}>{solved ? word : gapText}</strong>
           : !drill && i > item.wordIndex && question.targetIndices.has(i) ? '____'
           : hidden.has(wordKey(word)) ? '…' : word}{' '}
       </span>)}
     </h2>
     <span role="status" className="eyebrow">
-      {!available ? 'Waiting for playback' : solved ? 'Correct!' : rejected.length ? 'Try again' : 'Fill the gap'}
+      {!available ? 'Waiting for playback' : solved ? 'Correct!' : revealed ? 'Retype the word'
+        : rejected.length ? 'Try again' : 'Fill the gap'}
     </span>
     {mode === 'multiple-choice' ? [0, 2].map(start =>
       <div className="choices" key={start} data-row>
@@ -114,12 +123,19 @@ export function Quiz({ index, cues, mode, round, retryWord, available, onAssist,
       <input ref={input} placeholder="Missing word" value={typed} autoComplete="off" disabled={!available || solved}
         onChange={e => setTyped(e.target.value)} enterKeyHint="done" />
       <button disabled={!available || solved} type="submit">Check</button>
-      <button disabled={!available || solved || hint} type="button"
+      <button disabled={!available || solved || hint || revealed} type="button"
         onClick={() => { setHint(true); input.current?.focus(); }}>Hint</button>
+      {reveal === 'available' && <button type="button" disabled={!available}
+        onClick={() => {
+          setTyped('');
+          onReveal();
+          input.current?.focus();
+        }}>Reveal</button>}
       <button disabled={disabled} type="button" onClick={() => {
         setBank(true);
         if (!drill && !round.assisted) onAssist?.();
       }}>Letters</button>
     </form>}
+    {!drill && <small className="scoring-rule">{scoringRule}</small>}
   </section>;
 }

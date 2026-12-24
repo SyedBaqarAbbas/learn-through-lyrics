@@ -73,6 +73,10 @@ const glossary = new Map([
   ['world', 'English · the earth or its people'],
 ]);
 
+export function normalizeTerm(word: string) {
+  return word.normalize().toLowerCase().replace(/[‐‑]/g, '-').replace(/^[^\p{L}]+|[^\p{L}\p{M}]+$/gu, '');
+}
+
 export function lookupMeaning(term: string) {
   return glossary.get(term);
 }

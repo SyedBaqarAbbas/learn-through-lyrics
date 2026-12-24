@@ -43,7 +43,7 @@ test('waits on a quiz line, allows retries and completes the offline lesson', as
   await press(page, 'Enter');
   await expect(page.getByText(/Try again/)).toBeVisible();
   await page.getByRole('button', { name: 'train', exact: true }).click();
-  await expect(page.getByText('8 pts')).toBeVisible();
+  await expect(page.getByText('10 pts')).toBeVisible();
   test.setTimeout(45000);
   for (const [i, word] of ['pink', 'put', 'spread', 'mile', 'slowly'].entries()) {
     await expect(page.locator('.exercise')).toContainText('Question ' + (i + 2) + '/6');
@@ -101,6 +101,7 @@ test('keeps mistakes from both sides of a mid-quiz reload and after completion',
   await importLesson(page, 'Start,Duration,Text\n0,6,rain\n6,6,clouds');
   await page.getByRole('button', { name: 'Quiz', exact: true }).click();
   const choices = page.locator('.choices button');
+  await expect(page.getByText(/At zero, mistakes cost no points/)).toBeVisible();
   await choices.filter({ hasNotText: /^rain$/ }).first().click();
   await page.getByRole('button', { name: 'rain', exact: true }).click();
   await finishClip(page);
@@ -111,11 +112,13 @@ test('keeps mistakes from both sides of a mid-quiz reload and after completion',
     await page.getByRole('button', { name: /^My video.*Example.csv/ }).click();
   }
   await reopen();
+  await expect(page.getByText('10 pts')).toBeVisible();
   await choices.filter({ hasNotText: /^clouds$/ }).first().click();
   await page.getByRole('button', { name: 'clouds', exact: true }).click();
   await finishClip(page);
   await expect(page.getByText('Lesson complete')).toBeVisible();
   await reopen();
+  await expect(page.locator('.result dd')).toHaveText(['18', '50%', '2 / 2', '2']);
   await expect(page.locator('.summary')).toContainText('rain');
   await expect(page.locator('.summary')).toContainText('clouds');
   await page.getByRole('button', { name: 'Practice again' }).click();
@@ -150,7 +153,7 @@ test('groups wrong guesses by word and scrolls the full review with the D-pad', 
   await expect(phrases.first()).toBeFocused();
   await expect(review.getByRole('article')).toHaveCount(5);
   await expect(review.getByRole('article').first().locator('s')).toHaveText(['first guess', 'second guess']);
-  await expect(page.locator('.result dd')).toHaveText(['38', '45%', '5 / 5', '6']);
+  await expect(page.locator('.result dd')).toHaveText(['42', '45%', '5 / 5', '6']);
   await expect(review.getByText('red', { exact: true }).first()).not.toBeInViewport();
   for (let i = 1; i < words.length; i++) {
     await press(page, 'ArrowDown');

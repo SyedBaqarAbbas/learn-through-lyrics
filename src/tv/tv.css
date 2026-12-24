@@ -46,7 +46,7 @@ header img { width: 3.6vw }
 .project span { font-weight: 400; opacity: .85 }
 .dialog { justify-content: center; align-items: center; text-align: center }
 .lesson { gap: 2vh }
-.lesson-title { min-width: 0; flex: 1; padding: 0 .7vw }
+.lesson-title { min-width: 0; flex: 1; padding: 0 .7vw; line-height: 1.15 }
 .lesson h1 { font-size: 1.24rem }
 .mode-note { text-align: center; font-size: .85rem }
 .lesson header .mode-note { text-align: left }

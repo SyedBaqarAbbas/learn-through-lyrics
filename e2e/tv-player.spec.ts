@@ -158,6 +158,38 @@ test('Watch offers direct remote access to text practice after failure', async (
   await expect(button('clouds')).toBeEnabled();
 });
 
+test('Watch text recovery resumes an active Quiz drill with its rejected choices', async ({ page }) => {
+  await mockTvPlayer(page);
+  await openTvLesson(page);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const wrong = (word: string) => page.locator('.choices button:enabled').filter({ hasNotText: word }).first();
+  await button('Quiz').click();
+  for (const [index, word] of ['rain', 'clouds'].entries()) {
+    await expect(page.locator('.exercise')).toContainText('Question ' + (index + 1) + '/2');
+    await expect(button(word)).toBeEnabled();
+    await wrong(word).click();
+    await button(word).click();
+    await finishClip(page);
+  }
+  await button('Retry 2 missed words').click();
+  await button('rain').click();
+  await finishClip(page);
+  await expect(page.locator('.exercise')).toContainText('Missed word 2 of 2');
+  await expect(button('clouds')).toBeEnabled();
+  const rejected = await wrong('clouds').innerText();
+  await wrong('clouds').click();
+  await button('Watch').click();
+  await page.evaluate(() => window.tvPlayer.fail(150));
+  await button('Practice text').click();
+
+  await expect(page.getByRole('heading', { name: 'Text only' })).toBeVisible();
+  await expect(page.locator('.exercise')).toContainText('Missed word 2 of 2');
+  await expect(button('Replay')).toBeDisabled();
+  await expect(button(rejected)).toBeDisabled();
+  await button('clouds').click();
+  await expect(page.getByText('Practiced 2 of 2')).toBeVisible();
+});
+
 test('Watch keeps retry available when there are no words to practice', async ({ page }) => {
   await mockTvPlayer(page);
   await openTvLesson(page, 'Start,Duration,Text\n0,6,[applause]');

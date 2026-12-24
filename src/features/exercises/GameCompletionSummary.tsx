@@ -40,10 +40,10 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
   onRestartGame,
   onSwitchMode,
 }) => {
-  const { score, correctAnswers, totalAttempts, mistakes, outcomes } = useLearningStore();
-
-  // Practice stays local so autosave always sees the completed quiz.
-  const [retryIndex, setRetryIndex] = React.useState<number | null>(null);
+  const { score, correctAnswers, totalAttempts, mistakes, outcomes, review, setReview } = useLearningStore();
+  const reviewed = review?.completed ?? 0;
+  const remaining = mistakes.length - reviewed;
+  const reviewComplete = reviewed > 0 && remaining === 0;
   const [incorrect, setIncorrect] = React.useState(false);
   const answerInput = React.useRef<HTMLInputElement>(null);
   const cuesByText = React.useMemo(() => {
@@ -54,7 +54,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
     }
     return byText;
   }, [allCues]);
-  const active = retryIndex === null ? null : mistakes[retryIndex];
+  const active = review?.active ? mistakes[reviewed] : null;
   const replayButton = (text: string, word?: string) => {
     const cue = cuesByText.get(text);
     if (!cue || !onReplayPhrase) return null;
@@ -67,11 +67,11 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
     );
   };
 
-  if (active && retryIndex !== null) {
+  if (active) {
     const target = normalizeText(active.targetWord) || active.targetWord;
     const prompt = retryPrompt(active.cueText, active.targetWord);
     return (
-      <form key={retryIndex} className="p-6 space-y-4 bg-slate-900 rounded-2xl text-center text-white"
+      <form key={reviewed} className="p-6 space-y-4 bg-slate-900 rounded-2xl text-center text-white"
         onSubmit={event => {
           event.preventDefault();
           const input = answerInput.current;
@@ -84,9 +84,9 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
             return;
           }
           setIncorrect(false);
-          setRetryIndex(retryIndex + 1 < mistakes.length ? retryIndex + 1 : null);
+          setReview({ completed: reviewed + 1, active: remaining > 1 });
         }}>
-        <h2 className="font-bold">Missed word {retryIndex + 1} of {mistakes.length}</h2>
+        <h2 className="font-bold">Missed word {reviewed + 1} of {mistakes.length}</h2>
         <p className="text-lg">{prompt}</p>
         {replayButton(active.cueText)}
         <input autoFocus ref={answerInput} aria-label="Type missing word" placeholder="Type missing word"
@@ -94,13 +94,15 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
         <p role="status" className="text-rose-300">{incorrect && 'Try again.'}</p>
         <div className="flex flex-wrap justify-center gap-4">
           <button className="rounded-xl bg-indigo-600 px-4 py-2 font-bold cursor-pointer">Check answer</button>
-          <button type="button" onClick={() => { setRetryIndex(null); setIncorrect(false); }}
+          <button type="button" onClick={() => { setReview({ completed: reviewed, active: false }); setIncorrect(false); }}
             className="text-slate-300 cursor-pointer">Back to results</button>
         </div>
       </form>
     );
   }
 
+  // Keep the remaining words visible first in the scrollable results list.
+  const displayMistakes = reviewed && remaining ? [...mistakes.slice(reviewed), ...mistakes.slice(0, reviewed)] : mistakes;
   const unknown = correctAnswers - Object.values(outcomes).reduce((sum, count) => sum + count, 0);
   const { accuracy, rating, wrongAnswers, title: ratingTitle } = quizResult(correctAnswers, totalAttempts, mistakes.length);
   let ratingColor = 'from-amber-400 to-orange-500';
@@ -129,20 +131,30 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
 
       {/* Header Banner */}
       <div className="text-center space-y-3 relative z-10">
-        <div className="inline-flex items-center justify-center p-4 bg-slate-800/90 border border-slate-700/80 rounded-2xl shadow-xl mb-2">
-          <IconComponent className="w-10 h-10 text-amber-400 animate-bounce" />
-        </div>
-
-        <span className="px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-indigo-500/10 text-indigo-300 border border-indigo-500/30 inline-block">
-          {badgeText}
-        </span>
-
-        <h2 className={`text-3xl sm:text-5xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r ${ratingColor}`}>
-          {ratingTitle}
-        </h2>
+        {reviewComplete ? (
+          <>
+            <div role="status" className="rounded-2xl border border-emerald-500/30 bg-emerald-950/30 p-4 text-emerald-300">
+              <h2 className="text-2xl font-bold">Review complete!</h2>
+              <p>You corrected {reviewed === 1 ? 'the missed word' : `all ${reviewed} missed words`}.</p>
+            </div>
+            <h2 className="text-xl font-bold text-slate-100">Original quiz results</h2>
+          </>
+        ) : (
+          <>
+            <div className="inline-flex items-center justify-center p-4 bg-slate-800/90 border border-slate-700/80 rounded-2xl shadow-xl mb-2">
+              <IconComponent className="w-10 h-10 text-amber-400 animate-bounce" />
+            </div>
+            <span className="px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-indigo-500/10 text-indigo-300 border border-indigo-500/30 inline-block">
+              {badgeText}
+            </span>
+            <h2 className={`text-3xl sm:text-5xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r ${ratingColor}`}>
+              {ratingTitle}
+            </h2>
+          </>
+        )}
         <p className="text-sm text-slate-400 max-w-md mx-auto">
-          You completed all <strong className="text-slate-200">{totalCues}</strong> {totalCues === 1 ? 'question' : 'questions'}.
-          {' '}{correctAnswers} of {totalAttempts} answers correct, counting each blank and retry.
+          You completed {totalCues > 1 && 'all '}<strong className="text-slate-200">{totalCues}</strong> {totalCues === 1 ? 'question' : 'questions'}.
+          {' '}{correctAnswers} of {totalAttempts} answers correct, counting each blank and retry during the quiz.
         </p>
       </div>
 
@@ -190,7 +202,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
         <div className="flex items-center justify-between">
           <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
             <BookOpenIcon className="w-5 h-5 text-indigo-400" />
-            <span>Words to Revise ({mistakes.length})</span>
+            <span>{reviewComplete ? `Missed in the quiz (${mistakes.length})` : `Words to Revise (${remaining})`}</span>
           </h3>
           <span className="text-xs text-slate-400 font-medium">
             {mistakes.length > 0 ? 'Select a missed word for its meaning' : wrongAnswers ? '' : 'No review needed!'}
@@ -211,8 +223,8 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
           </div>
         ) : (
           <div className="space-y-3 max-h-64 overflow-y-auto pr-2 scroll-smooth">
-            {mistakes.map((record, index) => (
-              <div
+            {displayMistakes.map((record, index) => (
+              <article
                 key={index}
                 className="p-4 bg-slate-950/80 border border-rose-500/20 rounded-2xl space-y-2 hover:border-rose-500/40 transition"
               >
@@ -225,6 +237,11 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
                   </span>
                 </div>
 
+                {reviewed > 0 && (
+                  <p className={`text-xs font-bold ${index < remaining ? 'text-amber-300' : 'text-emerald-300'}`}>
+                    {index < remaining ? 'Needs practice' : 'Reviewed'}
+                  </p>
+                )}
                 <p className="text-xs text-slate-300 leading-relaxed italic bg-slate-900/60 p-2.5 rounded-xl border border-slate-800">
                   "{record.cueText}"
                 </p>
@@ -238,7 +255,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
                     </span>
                   ))}
                 </div>
-              </div>
+              </article>
             ))}
           </div>
         )}
@@ -246,8 +263,8 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
 
       {/* Navigation & Action Buttons */}
       <div className="flex flex-wrap items-center justify-center gap-4 pt-4 border-t border-slate-800/80 relative z-10">
-        {mistakes.length > 0 && (
-          <button onClick={() => setRetryIndex(0)}
+        {remaining > 0 && (
+          <button onClick={() => setReview({ completed: reviewed, active: true })}
             className="px-6 py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold cursor-pointer">
             Retry missed words
           </button>

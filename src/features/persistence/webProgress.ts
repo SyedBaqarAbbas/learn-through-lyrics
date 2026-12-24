@@ -18,16 +18,19 @@ function exercisePosition(project: VideoProject, progress: ReturnType<typeof pro
   // A stale backup should never leave the learner on a nonexistent blank.
   const partial = restorePartialAnswer(progress, project, cues, pending, questionDifficulty ?? difficulty);
 
-  return { completed, pending, partial, questionDifficulty, index, total: cues.length };
+  // Ignore a stale review if the quiz changed or the saved cursor no longer fits.
+  const misses = progress.mistakes?.length ?? 0;
+  const review = !pending && progress.review && progress.review.completed <= misses ? progress.review : null;
+  return { completed, pending, partial, questionDifficulty, index, total: cues.length, review, misses };
 }
 
 export function webExercise(project: VideoProject, saved: SavedProjectProgress) {
   if (saved.mode !== 'multiple-choice' && saved.mode !== 'typing') return;
   const progress = progressSchema.safeParse(saved);
   if (!progress.success) return;
-  const { index, total, partial } = exercisePosition(project, progress.data);
+  const { index, total, partial, review, misses } = exercisePosition(project, progress.data);
   return exerciseStatus(saved.mode === 'multiple-choice' ? 'Multiple Choice' : 'Typing',
-    index, total, partial?.activeBlankIndex ?? 0, saved.mistakes?.length ?? 0);
+    index, total, partial?.activeBlankIndex ?? 0, misses - (review?.completed ?? 0));
 }
 
 // Unversioned saves used every merged cue and sampled all words equally.
@@ -83,6 +86,7 @@ export function captureProgress(): SavedProjectProgress | undefined {
     outcomes: state.outcomes,
     completedCueIds: [...state.completedCueIds],
     mistakes: state.mistakes,
+    review: state.review,
     quizVersion: QUIZ_VERSION,
     partialAnswer: state.partialAnswer,
     exerciseLockedCueId: state.exerciseLockedCueId,
@@ -105,13 +109,14 @@ export function openLesson(project: VideoProject, saved?: SavedProjectProgress) 
 
   const { mode, difficulty, currentTimeMs, score, totalAttempts, correctAnswers, mistakes,
     exerciseLockedCueId } = progress.data;
-  const { completed, pending, partial, questionDifficulty } = exercisePosition(project, progress.data);
+  const { completed, pending, partial, questionDifficulty, review } = exercisePosition(project, progress.data);
 
   useLearningStore.setState({
     mode, difficulty, questionDifficulty, score, totalAttempts, correctAnswers,
     playbackSpeed: progress.data.playbackSpeed ?? 1,
     completedCueIds: completed,
     mistakes: mistakes ?? [],
+    review,
     outcomes: progress.data.outcomes ?? useLearningStore.getState().outcomes,
     partialAnswer: partial && !progress.data.outcomes ? { ...partial, unknownHistory: true } : partial,
     exerciseLockedCueId: pending && (partial || exerciseLockedCueId === pending.id) ? pending.id : null,

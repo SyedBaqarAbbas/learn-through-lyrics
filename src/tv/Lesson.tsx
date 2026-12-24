@@ -7,7 +7,7 @@ import { practiceCues } from './practiceCues';
 import { WordHighlighter } from '../features/transcripts/WordHighlighter';
 import { usePlayback } from './usePlayback';
 import {
-  beginDrill, finishQuestion, isPractice, newRound, points, questionIndex, restoreRounds, reviewTargets, submit, submitDrill,
+  beginDrill, finishQuestion, isPractice, newRound, points, practiceTextFromWatch, questionIndex, restoreRounds, reviewTargets, submit, submitDrill,
 } from './round';
 import type { ReviewTarget, Round, TvProgress } from './round';
 import { RestartDialog } from './RestartDialog';
@@ -175,7 +175,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
     setRepeat(false);
     setRounds(previous => ({
       ...previous,
-      [target]: { ...previous[target], textOnly: true },
+      [target]: practiceTextFromWatch(previous[target]),
     }));
     setMode(target);
   }

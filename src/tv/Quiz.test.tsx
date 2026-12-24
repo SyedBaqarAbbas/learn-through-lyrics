@@ -161,6 +161,34 @@ it('keeps web segmentation and hints on resume and can retry the same missed wor
   expect(screen.getByRole('heading')).toHaveTextContent('____、京都。');
 });
 
+it('keeps whole-word guidance visible through remote edits and awards full points on two hinted questions', () => {
+  const words = ['stone', 'brick'];
+  const cues = lesson(words);
+  let round = restoreRounds(undefined, cues).typing;
+  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  for (const [index, word] of words.entries()) {
+    const view = render(<Quiz cues={cues} index={index} round={round} mode="typing" available
+      onReveal={vi.fn()} onAnswer={answer => { round = submit(round, cues, index, answer); }}/>);
+    const instruction = `Enter the whole word, including “${word[0]}”.`;
+    expect(screen.queryByText(instruction)).toBeNull();
+    click('Hint');
+    expect(screen.getByText(instruction)).toBeVisible();
+    expect(screen.getByRole('textbox')).toHaveAccessibleDescription(instruction);
+    click('Letters');
+    expect(screen.getByText(instruction)).toBeVisible();
+    click(word[1]);
+    expect(screen.getByText(instruction)).toBeVisible();
+    click('Delete');
+    expect(screen.getByText(instruction)).toBeVisible();
+    for (const letter of word) click(letter);
+    expect(screen.getByText(instruction)).toBeVisible();
+    click('Check');
+    expect(round).toMatchObject({ solved: true, mistakes: [], totalAttempts: index + 1, score: 10 * (index + 1) });
+    round = finishQuestion(round, cues);
+    view.unmount();
+  }
+});
+
 it('spells Train by remote in fewer than the reported 25 entry and 4 submission presses', () => {
   const cues = lesson(['Train']);
   const answer = vi.fn();

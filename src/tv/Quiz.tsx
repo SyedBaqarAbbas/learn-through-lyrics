@@ -94,6 +94,9 @@ export function Quiz({ index, cues, mode, round, retryWord, available, dialogOpe
   }
 
   const gapText = revealed ? item.targetWord : (hint ? item.targetWord[0] : '') + '____';
+  const guidance = mode === 'typing' && hint && !revealed && !solved
+    ? <small id="word-guidance">Enter the whole word, including “{item.targetWord[0]}”.</small>
+    : null;
   return <section className="exercise" ref={panel}>
     {drill ? <span className="eyebrow">Missed word {drill.index + 1} of {drill.total}</span>
     : <span className="eyebrow">Question {index + 1}/{cues.length}
@@ -112,6 +115,7 @@ export function Quiz({ index, cues, mode, round, retryWord, available, dialogOpe
         : !rejected.length ? 'Fill the gap'
         : mode === 'typing' && typed.trim() !== rejected.at(-1) ? 'Previous answer incorrect · Try again' : 'Try again'}
     </span>
+    {!bank && guidance}
     {mode === 'multiple-choice' ? [0, 2].map(start =>
       <div className="choices" key={start} data-row>
         {item.options.slice(start, start + 2).map((option, idx) =>
@@ -120,7 +124,7 @@ export function Quiz({ index, cues, mode, round, retryWord, available, dialogOpe
             onClick={() => answer(option)}>{option}</button>)}
       </div>
     ) : bank ? <div className="letter-bank">
-      <p>Assisted · <b dir="auto">{typed || '____'}</b></p>
+      <p>Assisted · <b dir="auto">{typed || '____'}</b> {guidance}</p>
       {Array.from({ length: Math.ceil(letters.length / 6) }, (_, row) =>
         <div key={row} data-row className="letters">
           {letters.slice(row * 6, row * 6 + 6).map(letter =>
@@ -132,7 +136,8 @@ export function Quiz({ index, cues, mode, round, retryWord, available, dialogOpe
         <button disabled={disabled} onClick={() => setBank(false)}>Keyboard</button>
       </div>
     </div> : <form data-row onSubmit={e => { e.preventDefault(); answer(typed); }}>
-      <input ref={input} placeholder="Missing word" value={typed} autoComplete="off" disabled={!available || solved}
+      <input ref={input} aria-describedby={guidance ? 'word-guidance' : undefined}
+        placeholder="Missing word" value={typed} autoComplete="off" disabled={!available || solved}
         onChange={e => edit(e.target.value)} enterKeyHint="done" />
       <button disabled={!available || solved} type="submit">Check</button>
       <button disabled={!available || solved || hint || revealed} type="button"

@@ -71,6 +71,41 @@ async function chooseExpert(page: Page) {
   await page.getByRole('button', { name: /confirm & restart/i }).click();
 }
 
+test('text Typing allows direct recall and resumes a previewed draft without grading it', async ({ page }) => {
+  await page.route('https://**', route => route.abort());
+  await openTyping(page, '0,6,rain\n6,6,clouds gather');
+  await page.waitForFunction(() => !!window.tvPlayer);
+  await page.evaluate(() => window.tvPlayer.fail(100));
+  await page.getByRole('button', { name: 'Practice text' }).click();
+
+  const preview = page.getByRole('button', { name: /Preview line · Unscored/ });
+  const input = page.getByRole('textbox', { name: /type missing word/i });
+  await expect(preview).toBeVisible();
+  await expect(input).toBeEnabled();
+  await typeAnswer(page, 'rain');
+  await expect(page.getByText('Question 2 of 2', { exact: true })).toBeVisible();
+  await input.fill('cl');
+  await preview.click();
+  const study = page.getByRole('region', { name: 'Line preview' });
+  await expect(study).toContainText('clouds gather');
+  await expect(input).toHaveCount(0);
+  await study.getByRole('button', { name: 'Back to Typing' }).click();
+  await expect(study).toHaveCount(0);
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('cl');
+  await expect(page.getByText('100% (1/1)')).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('button', { name: /^Open weather\.csv/ }).click();
+  await expect(input).toHaveValue('cl');
+  await expect(page.getByText('100% (1/1)')).toBeVisible();
+  await expect(page.getByText(/Score:\s*10/)).toBeVisible();
+  const sentence = page.getByText(/^(?:____ gather|clouds ____)$/);
+  await typeAnswer(page, (await sentence.innerText()).includes('clouds') ? 'gather' : 'clouds');
+  await expect(page.locator('dl div').filter({ hasText: 'First try' }).locator('dd')).toHaveText('1');
+  await expect(page.locator('dl div').filter({ hasText: 'With a hint or preview' }).locator('dd')).toHaveText('1');
+});
+
 test('Typing waits for every blank and reviews the word the learner actually missed', async ({ page }) => {
   await openTyping(page, '0,6,rain falls\n6,6,sun');
   await chooseExpert(page);
@@ -119,6 +154,53 @@ test('desktop review shows the first missed sentence and focused answer below th
     await expect(element).toBeInViewport({ ratio: 1 });
     expect((await element.boundingBox())!.y).toBeGreaterThanOrEqual(headerBottom);
   }
+});
+
+test('English practice and final-set review preserve an unfinished Typing lesson', async ({ page }) => {
+  await page.route('https://**', route => route.abort());
+  await openTyping(page, '0,6,clouds gather');
+  await chooseExpert(page);
+  await typeAnswer(page, 'clouds');
+  await page.getByRole('button', { name: 'Home' }).click();
+  const resume = page.getByRole('button', { name: /^Continue/ });
+  await expect(resume).toContainText('Blank 2');
+  await page.reload();
+
+  const starter = page.getByRole('button', { name: /Try a starter lesson.*English/ });
+  await expect(starter).toContainText('No audio or files needed');
+  await starter.click();
+  const lesson = page.getByRole('dialog');
+  const choose = (name: string) => lesson.getByRole('button', { name, exact: true }).click();
+  const more = lesson.getByRole('button', { name: /Continue English practice/ });
+  await choose('train');
+  await choose('sky');
+  await more.click();
+  await choose('bag');
+  await choose('map');
+  await more.click();
+  await expect(lesson).toContainText('We missed our ____ by half a mile.');
+  const stop = lesson.getByRole('button', { name: 'stop', exact: true });
+  await stop.locator('..').getByRole('button').filter({ hasNotText: /^stop$/ }).first().click();
+  await choose('Show clue');
+  await expect(lesson.getByRole('note')).toContainText('passengers');
+  await choose('stop');
+  await expect(lesson).toContainText('And ____ back slowly.');
+  await choose('walked');
+  await expect(lesson).toContainText('1 of 2 correct on the first try · 1 corrected');
+  await expect(lesson.getByRole('button', { name: 'Repeat this set' })).toBeVisible();
+  await choose('Back to Home');
+  await page.reload();
+  await expect(starter).toContainText('1 corrected · 1 pending');
+  await page.getByRole('button', { name: 'Review missed words (1)' }).click();
+  await expect(lesson).toContainText('Question 1 of 1');
+  await choose('stop');
+  await expect(lesson).toContainText('Review complete!');
+  await choose('Choose a song');
+  await expect(starter).toContainText('Reviewed');
+  await expect(resume).toContainText('Blank 2');
+  await resume.click();
+  await typeAnswer(page, 'gather');
+  await expect(page.getByRole('button', { name: /play again/i })).toBeVisible();
 });
 
 test('Continue resumes the latest review then returns to the older unfinished quiz', async ({ page }) => {
@@ -364,7 +446,7 @@ for (const silent of [false, true]) {
     await expect(page.getByText(/1 of 1 answers correct/)).toBeVisible();
     await expect(page.getByText('100%', { exact: true })).toBeVisible();
     await expect(page.getByText('First try').locator('..').locator('dd')).toHaveText('0');
-    await expect(page.getByText('With a letter hint').locator('..').locator('dd')).toHaveText('1');
+    await expect(page.getByText('With a hint or preview', { exact: true }).locator('..').locator('dd')).toHaveText('1');
     await expect(page.getByText(/flawless|first attempt|master listener|listening/i)).toHaveCount(0);
   });
 }

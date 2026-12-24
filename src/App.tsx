@@ -61,6 +61,7 @@ export function App() {
   const [playerError, setPlayerError] = useState<string | null>(null);
   const [pendingVideo, setPendingVideo] = useState<ProjectVideo | null>(null);
   const [library, setLibrary] = useState<HomeLibrary>();
+  const hasLessons = !!library?.projects.length;
   const resume = library?.resume;
   const identity = resume && lessonIdentity(resume);
   const backupInput = useRef<HTMLInputElement>(null);
@@ -748,11 +749,11 @@ export function App() {
                 <span className="block mt-2 font-semibold">{library.statuses.get(resume.id)?.text}</span>
               </button>
             )}
-            <div className="text-center space-y-3 sm:space-y-4 max-w-3xl mx-auto">
-              <h1 className={resume ? "sr-only" : "text-[22px] sm:text-4xl text-balance font-black text-slate-100 tracking-tight leading-tight"}>
+            <div className={`text-center ${hasLessons ? "space-y-2" : "space-y-3"} sm:space-y-4 max-w-3xl mx-auto`}>
+              <h1 className={resume ? "sr-only" : `${hasLessons ? "max-sm:sr-only" : ""} text-[22px] sm:text-4xl text-balance font-black text-slate-100 tracking-tight leading-tight`}>
                 Master Any Language Through <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">Song Lyrics & Videos</span>
               </h1>
-              {library && <StarterLesson hasLessons={library.projects.length > 0} />}
+              {library && <StarterLesson hasLessons={hasLessons} />}
               <ProjectStarter library={library} onResume={resumeProject} onImport={startImport} onCreate={openSearchResult} />
 
             </div>

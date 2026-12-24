@@ -52,6 +52,8 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 667 
     await page.goto('/');
     const start = page.getByRole('button', { name: /Try a starter lesson/ });
     await expect(start).toBeInViewport();
+    await expect(start).toContainText('English');
+    await expect(start).toContainText('2 questions · No audio or files needed');
     await expect(page.getByRole('searchbox')).toBeInViewport();
     await start.press('Enter');
     const opening = page.getByRole('dialog', { name: 'Starter lesson' });
@@ -107,7 +109,10 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 667 
     await expect(page.getByText('Synchronized Subtitles')).toBeVisible();
     await page.getByRole('button', { name: 'Home' }).press('Enter');
     await expect(page.getByRole('heading', { name: 'Recent lessons' })).toBeInViewport();
-    await expect(page.getByRole('button', { name: /Try a starter lesson/ })).toHaveCount(0);
+    const starter = page.getByRole('button', { name: /Try a starter lesson.*English/ });
+    await expect(starter).toBeInViewport();
+    await expect(starter).toContainText('2 questions · No audio or files needed');
+    await expect(search).toHaveValue(song.title);
     await expect(page.getByText('2 lines', { exact: true })).toBeVisible();
     await expect(page.getByText('Synced lyrics', { exact: true })).toBeVisible();
     await checkHome(page);
@@ -121,7 +126,9 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 667 
     await page.keyboard.press('Enter');
 
     await page.reload();
+    await expect(page.getByRole('heading', { name: 'Recent lessons' })).toBeInViewport();
     await expect(page.getByRole('button', { name: /^Open Test Song/ })).toBeInViewport();
+    await expect(starter).toBeInViewport();
   });
 }
 

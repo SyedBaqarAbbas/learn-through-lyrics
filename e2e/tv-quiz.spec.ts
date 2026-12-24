@@ -279,7 +279,10 @@ test('legacy Expert progress resumes after a caption with a standalone comma', a
           delete round.autoSegment;
           const [first, second] = project.tracks[0].cues;
           Object.assign(round, { difficulty: 'expert', activeId: first.id + '+' + second.id,
-            blank: 2, targets: [0, 1, 2, 3] });
+            blank: 2, targets: [0, 1, 2, 3], mistakes: [
+              { cueId: first.id + '+' + second.id, cueText: '今天 阳光 明天 很好',
+                targetWord: '今天', wordIndex: 0, incorrectOptions: ['昨天'] },
+            ] });
           progress.put(saved);
         };
       };
@@ -291,4 +294,19 @@ test('legacy Expert progress resumes after a caption with a standalone comma', a
   await button(page, '明天').click();
   await expect(question(page)).toHaveText('Question 2/2 · Blank 2/2');
   await expect(button(page, '很好')).toBeEnabled();
+  await page.context().setOffline(true);
+  await button(page, '很好').click();
+  await finishClip(page);
+  await expect(button(page, 'Retry 1 missed word')).toBeVisible();
+  await button(page, 'Done').click();
+  const project = page.locator('.project');
+  await expect(project).toContainText('1 to review');
+  await project.focus();
+  await page.keyboard.press('Enter');
+  await button(page, 'Retry 1 missed word').click();
+  await button(page, '今天').click();
+  await finishClip(page);
+  await expect(page.getByRole('heading', { name: 'Review complete' })).toBeVisible();
+  await button(page, 'Done').click();
+  await expect(project).toContainText('0 to review');
 });

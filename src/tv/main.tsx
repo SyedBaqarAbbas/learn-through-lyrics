@@ -1,4 +1,4 @@
-import { practiceLines } from '../features/exercises/exerciseGenerator';
+import { tvExercise } from './home';
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Play, Headphones, Trash2, Film, Plus, Search } from 'lucide-react';
@@ -10,25 +10,12 @@ import { useRecordingChecks } from '../features/music/useRecordingChecks';
 import { SongSearch } from './SongSearch';
 import { Receive } from './Receive';
 import { Lesson } from './Lesson';
-import { pendingReviews, questionIndex, restoreRounds, reviewTargets, type TvProgress } from './round';
-import { exerciseStatus, homeLibrary, lessonIdentity, type HomeLibrary } from '../features/persistence/home';
+import type { TvProgress } from './round';
+import { homeLibrary, lessonIdentity, type HomeLibrary } from '../features/persistence/home';
 import { starter } from './starter';
 import { handleRemote } from './remote';
 import mark from './mark.svg';
 import './tv.css';
-
-function tvExercise(project: VideoProject, saved: TvProgress) {
-  if (saved.mode !== 'multiple-choice' && saved.mode !== 'typing') return;
-  const cues = practiceLines(project.tracks[0].cues);
-  if (!cues.length) return;
-  const round = restoreRounds(saved, cues, project)[saved.mode];
-  const label = saved.mode === 'typing' ? 'Type' : 'Quiz';
-  if (round.drill?.active) {
-    return { unfinished: true, text: `${label} · Missed word ${round.drill.index + 1} of ${round.drill.total}` };
-  }
-  return exerciseStatus(label, questionIndex(round, cues), cues.length, round.blank,
-    pendingReviews(round, reviewTargets(round.mistakes, cues, round.webLanguage, !!round.autoSegment).length));
-}
 
 export function TvApp() {
   const checks = useRecordingChecks();

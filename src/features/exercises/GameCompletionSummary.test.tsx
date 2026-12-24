@@ -43,6 +43,7 @@ describe('GameCompletionSummary Component', () => {
     expect(screen.getByText('100%')).toBeVisible();
     expect(screen.queryByText(/first attempt|flawless|perfect|listen/i)).toBeNull();
     expect(screen.getByText('First try').nextElementSibling).toHaveTextContent('9');
+    expect(screen.getByText('With a hint or preview').nextElementSibling).toHaveTextContent(kind === 'assisted' ? '1' : '0');
   });
 
   it('reports high recognition accuracy without a listening badge after a retry', () => {

@@ -14,6 +14,7 @@ export type Recording = z.infer<typeof recordingSchema>;
 
 export const resultSchema = recordingSchema.extend({
   videoId: z.string().regex(YOUTUBE_ID_REGEX),
+  detail: z.string().trim().min(1).max(500).optional().catch(undefined),
   byline: z.string().trim().min(1).max(500),
 });
 export type MusicResult = z.infer<typeof resultSchema>;

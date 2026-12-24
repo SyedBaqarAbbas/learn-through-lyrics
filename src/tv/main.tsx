@@ -5,6 +5,7 @@ import { PRODUCT_FULL_NAME } from '../config/branding';
 import { deleteProject, getAllProjects, getProgress } from '../features/persistence/db';
 import { useLearningStore, type LearningMode } from '../stores/useLearningStore';
 import type { VideoProject } from '../types/transcript';
+import { useRecordingChecks } from '../features/music/useRecordingChecks';
 import { SongSearch } from './SongSearch';
 import { Receive } from './Receive';
 import { Lesson } from './Lesson';
@@ -30,6 +31,7 @@ function tvExercise(project: VideoProject, saved: TvProgress) {
 }
 
 export function TvApp() {
+  const checks = useRecordingChecks();
   const [projects, setProjects] = useState<VideoProject[]>([]);
   const [library, setLibrary] = useState<HomeLibrary>();
   const resume = library?.resume;
@@ -90,7 +92,7 @@ export function TvApp() {
     setScreen('home');
     setLesson(project);
   }
-  if (screen === 'search') return <SongSearch projects={projects} exit={back} open={open}
+  if (screen === 'search') return <SongSearch checks={checks} projects={projects} exit={back} open={open}
     saved={project => setProjects(list => [project, ...list])}/>;
   if (screen === 'receive') return <Receive exit={back} open={open}/>;
   if (lesson) return <Lesson exit={back} saved={progress}/>;

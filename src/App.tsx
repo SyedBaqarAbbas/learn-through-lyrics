@@ -259,6 +259,7 @@ export function App() {
     typingInput.current?.focus();
   }, [isFocusMode]);
 
+  const typingFirst = mode === 'typing' && pendingIndex >= 0;
   const exercisePanel = useRef<HTMLDivElement>(null);
   const quizComplete = pendingIndex < 0;
   // The results and the first question have different heights. Bring the
@@ -632,7 +633,7 @@ export function App() {
                 Master Any Language Through <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">Song Lyrics & Videos</span>
               </h1>
               {library?.projects.length === 0 && <StarterLesson />}
-              <ProjectStarter onImport={startImport} onCreate={openSearchResult} />
+              <ProjectStarter projects={library?.projects ?? []} onImport={startImport} onCreate={openSearchResult} />
 
             </div>
 
@@ -707,14 +708,14 @@ export function App() {
 
         {/* VIEW 3: LEARNING WORKSPACE */}
         {view === 'workspace' && project && !playerError && (
-          <div className="space-y-6">
+          <div className={typingFirst ? 'grid grid-cols-1 gap-6' : 'space-y-6'}>
             {saveFailed && (
               <p role="alert" className="text-sm text-amber-300">
                 Progress could not be saved in this browser. Download the project to keep a backup.
               </p>
             )}
             {/* Top Workspace Header Bar */}
-            <div inert={isFocusMode} className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 p-4 bg-slate-900/80 border border-slate-800 rounded-2xl shadow-lg">
+            <div inert={isFocusMode} className={`flex flex-col xl:flex-row xl:items-center justify-between gap-4 p-4 bg-slate-900/80 border border-slate-800 rounded-2xl shadow-lg ${typingFirst ? 'max-lg:order-1' : ''}`}>
               <div className="min-w-0 flex-1">
                 <h2 className="text-base font-bold text-slate-100 line-clamp-2 wrap-anywhere">
                   {project.title || `YouTube Video (${project.youtubeVideoId})`}
@@ -794,9 +795,9 @@ export function App() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-6">
+            <div className={`grid grid-cols-1 gap-6 ${typingFirst ? 'max-lg:contents' : ''}`}>
               {/* Keep one player and one set of answer handlers mounted across focus changes. */}
-              <div className={isFocusMode
+              <div data-focus-mode={isFocusMode} className={isFocusMode
                 ? 'fixed inset-0 z-50 bg-slate-950 p-4 sm:p-8 flex flex-col overflow-y-auto'
                 : 'min-w-0'}>
                 {isFocusMode && (
@@ -890,7 +891,7 @@ export function App() {
                   )}
 
                   {exercise && (
-                    <div ref={exercisePanel} className={`lg:col-start-2 lg:row-start-1 lg:row-span-2 min-w-0 space-y-2 ${isFocusMode ? 'scroll-mt-2' : 'scroll-mt-28'}`}>
+                    <div ref={exercisePanel} className={`${typingFirst ? 'max-lg:order-first' : ''} lg:col-start-2 lg:row-start-1 lg:row-span-2 min-w-0 space-y-2 ${isFocusMode ? 'scroll-mt-2' : 'scroll-mt-28'}`}>
                       {!quizComplete && (
                         <p className="text-xs font-semibold text-indigo-300">
                           Question {Math.max(1, pendingIndex + (showPending ? 1 : 0))} of {mergedCues.length}
@@ -960,7 +961,7 @@ export function App() {
               </div>
 
               {/* Synchronized Transcript */}
-              <div inert={isFocusMode} className="min-w-0">
+              <div inert={isFocusMode} className={typingFirst ? 'min-w-0 max-lg:order-2' : 'min-w-0'}>
                 <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
                   <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                     <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">

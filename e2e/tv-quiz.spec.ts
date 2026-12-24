@@ -44,7 +44,7 @@ test('every blank is locked during playback, after a miss and at the automatic p
   await expect(question(page)).toHaveText('Question 2/2 · Blank 1/1');
   await advanceRemote(page);
   await expect(question(page)).toHaveText('Question 2/2 · Blank 1/1');
-  await expect(page.getByText('38 pts')).toBeVisible();
+  await expect(page.getByText('10 pts')).toBeVisible();
 });
 
 test('rapid OK cannot submit another answer or restart a completed round', async ({ page }) => {
@@ -82,14 +82,14 @@ test('returning from other modes or a reload restores the exact question and rej
   for (let i = 0; i < 2; i++) {
     await expect(question(page)).toHaveText('Question 1/2 · Blank 2/4');
     await expect(button(page, 'gamma')).toBeDisabled();
-    await expect(page.getByText('8 pts')).toBeVisible();
+    await expect(page.getByText('0 pts')).toBeVisible();
     if (i === 0) {
       await page.reload();
       await page.locator('.project').click();
     }
   }
   await button(page, 'beta').click();
-  await expect(page.getByText('18 pts')).toBeVisible();
+  await expect(page.getByText('0 pts')).toBeVisible();
 });
 
 test('finishing Type never completes Quiz, even after closing the lesson', async ({ page }) => {
@@ -126,11 +126,58 @@ test('difficulty changes require confirmation after an attempt, Back and Cancel 
   }
   await level(page).click();
   await page.keyboard.press('ArrowRight');
+  await expect(button(page, 'Next round')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
   await expect(button(page, 'Restart round')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(level(page)).toHaveText('intermediate');
   await expect(question(page)).toContainText('Question 1/2');
   await expect(page.getByText('0 pts')).toBeVisible();
+});
+
+test('Quiz keeps a missed blank across Type and relaunch, then uses the selected level', async ({ page }) => {
+  await quiz(page, 'Start,Duration,Text\n0,6,rain\n6,6,clouds\n12,6,one two three four five six seven eight');
+  await button(page, 'rain').click();
+  await finishClip(page);
+  await expect(question(page)).toContainText('Question 2/3');
+  const wrong = page.locator('.choices button').filter({ hasNotText: /^clouds$/ }).first();
+  const rejected = await wrong.innerText();
+  await wrong.click();
+  await level(page).click();
+  await expect(page.getByRole('dialog', { name: 'Switch Quiz to Intermediate?' })).toBeVisible();
+  await expect(button(page, 'Cancel')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(button(page, 'Next question')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(level(page)).toBeFocused();
+  await button(page, 'Type').click();
+  await expect(page.getByText('Quiz and Type save progress and levels separately.')).toBeVisible();
+  await expect(question(page)).toContainText('Question 1/3');
+  await expect(page.getByText('0 pts')).toBeVisible();
+  const input = page.getByPlaceholder('Missing word');
+  await input.fill('snow');
+  await input.press('Enter');
+  await level(page).click();
+  await expect(page.getByRole('dialog', { name: 'Switch Type to Intermediate?' })).toBeVisible();
+  await button(page, 'Next question').click();
+  await expect(input).toHaveValue('snow');
+  await button(page, 'Quiz').click();
+  for (const reload of [false, true]) {
+    if (reload) {
+      await page.reload();
+      await page.locator('.project').click();
+    }
+    await expect(question(page)).toContainText('Question 2/3');
+    await expect(level(page)).toHaveText('beginner');
+    await expect(page.getByText('Quiz · intermediate starts next question')).toBeVisible();
+    await expect(button(page, rejected)).toBeDisabled();
+    await expect(page.getByText('8 pts')).toBeVisible();
+  }
+  await button(page, 'clouds').click();
+  await finishClip(page);
+  await expect(question(page)).toHaveText('Question 3/3 · Blank 1/2');
+  await expect(level(page)).toHaveText('intermediate');
+  await expect(page.getByText('18 pts')).toBeVisible();
 });
 
 test('early video end replays the current question instead of returning to zero', async ({ page }) => {

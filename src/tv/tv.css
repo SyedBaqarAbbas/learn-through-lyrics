@@ -47,6 +47,8 @@ header img { width: 3.6vw }
 .dialog { justify-content: center; align-items: center; text-align: center }
 .lesson { gap: 2vh }
 .lesson h1 { font-size: 1.24rem; padding: 0 .7vw }
+.mode-note { text-align: center; font-size: .85rem }
+.lesson header .mode-note { max-width: 21vw }
 .lesson header button { padding: .5em .9em }
 .stage { display: flex; flex: 1; align-items: center; gap: 3vw; min-height: 0 }
 .stage section { flex: 1; min-width: 0 }
@@ -71,12 +73,13 @@ progress::-webkit-progress-value { background: var(--mint) }
 .controls { justify-content: center; gap: 1.5vw }
 .controls .level { text-transform: capitalize }
 .controls button:first-child { min-width: 11vw }
-.quiz-controls { gap: 1.15vw }
-.quiz-controls button { padding-inline: .78em }
+.quiz-controls { gap: 1vw }
+.quiz-controls button { padding-inline: .6em }
 .quiz-controls > span { white-space: nowrap }
 .exercise { max-height: 100%; overflow-y: auto; margin: -.7vw; padding: .7vw; scroll-padding: .7vw }
 .exercise .eyebrow:first-child { color: var(--muted) }
 .exercise [data-row] { margin-top: 1.2vw; gap: 1.55vw }
+.typing form button { padding-inline: .7em }
 .choices button { flex: 1; min-width: 0; font-size: 1.18rem; line-height: 1.17; overflow-wrap: anywhere; padding: .52em }
 .choices .correct { opacity: 1; background: var(--mint); color: #112233 }
 .choices .wrong { opacity: 1; background: #6e304a; color: #ffc4c4; text-decoration: line-through }
@@ -92,11 +95,12 @@ input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
 .exercise h2 { max-height: 15vw; overflow: hidden }
 .exercise h2.long { font-size: 1.22rem }
 .lyrics h2 { max-height: 18vw; overflow: hidden }
+.scoring-rule { display: block; grid-column: 1 / -1; margin-top: .8vw; color: var(--muted) }
 .exercise strong { display: inline-block; max-width: 100%; scroll-margin: 3vw }
 
 /* Android shortens the WebView while the TV keyboard is open. */
 @media (min-aspect-ratio: 2/1) {
-  .typing + footer .timeline { display: none }
+  .typing .scoring-rule, .typing + footer .timeline { display: none }
   .typing .screen { width: auto; height: 100%; max-height: 24vw }
   .typing .exercise {
     display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto minmax(0, auto) auto;
@@ -112,13 +116,14 @@ input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
   display: flex; align-items: center; gap: .65em;
 }
 .result, .review-title { justify-content: space-between }
-.result { background: linear-gradient(110deg,#302a4c,#21253d); padding: 2vw 2.2vw; border-radius: 1.4vw }
+.result { position: relative; background: linear-gradient(110deg,#302a4c,#21253d); padding: 2vw 2.2vw; border-radius: 1.4vw }
 .result h2 { font-size: 1.8rem; line-height: 1.2; margin-top: .35em; letter-spacing: -.035em }
 .result p { margin: .3em 0 0; color: var(--muted); font-size: .94rem }
 .result dl { margin: 0; gap: 0 }
 .result dl div { display: flex; flex-direction: column-reverse; align-items: center; padding: 0 1.8vw; border-left: 1px solid #ffffff29 }
 .result dl div:last-child { padding-right: 0 }
 .result dt, .review-title span, .review article > div + div > span { color: var(--muted); font-size: .94rem }
+.result dt { text-align: center }
 .result dd { margin: 0; font-size: 1.62rem; font-weight: 700; font-variant-numeric: tabular-nums }
 .result dl div:nth-child(2) dd { color: var(--mint) }
 .summary h3, .review h4 { margin: 0; font-size: 1.23rem }
@@ -127,9 +132,15 @@ input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
 .review { overflow-y: auto; border-radius: 1.15vw; background: #1b1e35 }
 .review article:focus-within { background: #292f4c }
 .review article {
-  display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) auto; align-items: center;
+  display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) auto 9rem; align-items: center;
   gap: 2vw; padding: 1.25vw 1.8vw; min-height: 50%; overflow-wrap: anywhere;
 }
+.review article > button { padding-inline: .4em }
+.review-meaning {
+  position: absolute; inset: 0; display: grid; align-content: center; gap: .4em;
+  background: #224346; border-radius: inherit; font-size: 1.25rem; text-align: center;
+}
+.review-meaning strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .review article:only-child { min-height: 100% }
 .review article:only-child h4 { font-size: 1.55rem }
 .review article:only-child p { font-size: 1.26rem }
@@ -143,7 +154,7 @@ input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
 .review-message svg { color: var(--mint); width: 3vw; height: 3vw }
 .result-actions { justify-content: center; gap: 1.6vw; margin-top: .6vw }
 
-.restart-dialog { background: #1b1e35; color: white; padding: 3vw; border: 0; border-radius: 1.6vw; width: 50vw }
+.restart-dialog { background: #1b1e35; color: white; padding: 3vw; border: 0; border-radius: 1.6vw; width: 60vw }
 .restart-dialog::backdrop { background: #090916cc }
 .restart-dialog p { margin: 1em 0 1.6em }
 

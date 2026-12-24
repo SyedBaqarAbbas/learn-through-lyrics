@@ -16,7 +16,7 @@ async function confirmRestart(page: Page) {
 
 test('the remote can cancel or restart from a later question without disturbing Type', async ({ page }) => {
   await mockTvPlayer(page);
-  await openTvLesson(page, 'Start,Duration,Text\n2,6,rain\n8,6,clouds');
+  await openTvLesson(page, 'Start,Duration,Text\n2,6,rain\n8,6,clouds wind snow');
   await expect(restart(page)).toHaveCount(0);
   await button(page, 'Type').click();
   await expect(restart(page)).toHaveCount(0);
@@ -24,6 +24,7 @@ test('the remote can cancel or restart from a later question without disturbing 
   await page.getByPlaceholder('Missing word').press('Enter');
   await button(page, 'Quiz').click();
   await button(page, 'beginner').click();
+  await expect(page.locator('.choices button:enabled')).toHaveCount(4);
   await button(page, 'rain').click();
   await page.evaluate(() => { window.tvPlayer.time = 8.2; });
   await expect(question(page)).toContainText('Question 2/2');
@@ -85,7 +86,7 @@ test('restarting on the first question clears partial blanks and mistakes and ke
   await expect(page.getByRole('heading', { name: 'Text only' })).toBeVisible();
   await expect(page.locator('.choices button').first()).toBeFocused();
   for (const word of ['alpha', 'beta', 'gamma', 'delta']) await button(page, word).click();
-  await expect(page.locator('.summary dd')).toHaveText(['40', '100%', '1 / 1', '0']);
+  await expect(page.locator('.summary dd')).toHaveText(['10', '100%', '1 / 1', '0']);
   await expect(button(page, 'Practice again · 1 question')).toBeFocused();
 });
 

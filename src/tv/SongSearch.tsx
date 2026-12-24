@@ -1,22 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, Music2, Plus, Search } from 'lucide-react';
-import { searchQuery, type MusicResult, type SearchKind } from '../features/music/api';
+import type { SearchResult } from '../features/music/searchResults';
+import { retryLabels, type RecordingChecks } from '../features/music/useRecordingChecks';
+import { searchQuery, type SearchKind } from '../features/music/api';
 import { saveProject } from '../features/persistence/db';
 import type { VideoProject } from '../types/transcript';
 import { createLesson } from './importLesson';
 import { findLyrics, searchMusic } from './music';
 
 interface Props {
+  checks: RecordingChecks;
   projects: VideoProject[];
   saved: (project: VideoProject) => void;
   open: (project: VideoProject) => void;
   exit: () => void;
 }
 
-export function SongSearch({ projects, saved, open, exit }: Props) {
+export function SongSearch({ checks, projects, saved, open, exit }: Props) {
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<SearchKind>('songs');
-  const [results, setResults] = useState<MusicResult[]>([]);
+  const [results, setResults] = useState<SearchResult[]>([]);
   const [busy, setBusy] = useState('');
   const [message, setMessage] = useState('');
   const request = useRef<AbortController | null>(null);
@@ -56,7 +59,7 @@ export function SongSearch({ projects, saved, open, exit }: Props) {
     }
   }
 
-  async function select(item: MusicResult, existing?: VideoProject) {
+  async function select(item: SearchResult, existing?: VideoProject) {
     if (busy === item.videoId) return;
     request.current?.abort();
     if (existing) {
@@ -73,19 +76,25 @@ export function SongSearch({ projects, saved, open, exit }: Props) {
       const track = await findLyrics(item, signal);
       if (signal.aborted) return;
       if (!track || track.cues.length < 2) {
+        checks.remember(item.videoId, 'missing');
         setMessage('No synced lyrics for this recording. Try another version or use Add lesson to send subtitles.');
         return;
       }
       const project = createLesson(item.videoId, `${item.title} — ${item.byline}`, [track]);
       try {
         await saveProject(project);
+        checks.remember(item.videoId, 'matched');
         saved(project);
         if (!signal.aborted) setMessage(`Added to My lessons · ${track.cues.length} lines. Select Open lesson to start.`);
       } catch {
-        if (!signal.aborted) setMessage('Couldn’t save this lesson. Check the TV’s storage and try again.');
+        if (signal.aborted) return;
+        checks.remember(item.videoId, 'saveFailed');
+        setMessage('Couldn’t save this lesson. Check the TV’s storage and try again.');
       }
     } catch {
-      if (!signal.aborted) setMessage('Couldn’t reach LRCLIB. Select Add to library to try again.');
+      if (signal.aborted) return;
+      checks.remember(item.videoId, 'unavailable');
+      setMessage('Couldn’t reach LRCLIB. Select Retry to try again.');
     } finally {
       if (!signal.aborted) setBusy('');
     }
@@ -116,6 +125,7 @@ export function SongSearch({ projects, saved, open, exit }: Props) {
     <section className="matches" aria-label="Search results">
       {results.map((item, index) => {
         const project = projects.find(p => p.youtubeVideoId === item.videoId);
+        const outcome = checks.outcomes.get(item.videoId);
         const loading = busy === item.videoId;
         const time = `${Math.floor(item.duration / 60)}:${String(item.duration % 60).padStart(2, '0')}`;
         return <div data-row key={item.videoId}>
@@ -126,9 +136,12 @@ export function SongSearch({ projects, saved, open, exit }: Props) {
               <img src={`https://i.ytimg.com/vi/${item.videoId}/mqdefault.jpg`} alt=""
                 onError={event => { event.currentTarget.hidden = true; }}/>
             </span>
-            <span className="credit"><b>{item.title}</b><span>{item.byline}</span></span>
+            <span className="credit"><b>{item.title}</b><span>{item.byline}</span>
+              {item.description && <span>{item.description}</span>}
+            </span>
             <span className="duration">{time}</span>
-            {project ? <><Check/> Open lesson</> : loading ? 'Finding lyrics…' : <><Plus/> Add to library</>}
+            {project ? <><Check/> Open lesson</> : loading ? 'Finding lyrics…'
+              : outcome && outcome !== 'matched' ? retryLabels[outcome] : <><Plus/> Add to library</>}
           </button>
         </div>;
       })}

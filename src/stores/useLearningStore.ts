@@ -1,3 +1,4 @@
+import { scoreAfterSubmission } from '../features/exercises/scoring';
 import { create } from 'zustand';
 import type { VideoProject, SubtitleTrack, ActiveCueState } from '../types/transcript';
 import type { PlayerState } from '../types/player';
@@ -29,6 +30,7 @@ export interface PartialAnswer {
   activeBlankIndex: number;
   disabledOptions: number[];
   typingAttempts?: number;
+  spellingMiss?: { count: number; index: number; shown: boolean };
   hinted?: boolean;
   revealed?: boolean;
   unknownHistory?: boolean;
@@ -225,7 +227,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
 
     const newAttempts = totalAttempts + 1;
     const newCorrect = isCorrect ? correctAnswers + 1 : correctAnswers;
-    const newScore = isCorrect ? score + 10 : Math.max(0, score - 2);
+    const newScore = scoreAfterSubmission(score, isCorrect, true);
 
     set({
       completedCueIds: newCompleted,

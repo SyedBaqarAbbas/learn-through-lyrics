@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { App } from './App';
-import { song, track } from '../e2e/musicFixture';
+import { briefing, song, track } from '../e2e/musicFixture';
 import * as db from './features/persistence/db';
 import { useLearningStore } from './stores/useLearningStore';
 import type { VideoProject } from './types/transcript';
@@ -106,4 +106,35 @@ it('lets the same search result retry when saved progress fails to load', async 
   fireEvent.click(result);
   expect(await screen.findByRole('heading', { name: saved.title, level: 2 })).toBeVisible();
   expect(useLearningStore.getState().project?.id).toBe(saved.id);
+});
+
+it('flags a saved recording beyond the first page and retains failed checks across searches', async () => {
+  const rows = Array.from({ length: 9 }, (_, i) => ({ ...briefing, videoId: 'report0000' + i }));
+  vi.spyOn(db, 'getAllProjects').mockResolvedValue([{
+    id: 'forecast', title: 'Saved briefing', youtubeVideoId: rows[8].videoId,
+    youtubeUrl: 'https://youtu.be/' + rows[8].videoId, tracks: [{ ...track, format: 'lrc' }],
+    createdAt: '2026-01-01', updatedAt: '2026-01-01',
+  }]);
+  let calls = 0;
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (url.includes('/search?')) return Response.json(rows);
+    return ++calls === 1 ? Response.json(null) : new Response(null, { status: 502 });
+  });
+  render(<App />);
+  const input = screen.getByRole('searchbox');
+  fireEvent.change(input, { target: { value: briefing.title } });
+  fireEvent.submit(input.closest('form')!);
+  const first = await screen.findByRole('button', { name: /Recording 0000/ });
+  first.focus();
+  fireEvent.click(first);
+  await screen.findByText('No synced match · Retry');
+  expect(first).toHaveFocus();
+  fireEvent.click(screen.getByRole('button', { name: /Recording 0001/ }));
+  await screen.findByText('Lookup failed · Retry');
+  fireEvent.submit(input.closest('form')!);
+  fireEvent.click(await screen.findByRole('button', { name: /Show 1 more recording · 1 saved or matched/ }));
+  expect(screen.getByRole('button', { name: /Recording 0008.*In library/ })).toHaveFocus();
+  expect(screen.getByRole('button', { name: /Recording 0000/ })).toHaveTextContent('No synced match');
+  expect(screen.getByRole('button', { name: /Recording 0001/ })).toHaveTextContent('Lookup failed');
+  expect(calls).toBe(2);
 });

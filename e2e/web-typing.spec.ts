@@ -174,3 +174,81 @@ test('Focus Mode restores the typing draft on entry and exit', async ({ page }) 
   await expect(input).toBeFocused();
   await expect(input).toHaveValue('cantaremos');
 });
+
+for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 1366, height: 768 }]) {
+  test(`Typing keeps the active blank and answer together at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await mockTvPlayer(page);
+    const title = 'Weather observations from the northern observation station during the early morning shift';
+    const text = 'rain falls near town';
+    const nextText = 'wind increases after noon';
+    await page.route('https://*.ytimg.com/**', route => route.abort());
+    await page.route('https://img.youtube.com/**', route => route.abort());
+    await page.route('**/api/music/search?*', route => route.fulfill({ json: [
+      { videoId: 'abcdefghijk', title, byline: 'Station', artist: 'Station', duration: 60 },
+    ] }));
+    await page.route('**/api/music/lyrics?*', route => route.fulfill({ json: {
+      id: 'weather', filename: 'weather.lrc', format: 'lrc', languageName: 'English', languageCode: 'en',
+      cues: [
+        { id: 'a', index: 0, text, normalizedText: text, startMs: 0, endMs: 6000 },
+        { id: 'b', index: 1, text: nextText, normalizedText: nextText, startMs: 6000, endMs: 12000 },
+      ],
+    } }));
+    await page.goto('/');
+    await page.getByRole('searchbox').fill('Weather observations');
+    await page.getByRole('searchbox').press('Enter');
+    await page.getByRole('button', { name: /Weather observations/ }).click();
+    await expect(page.getByRole('heading', { name: /Weather observations/ })).toBeVisible();
+    const button = (name: string) => page.getByRole('button', { name, exact: true });
+    await page.getByRole('button', { name: /^typing$/i }).click();
+    await expect(page.getByText('Question 1 of 2', { exact: true })).toBeVisible();
+    const input = page.getByRole('textbox', { name: /type missing word/i });
+    const gap = page.getByText('____', { exact: true }).first();
+    async function checkQuestion() {
+      for (const control of [gap, input, button('Submit')]) {
+        await expect(control).toBeInViewport({ ratio: 1 });
+      }
+      expect((await gap.boundingBox())!.y).toBeGreaterThanOrEqual(
+        await page.locator('header').evaluate(el => el.getBoundingClientRect().bottom));
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
+    }
+    await checkQuestion();
+    await page.getByRole('combobox').selectOption('advanced');
+    await button('Restart quiz').click();
+    await button('Confirm & Restart').click();
+    await expect(page.getByText('Blank 1 of 2')).toBeVisible();
+    await checkQuestion();
+    for (const blank of [1, 2]) {
+      await typeAnswer(page, 'mistake');
+      await typeAnswer(page, 'retry');
+      await expect(button('Reveal Answer')).toBeInViewport({ ratio: 1 });
+      await button('Reveal Answer').click();
+      const feedback = page.locator('#typing-feedback');
+      await expect(feedback).toBeInViewport({ ratio: 1 });
+      await checkQuestion();
+      if (blank === 1) {
+        await typeAnswer(page, await feedback.locator('strong').innerText());
+        await expect(page.getByText('Blank 2 of 2')).toBeVisible();
+        await checkQuestion();
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await checkQuestion();
+      }
+    }
+    await expect(button('Replay Audio (F2)')).toBeEnabled();
+    await expect(page.getByRole('group', { name: 'Playback speed' })).toBeVisible();
+    await input.fill('draft');
+    if (viewport.width < 600) {
+      // Simulate reduced space, without claiming to open a device keyboard.
+      await page.setViewportSize({ width: viewport.width, height: 360 });
+      await checkQuestion();
+      await page.setViewportSize(viewport);
+    }
+    await button('Focus Mode').click();
+    await expect(input).toBeFocused();
+    await expect(gap).toBeInViewport({ ratio: 1 });
+    await expect(button('Submit')).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Escape');
+    await expect(input).toHaveValue('draft');
+    await checkQuestion();
+  });
+}

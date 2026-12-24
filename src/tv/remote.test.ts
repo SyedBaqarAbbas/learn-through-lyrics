@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { handleRemote } from './remote';
 
 function press(key: string, time: number, repeat = false) {
@@ -62,4 +62,25 @@ it('skips disabled controls and entirely disabled rows in both directions', () =
   focus('#b');
   press('ArrowLeft', 200);
   expect(document.activeElement?.id).toBe('a');
+});
+
+it('enters a scrolling review with Right and navigates cards separately from scrolling', () => {
+  document.body.innerHTML = `
+    <div data-scroll tabindex="-1">
+      <article data-row><button id="first">Meaning</button></article>
+      <article data-row><button id="second">Meaning</button></article>
+    </div>
+    <div data-row><button id="again">Practice again</button></div>`;
+  focus('#again');
+  press('ArrowUp', 100);
+  expect(document.querySelector('[data-scroll]')).toHaveFocus();
+  vi.spyOn(document.querySelector('#first')!, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 10, 50, 20));
+  press('ArrowRight', 200);
+  expect(document.querySelector('#first')).toHaveFocus();
+  press('ArrowDown', 300);
+  expect(document.querySelector('#second')).toHaveFocus();
+  press('ArrowLeft', 400);
+  expect(document.querySelector('[data-scroll]')).toHaveFocus();
+  press('ArrowDown', 500);
+  expect(document.querySelector('#again')).toHaveFocus();
 });

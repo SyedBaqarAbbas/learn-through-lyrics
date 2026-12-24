@@ -1,31 +1,5 @@
 import { useId, useRef, useState } from 'react';
-
-// Label the language since imported subtitles may have no language metadata.
-const glossary = new Map([
-  ['toujours', 'French · always, still'],
-  ['jamais', 'French · never, ever'],
-  ['souvent', 'French · often'],
-  ['encore', 'French · again, still'],
-  ['où', 'French · where'],
-  ['ici', 'French · here'],
-  ['quand', 'French · when'],
-  ['pourquoi', 'French · why'],
-  ['papa', 'French · dad'],
-  ['maman', 'French · mom'],
-  ['père', 'French · father'],
-  ['mère', 'French · mother'],
-  ['enfant', 'French · child'],
-  ['monde', 'French · world'],
-  ['amour', 'French · love'],
-  ['cœur', 'French · heart'],
-  ['vie', 'French · life'],
-  ['jour', 'French · day'],
-  ['nuit', 'French · night'],
-  ['love', 'English · deep affection'],
-  ['always', 'English · every time'],
-  ['hello', 'English · a greeting'],
-  ['world', 'English · the earth or its people'],
-]);
+import { lookupMeaning } from './glossary';
 
 // Only offer a dictionary link for one word, never a multi-word lyric.
 function singleWord(term: string) {
@@ -38,10 +12,8 @@ export function WordMeaning({ word, className }: { word: string; className: stri
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
-  const term = word.normalize().toLowerCase().replace(/^[^\p{L}]+|[^\p{L}\p{M}]+$/gu, '');
+  const { term, meaning } = lookupMeaning(word);
   if (!term) return <span className={className}>{word}</span>;
-
-  const meaning = glossary.get(term);
 
   function close() {
     setOpen(false);

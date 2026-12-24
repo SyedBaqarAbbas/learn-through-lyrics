@@ -29,6 +29,12 @@ export function handleRemote(event: KeyboardEvent) {
   event.preventDefault();
   // Scroll a long review before moving focus to the header or actions.
   if (active instanceof HTMLElement && active.hasAttribute('data-scroll')) {
+    if (key === 'ArrowRight') {
+      const top = active.getBoundingClientRect().top;
+      const buttons = Array.from(active.querySelectorAll<HTMLButtonElement>('button:enabled'));
+      (buttons.find(button => button.getBoundingClientRect().bottom > top) ?? buttons.at(-1))?.focus();
+      return;
+    }
     const up = key === 'ArrowUp' && active.scrollTop > 0;
     const down = key === 'ArrowDown' && active.scrollTop + active.clientHeight < active.scrollHeight - 1;
     if (up || down) {
@@ -36,8 +42,19 @@ export function handleRemote(event: KeyboardEvent) {
       return;
     }
   }
-  const rows = Array.from(document.querySelectorAll('[data-row]'))
-    .map(row => Array.from(row.querySelectorAll<HTMLElement>('button:enabled, input:enabled, [data-scroll]')))
+  // Enter a long review with Right. While inside, navigate individual cards.
+  const list = active?.parentElement?.closest<HTMLElement>('[data-scroll]');
+  if (list && key === 'ArrowLeft') {
+    list.focus({ preventScroll: true });
+    return;
+  }
+  const rows = Array.from(document.querySelectorAll<HTMLElement>('[data-row], [data-scroll]'))
+    .map(row => {
+      if (row.hasAttribute('data-scroll')) return row === list ? [] : [row];
+      const parent = row.closest('[data-scroll]');
+      if (parent && parent !== list) return [];
+      return Array.from(row.querySelectorAll<HTMLElement>('button:enabled, input:enabled'));
+    })
     .map(row => row.filter(node => node.getAttribute('aria-disabled') !== 'true'))
     .filter(row => row.length > 0);
   const index = rows.findIndex(row => row.some(node => node === active));

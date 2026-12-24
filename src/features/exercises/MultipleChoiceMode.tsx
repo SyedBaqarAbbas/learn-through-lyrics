@@ -167,7 +167,9 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
               {difficulty} ({question.items.length} {question.items.length === 1 ? 'blank' : 'blanks'})
             </span>
             <span className="text-slate-400">
-              {question.items.length > 1
+              {isAnswered
+                ? onNextLine ? 'Choose Next Line to continue' : 'Question complete'
+                : question.items.length > 1
                 ? `Blank ${activeBlankIndex + 1} of ${question.items.length}`
                 : question.isPhrase ? 'Select the whole phrase' : 'Select an option to proceed'}
             </span>

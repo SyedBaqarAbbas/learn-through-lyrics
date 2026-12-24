@@ -1,3 +1,4 @@
+import { scoringRule } from '../features/exercises/scoring';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { generateMultipleChoiceQuestion } from '../features/exercises/exerciseGenerator';
 import { normalizeText } from '../features/transcripts/subtitleParser';
@@ -103,5 +104,6 @@ export function Quiz({ index, cues, mode, round, retryWord, available, onReveal,
           input.current?.focus();
         }}>Reveal</button>}
     </form>}
+    {!drill && <small className="scoring-rule">{scoringRule}</small>}
   </section>;
 }

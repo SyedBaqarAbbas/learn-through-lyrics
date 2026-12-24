@@ -13,6 +13,25 @@ describe('Multiple Choice Exercises', () => {
 
   beforeEach(() => useLearningStore.getState().resetProgress());
 
+  it('directs completed questions to the enabled Next Line button', () => {
+    const next = vi.fn();
+    const cue = { ...allCues[0], text: 'Aprendo', normalizedText: 'aprendo' };
+    render(<MultipleChoiceMode currentCue={cue} allCues={[cue, { ...allCues[1], text: 'mochila', normalizedText: 'mochila' }]}
+      difficulty="beginner" seed={12345} score={0} totalAttempts={0} correctAnswers={0}
+      onAnswerSubmit={correct => useLearningStore.getState().recordAnswer(cue.id, correct)}
+      onReplayLine={vi.fn()} onNextLine={next} />);
+    expect(screen.getByText('Select an option to proceed')).toBeVisible();
+    expect(screen.getByText(/At zero, mistakes cost no points/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /mochila$/ }));
+    expect(useLearningStore.getState().score).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: /Aprendo$/ }));
+    expect(useLearningStore.getState()).toMatchObject({ score: 10, correctAnswers: 1, totalAttempts: 2 });
+    expect(screen.queryByText('Select an option to proceed')).toBeNull();
+    expect(screen.getByText('Choose Next Line to continue')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Next Line' }));
+    expect(next).toHaveBeenCalledOnce();
+  });
+
   it('accepts only the displayed number keys on a short Spanish track', () => {
     const cues = prepareQuizCues(parseCsv('Start,Duration,Text\n0,6,Hola\n6,6,No\n12,6,Fin'), undefined, 'es');
     expect(cues.map(cue => cue.startMs)).toEqual([0, 6000, 12000]);

@@ -15,6 +15,15 @@ function lesson(lines: string[], duration = 6000, lastDuration = duration) {
   })), true);
 }
 
+it.each(['clouds', 'clouds wind snow'])('offers only lesson words with rain and %s', second => {
+  const cues = lesson(['rain', second]);
+  render(<Quiz cues={cues} index={0} round={newRound('intermediate')}
+    mode="multiple-choice" available onReveal={vi.fn()} onAnswer={vi.fn()}/>);
+  const choices = screen.getAllByRole('button');
+  expect(choices.map(button => button.textContent).sort()).toEqual(['rain', ...second.split(' ')].sort());
+  for (const button of choices) expect(button).toBeEnabled();
+});
+
 it('keeps the same Type blanks and draft when a lower level is queued before submitting', () => {
   const cues = lesson(['red to green in pink on black at', 'north east south west']);
   const round = newRound('advanced');

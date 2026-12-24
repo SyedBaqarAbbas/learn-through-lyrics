@@ -1,3 +1,4 @@
+import { scoreAfterSubmission } from '../features/exercises/scoring';
 import type { SavedProjectProgress } from '../features/persistence/db';
 import { cleanTargetWord } from '../features/exercises/exerciseGenerator';
 import type { DifficultyLevel, LearningMode, MistakeRecord } from '../stores/useLearningStore';
@@ -37,6 +38,7 @@ export interface Round {
     index: number; total: number; active: boolean; rejected: string[];
     solved: boolean; textOnly: boolean; revealed?: boolean;
   };
+  score?: number;
   // Keep pre-upgrade points and their historical scoring rules intact.
   legacy?: { score: number; correct: number; attempts: number };
 }
@@ -45,7 +47,7 @@ export type TvProgress = SavedProjectProgress & { rounds?: Rounds };
 
 export function newRound(difficulty: DifficultyLevel = 'beginner', seed = 12345): Round {
   return { difficulty, seed, blank: 0, rejected: [], solved: false, completedCueIds: [],
-    correctAnswers: 0, totalAttempts: 0, mistakes: [], textOnly: false };
+    score: 0, correctAnswers: 0, totalAttempts: 0, mistakes: [], textOnly: false };
 }
 
 export function selectDifficulty(round: Round, difficulty: DifficultyLevel): Round {
@@ -59,6 +61,9 @@ export function practiceTextFromWatch(round: Round): Round {
 }
 
 export function points(round: Round) {
+  if (round.score !== undefined) return round.score;
+  // Older per-mode saves only have totals. Keep their original displayed
+  // score as the starting balance for the next submission.
   const { score, correct, attempts } = round.legacy ?? { score: 0, correct: 0, attempts: 0 };
   const hits = round.correctAnswers - correct;
   const misses = round.totalAttempts - attempts - hits;
@@ -129,9 +134,7 @@ export function restoreRounds(saved: TvProgress | undefined, cues: SubtitleCue[]
   round.correctAnswers = saved.correctAnswers;
   round.totalAttempts = saved.totalAttempts;
   round.mistakes = saved.mistakes ?? [];
-  if (saved.totalAttempts) {
-    round.legacy = { score: saved.score, correct: saved.correctAnswers, attempts: saved.totalAttempts };
-  }
+  round.score = saved.score;
   rounds[mode] = round;
   return rounds;
 }
@@ -176,7 +179,8 @@ export function submit(round: Round, cues: SubtitleCue[], index: number, answer:
   if (round.solved || !value.trim() || round.rejected.includes(value)
     || index < 0 || questionIndex(round, cues) !== index) return round;
   const cue = cues[index];
-  const next = { ...round, targets: answer.targets, activeId: cue.id, totalAttempts: round.totalAttempts + 1 };
+  const next = { ...round, targets: answer.targets, activeId: cue.id, totalAttempts: round.totalAttempts + 1,
+    score: scoreAfterSubmission(points(round), correct, last) };
   if (correct) {
     return { ...next, previousTarget: target, correctAnswers: round.correctAnswers + 1, rejected: [],
       blank: last ? round.blank : round.blank + 1, solved: last };

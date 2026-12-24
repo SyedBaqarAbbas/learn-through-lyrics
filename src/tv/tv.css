@@ -71,8 +71,8 @@ progress::-webkit-progress-value { background: var(--mint) }
 .controls { justify-content: center; gap: 1.5vw }
 .controls .level { text-transform: capitalize }
 .controls button:first-child { min-width: 11vw }
-.quiz-controls { gap: 1.15vw }
-.quiz-controls button { padding-inline: .78em }
+.quiz-controls { gap: 1vw }
+.quiz-controls button { padding-inline: .6em }
 .quiz-controls > span { white-space: nowrap }
 .exercise { max-height: 100%; overflow-y: auto; margin: -.7vw; padding: .7vw; scroll-padding: .7vw }
 .exercise .eyebrow:first-child { color: var(--muted) }

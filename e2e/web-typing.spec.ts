@@ -26,7 +26,7 @@ test('starter review stays available after completing Typing and reloading Home'
   await starter.click();
   const dialog = page.getByRole('dialog', { name: 'The Last Train' });
   const choose = (name: string) => dialog.getByRole('button', { name, exact: true }).click();
-  await choose('train');
+  await page.getByRole('dialog', { name: 'Starter lesson' }).getByRole('button', { name: 'train' }).click();
   await choose('sea');
   await choose('sky');
   await choose('Choose a song');

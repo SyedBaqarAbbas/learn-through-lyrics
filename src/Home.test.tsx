@@ -82,6 +82,19 @@ function missFirstAnswer(dialog: HTMLDialogElement) {
   expect(screen.getByText('Try another word.')).toBeVisible();
 }
 
+test('the opening starter hides the answer in the heading and restores the title in the recap', async () => {
+  const { dialog } = await openStarter();
+  const sentence = starter.tracks[0].cues[0].text;
+  expect(screen.getByText(sentence.replace('train', '____'))).toBeVisible();
+  expect(screen.getByRole('heading', { level: 2, name: 'Starter lesson' })).toBeVisible();
+  expect(dialog).not.toHaveAccessibleName(/train/i);
+  fireEvent.click(screen.getByRole('button', { name: 'train' }));
+  fireEvent.click(screen.getByRole('button', { name: 'sky' }));
+  expect(dialog).toHaveAccessibleName(starter.title);
+  expect(screen.getByRole('heading', { name: starter.title })).toBeVisible();
+  expect(screen.getByText(sentence)).toBeVisible();
+});
+
 test('a vocabulary clue keeps the starter question open for another guess', async () => {
   await openStarter();
   fireEvent.click(screen.getByRole('button', { name: 'train' }));

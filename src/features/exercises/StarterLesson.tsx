@@ -4,12 +4,17 @@ import { generateMultipleChoiceQuestion } from './exerciseGenerator';
 
 const { cues } = starter.tracks[0];
 // Choose blanks that can be solved from context without listening.
-const questions = [4, 1].map((wordIndex, index) =>
+const allQuestions = [4, 1, 3, 3].map((wordIndex, index) =>
   generateMultipleChoiceQuestion({ ...cues[index], preferredIndices: [wordIndex] }, cues, 'beginner')!
 );
 
+const starterQuestions = allQuestions.slice(0, 2);
+const practiceQuestions = allQuestions.slice(2);
+
 export function StarterLesson() {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [practicing, setPracticing] = useState(false);
+  const questions = practicing ? practiceQuestions : starterQuestions;
   const [index, setIndex] = useState(0);
   const [misses, setMisses] = useState<string[]>([]);
   const question = questions[index];
@@ -30,7 +35,7 @@ export function StarterLesson() {
         <span className="block font-bold text-indigo-200">Try a starter lesson</span>
         <span className="block text-sm text-slate-300">2 questions · No audio or files needed</span>
       </button>
-      <dialog ref={dialog} aria-labelledby="starter-title" onClose={() => { setIndex(0); setMisses([]); }}
+      <dialog ref={dialog} aria-labelledby="starter-title" onClose={() => { setPracticing(false); setIndex(0); setMisses([]); }}
         className="m-auto w-full max-w-md rounded-2xl bg-slate-900 p-6 text-slate-100 backdrop:bg-slate-950/80">
         <h2 id="starter-title" className="text-xl font-bold">{starter.title}</h2>
         <div aria-live="polite" aria-atomic="true" className="my-5">
@@ -42,7 +47,7 @@ export function StarterLesson() {
             </>
           ) : (
             <>
-              <p className="font-bold text-emerald-300">Starter complete!</p>
+              <p className="font-bold text-emerald-300">{practicing ? 'Practice complete!' : 'Starter complete!'}</p>
               {questions.map(item => <p key={item.cueId}>{item.originalText}</p>)}
             </>
           )}
@@ -56,6 +61,12 @@ export function StarterLesson() {
               </button>
             ))}
           </div>
+        )}
+        {!question && !practicing && (
+          <button type="button" onClick={() => { setPracticing(true); setIndex(0); }}
+            className="w-full rounded-xl bg-indigo-600 p-3 font-semibold hover:bg-indigo-500">
+            Continue English practice · {practiceQuestions.length} more questions
+          </button>
         )}
         <button type="button" onClick={() => dialog.current?.close()}
           className="mt-4 rounded-xl px-4 py-3 font-semibold text-indigo-200 hover:bg-slate-800">

@@ -52,7 +52,7 @@ test('empty Home keeps web search and the focused TV starter', async () => {
   expect(screen.getByText('The Last Train')).toBeVisible();
 });
 
-test('the starter allows retries and finishes without saving a lesson', async () => {
+async function openStarter() {
   vi.mocked(getAllProjects).mockResolvedValue([]);
   vi.mocked(saveProgress).mockClear();
   const { container } = render(<App/>);
@@ -63,11 +63,39 @@ test('the starter allows retries and finishes without saving a lesson', async ()
   dialog.close = () => { dialog.open = false; fireEvent(dialog, new Event('close')); };
   fireEvent.click(start);
   expect(screen.getByText('We caught the last ____ to the sea.')).toBeVisible();
+  return { start, dialog };
+}
+
+function missFirstAnswer(dialog: HTMLDialogElement) {
   const wrong = screen.getAllByRole('button').find(button =>
     dialog.contains(button) && !['train', 'Choose a song'].includes(button.textContent!))!;
   fireEvent.click(wrong);
   expect(wrong).toBeDisabled();
   expect(screen.getByText('Try another word.')).toBeVisible();
+}
+
+test.each([false, true])('continue beginner English practice after starter (corrected answer: %s)', async correctMistake => {
+  const { start, dialog } = await openStarter();
+  if (correctMistake) missFirstAnswer(dialog);
+  fireEvent.click(screen.getByRole('button', { name: 'train' }));
+  fireEvent.click(screen.getByRole('button', { name: 'sky' }));
+  expect(screen.getByText('Starter complete!')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Choose a song' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /Continue English practice/ }));
+  expect(screen.getByText('I put my ____ beside the door.')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'bag' }));
+  expect(screen.getByText('You spread a ____ across the floor.')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'map' }));
+  expect(screen.getByText('Practice complete!')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Choose a song' }));
+  fireEvent.click(start);
+  expect(screen.getByText('We caught the last ____ to the sea.')).toBeVisible();
+  expect(saveProgress).not.toHaveBeenCalled();
+});
+
+test('the starter allows retries and finishes without saving a lesson', async () => {
+  const { dialog } = await openStarter();
+  missFirstAnswer(dialog);
   fireEvent.click(screen.getByRole('button', { name: 'train' }));
   fireEvent.click(screen.getByRole('button', { name: 'sky' }));
   expect(screen.getByText('Starter complete!')).toBeVisible();

@@ -252,11 +252,11 @@ test('saved review and Home continue into unused English sets until only repeats
   answerStarter('walked');
   click('Back to Home');
   expect(screen.queryByRole('button', { name: /Continue English practice/ })).toBeNull();
-  click('Review again');
+  click('Review again · 1 previously missed word');
   answerStarter('sky');
   const recap = within(resumed.dialog);
   expect(recap.queryByRole('button', { name: /Continue English practice/ })).toBeNull();
-  fireEvent.click(recap.getByRole('button', { name: 'Review again' }));
+  fireEvent.click(recap.getByRole('button', { name: 'Review again · 1 previously missed word' }));
   expect(recap.getByRole('button', { name: 'sky' })).toBeVisible();
   answerStarter('sky');
   click('Back to Home');
@@ -372,8 +372,39 @@ test('a practice-only correction survives a perfect starter replay and clears on
 
   const reviewed = await starterHome();
   expect(reviewed.start).toHaveTextContent('1 corrected · 0 words to review');
-  click('Review again');
+  click('Review again · 1 previously missed word');
   expect(screen.getByText('I put my ____ beside the door.')).toBeVisible();
+});
+
+test('cleared starter mistakes stay distinct from the latest English pair', async () => {
+  mockStarterStorage();
+  const { dialog } = await openStarter();
+  const lesson = within(dialog);
+  const click = (name: string | RegExp) => fireEvent.click(lesson.getByRole('button', { name }));
+  missFirstAnswer(dialog);
+  answerStarter('train');
+  answerStarter('sky');
+  expect(lesson.getByText('1 word to review')).toBeVisible();
+  expect(lesson.queryByRole('button', { name: /previously missed/ })).toBeNull();
+  click('Review missed words (1)');
+  answerStarter('train');
+  click(/Continue English practice/);
+  answerStarter('bag');
+  answerStarter('map');
+  click(/Continue English practice/);
+  answerStarter('stop');
+  answerStarter('walked');
+
+  expect(lesson.getByText('0 words to review')).toBeVisible();
+  const revisit = 'Review again · 1 previously missed word';
+  expect(lesson.getByRole('button', { name: revisit })).toBeVisible();
+  click('Repeat this set');
+  answerStarter('stop');
+  answerStarter('walked');
+  click(revisit);
+  expect(dialog).toHaveAccessibleName('Review · The Last Train');
+  expect(lesson.getByText(/Question 1 of 1/)).toBeVisible();
+  expect(lesson.getByText('We caught the last ____ to the sea.')).toBeVisible();
 });
 
 test('the final English pair keeps the short line separate and supports clues and replay', async () => {
@@ -425,6 +456,7 @@ test('review combines corrections from both sets once in lesson order', async ()
   answerStarter('sky');
   expect(screen.getByText(/Question 2 of 2/)).toBeVisible();
   answerStarter('bag');
+  expect(within(dialog).getByRole('button', { name: 'Review again · 2 previously missed words' })).toBeVisible();
   expect(within(dialog).getByText('0 words to review')).toBeVisible();
   click('Back to Home');
   expect(screen.getByText(/2 corrected · 0 words to review/)).toBeVisible();
@@ -437,7 +469,7 @@ test.each([false, true])('older starter saves retain review status (reviewed: %s
   }));
   const { start } = await starterHome();
   expect(start).toHaveTextContent(`1 corrected · ${reviewed ? '0 words to review' : '1 word to review'}`);
-  fireEvent.click(screen.getByRole('button', { name: reviewed ? 'Review again' : 'Review missed words (1)' }));
+  fireEvent.click(screen.getByRole('button', { name: reviewed ? 'Review again · 1 previously missed word' : 'Review missed words (1)' }));
   expect(screen.getByText('The ____ was pink above the trees.')).toBeVisible();
 });
 

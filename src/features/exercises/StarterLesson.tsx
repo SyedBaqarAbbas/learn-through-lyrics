@@ -51,7 +51,10 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
   const pending = result?.pending.length ?? 0;
   const reviewCount = `${pending} ${pending === 1 ? 'word' : 'words'} to review`;
   const practiceRounds = result?.practiceRounds ?? 0;
-  const reviewLabel = pending ? `Review missed words (${pending})` : 'Review again';
+  const missed = result?.missed.length ?? 0;
+  const reviewLabel = pending
+    ? `Review missed words (${pending})`
+    : `Review again · ${missed} previously missed ${missed === 1 ? 'word' : 'words'}`;
   const questions = mode === 'review'
     ? allQuestions.filter(q => reviewIds.includes(q.cueId))
     : sets[mode];
@@ -161,7 +164,7 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
         )}
       </button>
       {result && practiceButton('home')}
-      {!!result?.missed.length && (
+      {missed > 0 && (
         <button type="button" onClick={() => start('review')}
           className="block mx-auto rounded-xl bg-indigo-600 px-4 py-3 font-semibold hover:bg-indigo-500">
           {reviewLabel}
@@ -176,7 +179,8 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
         }}
         className="m-auto w-full max-w-md rounded-2xl bg-slate-900 p-6 text-slate-100 backdrop:bg-slate-950/80">
         <h2 id="starter-title" className="text-xl font-bold">
-          {question === allQuestions[0] ? 'Starter lesson' : starter.title}
+          {mode === 'review' ? `Review · ${starter.title}`
+            : question === allQuestions[0] ? 'Starter lesson' : starter.title}
         </h2>
         <div aria-live="polite" aria-atomic="true" className="my-5">
           {question ? (
@@ -235,7 +239,7 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
           <StarterClue line={allQuestions.indexOf(question)} wordIndex={question.targetWordIndex} />
         )}
         {!question && mode !== 'review' && practiceButton(mode)}
-        {!question && !!result?.missed.length && (
+        {!question && missed > 0 && (
           <button type="button" onClick={() => start('review')}
             className="mt-3 w-full rounded-xl bg-indigo-600 p-3 font-semibold hover:bg-indigo-500">
             {reviewLabel}

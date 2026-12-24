@@ -267,6 +267,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
           {canPreview && (
             <button
               type="button"
+              aria-describedby="typing-preview-scoring"
               className="rounded-lg bg-indigo-500/15 px-3 py-2 font-semibold text-indigo-200 hover:bg-indigo-500/30 cursor-pointer"
               onClick={() => {
                 useLearningStore.getState().setPartialAnswer({
@@ -280,6 +281,12 @@ export const TypingMode: React.FC<TypingModeProps> = ({
             </button>
           )}
           <QuizScore score={score} correctAnswers={correctAnswers} totalAttempts={totalAttempts} />
+          {canPreview && (
+            <p id="typing-preview-scoring" className="w-full text-left text-slate-300">
+              Preview marks every blank as assisted without changing your score. Each submission still counts toward accuracy.
+              Completing the line still earns 10 points.
+            </p>
+          )}
         </div>
 
         <p className="whitespace-pre-wrap w-full max-lg:max-h-24 max-lg:overflow-y-auto wrap-anywhere text-xl sm:text-2xl font-extrabold text-slate-100 leading-relaxed tracking-wide">

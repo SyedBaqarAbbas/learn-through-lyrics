@@ -107,6 +107,31 @@ describe('TypingMode', () => {
       expect(input()).toHaveValue('');
     });
 
+  it.each([390, 1280])('explains preview credit before revealing one or more blanks at %ipx', width => {
+    vi.stubGlobal('innerWidth', width);
+    try {
+      for (const words of [['Parcel'], ['Parcel', 'arrived']]) {
+        useLearningStore.getState().resetProgress();
+        renderExercise(words.join(' '), words.length === 1 ? 'intermediate' : 'expert');
+        const preview = screen.getByRole('button', { name: /preview line/i });
+        const explanation = 'Preview marks every blank as assisted without changing your score. Each submission still counts toward accuracy. Completing the line still earns 10 points.';
+        expect(screen.getByText(explanation)).toBeVisible();
+        expect(preview).toHaveAccessibleDescription(explanation);
+        fireEvent.click(preview);
+        expect(useLearningStore.getState()).toMatchObject({ score: 0, correctAnswers: 0, totalAttempts: 0 });
+        fireEvent.click(screen.getByRole('button', { name: /back to typing/i }));
+        words.forEach(answer);
+        expect(useLearningStore.getState()).toMatchObject({
+          score: 10, correctAnswers: words.length, totalAttempts: words.length,
+          outcomes: { firstTry: 0, assisted: words.length },
+        });
+        cleanup();
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('previews a line without grading and counts every exposed blank as assisted', () => {
     const onSubmit = renderExercise('Rain falls');
     fireEvent.change(input(), { target: { value: 'Ra' } });

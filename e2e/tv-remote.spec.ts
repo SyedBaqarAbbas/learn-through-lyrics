@@ -197,7 +197,7 @@ test('Type keeps Letters on the next short line and during missed-word practice'
     } else {
       await check('blue');
     }
-    await expect(button('Retry 2 missed words')).toBeVisible();
+    await expect(button(retry ? 'Repeat review · 2 words' : 'Retry 2 missed words')).toBeVisible();
   }
   await expect(page.getByText('Practiced 2 of 2')).toBeVisible();
 });

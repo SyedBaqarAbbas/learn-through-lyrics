@@ -3,7 +3,7 @@ import { ArrowDownUp, BookOpen, Check, CircleCheck, ListChecks, Play, RotateCcw,
 import { lookupMeaning, normalizeTerm } from '../features/transcripts/glossary';
 import { quizResult } from '../features/exercises/quizResult';
 import { starterMeaning } from './starter';
-import { points, type ReviewTarget, type Round } from './round';
+import { pendingReviews, points, type ReviewTarget, type Round } from './round';
 
 interface Props {
   typing?: boolean;
@@ -22,8 +22,12 @@ interface Props {
 export function QuizSummary({ isStarter, typing, questions, round, canReplay = !round.textOnly, targets, replay, retry, focusIndex, restart, exit }: Props) {
   const { totalAttempts, correctAnswers, mistakes, drill } = round;
   const textOnly = round.textOnly || round.practicedSilently;
-  const resume = drill && drill.index < targets.length;
-  const count = resume ? targets.length - drill.index : targets.length;
+  const pending = pendingReviews(round, targets.length);
+  const reviewTitle = pending ? `Words to revise (${pending})`
+    : targets.length ? 'Review complete' : 'Review';
+  const actionLabel = pending
+    ? `${drill ? 'Resume' : 'Retry'} ${pending} missed ${pending === 1 ? 'word' : 'words'}`
+    : `Repeat review · ${targets.length} ${targets.length === 1 ? 'word' : 'words'}`;
   const { accuracy, title, rating, wrongAnswers } = quizResult(correctAnswers, totalAttempts, mistakes.length);
   const assisted = round.assisted || mistakes.some(mistake => mistake.revealed);
   const heading = assisted || textOnly ? 'Practice complete' : title;
@@ -80,7 +84,7 @@ export function QuizSummary({ isStarter, typing, questions, round, canReplay = !
       {lookup && word ? <div className="review-meaning" role="status">
         <strong><bdi>{word}</bdi></strong>
         <span>{meanings[lookup.index]}</span>
-      </div> : <h3><BookOpen/> Words to revise{mistakes.length > 0 && ` (${mistakes.length})`}</h3>}
+      </div> : <h3><BookOpen/> {reviewTitle}</h3>}
       {drill && <span><Check/> Practiced {drill.index} of {drill.total}</span>}
       {scrollable && <span><ArrowDownUp/> Scroll</span>}
     </div>
@@ -121,10 +125,10 @@ export function QuizSummary({ isStarter, typing, questions, round, canReplay = !
       <p>Play again to see each missed word, the full line and your answers.</p>
     </div>}
     <div className="result-actions" data-row>
-      {count > 0 && <button ref={again} data-resume onClick={retry}>
-        <ListChecks/> {resume ? 'Resume' : 'Retry'} {count} missed {count === 1 ? 'word' : 'words'}
+      {targets.length > 0 && <button ref={again} data-resume onClick={retry}>
+        <ListChecks/> {actionLabel}
       </button>}
-      <button ref={count ? undefined : again} onClick={restart}>
+      <button ref={targets.length ? undefined : again} onClick={restart}>
         <RotateCcw/> Practice again · {questions === 1 ? '1 question' : 'All ' + questions + ' questions'}
       </button>
       <button onClick={exit}>Done</button>

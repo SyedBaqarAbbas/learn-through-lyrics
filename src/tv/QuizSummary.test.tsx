@@ -143,3 +143,24 @@ it('keeps silent review rows reachable with the remote when replay and meaning a
   expect(screen.getByRole('button', { name: 'Meaning of toujours' })).toBeVisible();
   expect(screen.getByText('2 of 4 submissions correct')).toBeVisible();
 });
+
+it('counts only pending targets while keeping the entire mistake history', () => {
+  const mistakes = ['red', 'blue', 'unknown'].map(targetWord => ({
+    targetWord, cueText: targetWord, incorrectOptions: ['guess'],
+  }));
+  const targets = [0, 1].map(index => ({ mistakeIndex: index, questionIndex: index, wordIndex: 0 }));
+  const retry = vi.fn();
+  const summary = (index: number) => <QuizSummary questions={3} targets={targets}
+    round={{ ...newRound(), mistakes, drill: { index, total: 2, active: false, rejected: [], solved: false, textOnly: false } }}
+    replay={vi.fn()} retry={retry} restart={vi.fn()} exit={vi.fn()}/>;
+  const view = render(summary(1));
+  expect(screen.getByRole('heading', { name: 'Words to revise (1)' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Resume 1 missed word' })).toHaveFocus();
+  view.rerender(summary(2));
+  expect(screen.getByRole('heading', { name: 'Review complete' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /Retry|Resume/ })).toBeNull();
+  expect(screen.getAllByRole('article')).toHaveLength(3);
+  expect(screen.getAllByRole('button', { name: /Replay phrase/ })).toHaveLength(2);
+  fireEvent.click(screen.getByRole('button', { name: 'Repeat review · 2 words' }));
+  expect(retry).toHaveBeenCalledOnce();
+});

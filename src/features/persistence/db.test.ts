@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { exportProjectToJson, importProjectFromJson } from './db';
 import { captureProgress, openLesson, webExercise } from './webProgress';
 import { useLearningStore } from '../../stores/useLearningStore';
@@ -89,6 +89,53 @@ describe('Project Persistence & JSON Export/Import', () => {
     }));
     return { ...dummyProject, tracks: [{ ...dummyProject.tracks[0], cues }] };
   }
+
+  it('varies fresh offline questions and restores the exact interrupted attempt', () => {
+    const project = { ...projectWithLyrics('Garden tools need care', 'Metal forks stay dry'),
+      youtubeVideoId: '', youtubeUrl: '', title: 'Notes' };
+    const cues = prepareQuizCues(project.tracks[0].cues);
+    const question = (index = 0) => generateMultipleChoiceQuestion(cues[index], cues, 'intermediate',
+      useLearningStore.getState().exerciseSeed)!;
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.8);
+    try {
+      openLesson(project);
+      const store = useLearningStore.getState();
+      store.setMode('multiple-choice');
+      const first = question();
+      expect(question(1).targetWordIndex).not.toBe(first.targetWordIndex);
+      random.mockReturnValue(0.1);
+      store.resetProgress();
+      const replay = question();
+      expect(replay.targetWordIndex).not.toBe(first.targetWordIndex);
+      expect(replay.correctOptionIndex).not.toBe(first.correctOptionIndex);
+      const distractors = (q: typeof first) => q.options.filter(word => word !== q.targetWord).sort();
+      expect(distractors(replay)).not.toEqual(distractors(first));
+
+      const rejected = (replay.correctOptionIndex + 1) % replay.options.length;
+      const partial = { cueId: replay.cueId, activeBlankIndex: 0, disabledOptions: [rejected] };
+      store.setPartialAnswer(partial);
+      const backup = importProjectFromJson(exportProjectToJson(project, captureProgress()));
+      random.mockReturnValue(0.6);
+      openLesson(backup.project, backup.progress);
+      expect(question()).toEqual(replay);
+      expect(useLearningStore.getState().partialAnswer).toEqual(partial);
+    } finally {
+      random.mockRestore();
+    }
+  });
+
+  it('restores pre-seed layouts independently of the last open lesson', () => {
+    const project = projectWithLyrics('Garden tools need care');
+    const cues = prepareQuizCues(project.tracks[0].cues);
+    const original = generateMultipleChoiceQuestion(cues[0], cues, 'intermediate', 12345)!;
+    openLesson(project);
+    const saved = captureProgress()!;
+    delete saved.exerciseSeed;
+    useLearningStore.setState({ exerciseSeed: 67890 });
+    openLesson(project, saved);
+    expect(generateMultipleChoiceQuestion(cues[0], cues, 'intermediate',
+      useLearningStore.getState().exerciseSeed)).toEqual(original);
+  });
 
   it('saves review progress for this quiz without changing the original misses', () => {
     const project = projectWithLyrics('rain falls');

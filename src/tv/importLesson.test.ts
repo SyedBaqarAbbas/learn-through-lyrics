@@ -118,10 +118,10 @@ it('keeps a partial Quiz blank with web word selection', () => {
 });
 
 it('opens a current single-line web attempt at its one-word blank', () => {
-  const { progress } = transfer({ ...attempt, quizVersion: 4, completedCueIds: ids.slice(0, 4),
+  const { progress } = transfer({ ...attempt, quizVersion: 4, exerciseSeed: 67890, completedCueIds: ids.slice(0, 4),
     partialAnswer: { cueId: ids[4], activeBlankIndex: 0, disabledOptions: [], hinted: true, draft: 'mer' } });
   expect(progress).toMatchObject({ quizVersion: 4, activeCueIndex: 4, currentTimeMs: 12000, score: 14,
-    rounds: { typing: { activeId: ids[4], draft: 'mer', hinted: true } } });
+    rounds: { typing: { seed: 67890, activeId: ids[4], draft: 'mer', hinted: true } } });
 });
 
 it('describes plain subtitles and projects without progress as fresh copies', () => {

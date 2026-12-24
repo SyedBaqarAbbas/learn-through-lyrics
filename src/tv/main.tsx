@@ -23,7 +23,11 @@ export function TvApp() {
   const [library, setLibrary] = useState<HomeLibrary>();
   const resume = library?.resume;
   const featured = resume ?? starter;
+  const isStarter = featured === starter;
   const identity = lessonIdentity(featured);
+  const description = isStarter ? 'English · 6 lines · 22 seconds'
+    : [identity.language, library?.attempts.get(featured.id), identity.detail].filter(Boolean).join(' · ');
+  const status = library?.statuses.get(featured.id);
   const [lesson, setLesson] = useState<VideoProject | null>(null);
   const [progress, setProgress] = useState<TvProgress>();
   const [remove, setRemove] = useState<VideoProject | null>(null);
@@ -97,15 +101,15 @@ export function TvApp() {
       <img src={mark} alt=""/>{PRODUCT_FULL_NAME}
       <button onClick={() => setScreen('search')}><Search/> Search music</button>
     </header>
-    <section className={resume ? "feature resume" : "feature"}>
+    <section className={isStarter ? "feature starter" : "feature resume"}>
       <span className="eyebrow"><Headphones/> {resume ? 'Continue learning' : 'Starter lesson'}</span>
       <h1>{identity.title}</h1>
-      <p>{resume ? [identity.language, library?.attempts.get(featured.id), identity.detail].filter(Boolean).join(' · ') : 'English · 6 lines · 22 seconds'}</p>
-      {library?.statuses.get(featured.id) && <p>{library.statuses.get(featured.id)?.text}</p>}
+      <p>{description}</p>
+      {status && <p className="progress">{status.text}</p>}
       <div data-row>
         <button data-resume={resume ? true : undefined} onClick={() => open(featured)}><Play/> {resume ? 'Continue' : 'Open lesson'}</button>
         <button data-add-lesson onClick={() => setScreen('receive')}><Plus/> Add lesson</button>
-        {resume && resume !== starter && <button onClick={() => open(starter)}>Starter lesson</button>}
+        {!isStarter && <button onClick={() => open(starter)}>Starter lesson</button>}
       </div>
     </section>
     <section className="library">

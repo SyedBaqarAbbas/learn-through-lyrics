@@ -440,6 +440,28 @@ test.each([
   expect(screen.getAllByText(/Review · Missed word 1 of 1/)).toHaveLength(expected === 'done.csv' ? 2 : 1);
 });
 
+test.each(['Open lesson', 'Continue'])('TV Back restores Add lesson beside %s for an immediate retry', async primary => {
+  library();
+  if (primary === 'Open lesson') vi.mocked(getAllProjects).mockResolvedValue([]);
+  await act(async () => { render(<TvApp/>); });
+  const button = (name: string) => screen.getByRole('button', { name });
+  // jsdom needs an explicit click to activate the focused button with OK.
+  const pressOk = () => fireEvent.click(document.activeElement!);
+
+  expect(button(primary)).toHaveFocus();
+  fireEvent.keyDown(window, { key: 'ArrowRight' });
+  expect(button('Add lesson')).toHaveFocus();
+  pressOk();
+  expect(button('Library')).toHaveFocus();
+
+  await act(async () => { fireEvent.keyDown(window, { key: 'Escape' }); });
+  expect(button('Add lesson')).toBeVisible();
+  expect(button('Add lesson')).toHaveFocus();
+  pressOk();
+  expect(button('Library')).toHaveFocus();
+  expect(useLearningStore.getState().project).toBeNull();
+});
+
 test('TV focuses Continue and resumes the right track via the remote', async () => {
   library();
   render(<TvApp/>);

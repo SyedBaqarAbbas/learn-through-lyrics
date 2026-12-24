@@ -28,12 +28,12 @@ export function TvApp() {
   const [progress, setProgress] = useState<TvProgress>();
   const [remove, setRemove] = useState<VideoProject | null>(null);
   const [screen, setScreen] = useState<'home' | 'search' | 'receive'>('home');
-  const returnToSearch = useRef(false);
+  const returnFocus = useRef<string | null>(null);
   const [error, setError] = useState('');
 
   function back() {
     if (screen !== 'home') {
-      returnToSearch.current = screen === 'search';
+      returnFocus.current = screen === 'search' ? '.home header button' : '[data-add-lesson]';
       setScreen('home');
     } else if (remove) setRemove(null);
     else if (lesson) setLesson(null);
@@ -54,9 +54,9 @@ export function TvApp() {
         setLibrary(home);
       }
     }).catch(() => setError('Could not open the library.'));
-    const focus = remove ? '.dialog button' : returnToSearch.current ? '.home header button' : '.feature button';
+    const focus = remove ? '.dialog button' : returnFocus.current ?? '.feature button';
     document.querySelector<HTMLButtonElement>(focus)?.focus();
-    returnToSearch.current = false;
+    returnFocus.current = null;
     return () => { cancelled = true; };
   }, [lesson, remove, screen]);
 
@@ -104,7 +104,7 @@ export function TvApp() {
       {library?.statuses.get(featured.id) && <p>{library.statuses.get(featured.id)?.text}</p>}
       <div data-row>
         <button data-resume={resume ? true : undefined} onClick={() => open(featured)}><Play/> {resume ? 'Continue' : 'Open lesson'}</button>
-        <button onClick={() => setScreen('receive')}><Plus/> Add lesson</button>
+        <button data-add-lesson onClick={() => setScreen('receive')}><Plus/> Add lesson</button>
         {resume && resume !== starter && <button onClick={() => open(starter)}>Starter lesson</button>}
       </div>
     </section>

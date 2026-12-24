@@ -5,6 +5,13 @@ import type { VideoProject, SubtitleTrack, ActiveCueState } from '../types/trans
 import type { PlayerState } from '../types/player';
 
 export type LearningMode = 'watch' | 'karaoke' | 'multiple-choice' | 'typing';
+export type SubmissionMode = 'multiple-choice' | 'typing' | 'mixed';
+
+function nextSubmissionMode({ mode, submissionMode }: LearningStore): SubmissionMode | null {
+  if (mode !== 'multiple-choice' && mode !== 'typing') return submissionMode;
+  return submissionMode && submissionMode !== mode ? 'mixed' : mode;
+}
+
 export type DifficultyLevel = 'beginner' | 'intermediate' | 'advanced' | 'expert';
 
 export interface RepeatModeState {
@@ -72,6 +79,7 @@ interface LearningStore {
   completedCueIds: Set<string>;
   totalAttempts: number;
   correctAnswers: number;
+  submissionMode: SubmissionMode | null;
   outcomes: BlankOutcomes;
   exerciseSeed: number;
   mistakes: MistakeRecord[];
@@ -121,6 +129,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
   completedCueIds: new Set<string>(),
   totalAttempts: 0,
   correctAnswers: 0,
+  submissionMode: null,
   outcomes: emptyOutcomes,
   exerciseSeed: LEGACY_EXERCISE_SEED,
   mistakes: [],
@@ -143,6 +152,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
       score: 0,
       totalAttempts: 0,
       correctAnswers: 0,
+      submissionMode: null,
       outcomes: emptyOutcomes,
       mistakes: [],
       review: null,
@@ -216,6 +226,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
   // Individual blanks count towards accuracy. Points and completion are
   // awarded only when recordAnswer handles the final blank of a question.
   recordCorrectBlank: () => set(state => ({
+    submissionMode: nextSubmissionMode(state),
     outcomes: countSolvedBlank(state),
     correctAnswers: state.correctAnswers + 1,
     totalAttempts: state.totalAttempts + 1,
@@ -236,6 +247,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
       completedCueIds: newCompleted,
       questionDifficulty: isCorrect ? null : get().questionDifficulty,
       partialAnswer: isCorrect ? null : get().partialAnswer,
+      submissionMode: nextSubmissionMode(get()),
       totalAttempts: newAttempts,
       correctAnswers: newCorrect,
       outcomes: isCorrect ? countSolvedBlank(get()) : get().outcomes,
@@ -280,6 +292,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
       score: 0,
       totalAttempts: 0,
       correctAnswers: 0,
+      submissionMode: null,
       outcomes: emptyOutcomes,
       activeCueIndex: (get().getActiveTrack()?.cues[0]?.startMs ?? 0) > 0 ? -1 : 0,
       exerciseLockedCueId: null,

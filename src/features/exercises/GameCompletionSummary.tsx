@@ -40,7 +40,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
   onRestartGame,
   onSwitchMode,
 }) => {
-  const { score, correctAnswers, totalAttempts, mistakes, outcomes, review, setReview } = useLearningStore();
+  const { score, correctAnswers, totalAttempts, submissionMode, mistakes, outcomes, review, setReview } = useLearningStore();
   const reviewed = review?.completed ?? 0;
   const remaining = mistakes.length - reviewed;
   const reviewComplete = reviewed > 0 && remaining === 0;
@@ -158,6 +158,9 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
               {ratingTitle}
             </h2>
           </>
+        )}
+        {submissionMode === 'mixed' && (
+          <p className="text-sm font-semibold text-indigo-300">Mixed practice · Multiple Choice and Typing</p>
         )}
         <p className="text-sm text-slate-400 max-w-md mx-auto">
           You completed {totalCues > 1 && 'all '}<strong className="text-slate-200">{totalCues}</strong> {totalCues === 1 ? 'question' : 'questions'}.

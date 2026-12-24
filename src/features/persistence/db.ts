@@ -1,6 +1,6 @@
 import { openDB } from 'idb';
 import type { DBSchema, IDBPDatabase } from 'idb';
-import type { BlankOutcomes, MistakeRecord, PartialAnswer, ReviewProgress } from '../../stores/useLearningStore';
+import type { BlankOutcomes, MistakeRecord, PartialAnswer, ReviewProgress, SubmissionMode } from '../../stores/useLearningStore';
 import { subtitleTrackSchema, type VideoProject } from '../../types/transcript';
 import { PLAYBACK_SPEEDS } from '../../types/player';
 import { z } from 'zod';
@@ -16,6 +16,7 @@ export interface SavedProjectProgress {
   score: number;
   totalAttempts: number;
   correctAnswers: number;
+  submissionMode?: SubmissionMode | null;
   outcomes?: BlankOutcomes;
   completedCueIds: string[];
   mistakes?: MistakeRecord[];
@@ -135,6 +136,7 @@ export const progressSchema = z.object({
   score: z.int().nonnegative(),
   totalAttempts: z.int().nonnegative(),
   correctAnswers: z.int().nonnegative(),
+  submissionMode: z.enum(['multiple-choice', 'typing', 'mixed']).nullish(),
   outcomes: z.object({
     firstTry: z.int().nonnegative(),
     retry: z.int().nonnegative(),

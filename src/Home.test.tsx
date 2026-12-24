@@ -81,6 +81,24 @@ function missFirstAnswer(dialog: HTMLDialogElement) {
   expect(screen.getByText('Try another word.')).toBeVisible();
 }
 
+test('a vocabulary clue keeps the starter question open for another guess', async () => {
+  await openStarter();
+  fireEvent.click(screen.getByRole('button', { name: 'train' }));
+  expect(screen.queryByRole('button', { name: 'Show clue' })).toBeNull();
+  const sea = screen.getByRole('button', { name: 'sea' });
+  fireEvent.click(sea);
+  const clue = screen.getByRole('button', { name: 'Show clue' });
+  expect(clue).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(clue);
+  expect(screen.getByText(/look up/i)).not.toHaveTextContent(/sky/i);
+  expect(screen.getByText('The ____ was pink above the trees.')).toBeVisible();
+  expect(sea).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'sky' }));
+  expect(screen.getByText('Starter complete!')).toBeVisible();
+  expect(screen.queryByText(/look up/i)).toBeNull();
+  expect(saveProgress).not.toHaveBeenCalled();
+});
+
 test('Home preserves starter mistakes through extra practice and review until a perfect replay', async () => {
   const storage = new Map<string, string>();
   vi.stubGlobal('localStorage', {
@@ -104,6 +122,10 @@ test('Home preserves starter mistakes through extra practice and review until a 
   click('Review missed words');
   expect(screen.getByText(/Question 1 of 1/)).toBeVisible();
   expect(screen.getByText('The ____ was pink above the trees.')).toBeVisible();
+  click('sea');
+  click('Show clue');
+  expect(screen.getByRole('note')).toHaveTextContent(/look up/i);
+  expect(screen.getByRole('button', { name: 'sea' })).toBeDisabled();
   click('sky');
   expect(screen.getByText('Review complete!')).toBeVisible();
   click('Choose a song');

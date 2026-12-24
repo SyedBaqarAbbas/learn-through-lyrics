@@ -1,3 +1,4 @@
+import { StarterClue } from './StarterClue';
 import { useRef, useState } from 'react';
 import { starter } from '../../tv/starter';
 import { generateMultipleChoiceQuestion } from './exerciseGenerator';
@@ -122,6 +123,9 @@ export function StarterLesson() {
               </button>
             ))}
           </div>
+        )}
+        {question && misses.length > 0 && (
+          <StarterClue line={allQuestions.indexOf(question)} wordIndex={question.targetWordIndex} />
         )}
         {!question && mode === 'starter' && (
           <button type="button" onClick={() => start('practice')}

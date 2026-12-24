@@ -1,3 +1,4 @@
+import { starter } from './starter';
 import { useState } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
@@ -289,4 +290,31 @@ it('allows an optional reveal without a hint and requires a correct retype for j
   expect(screen.queryByRole('button', reveal)).toBeNull();
   expect(screen.getByRole('button', { name: 'Hint' })).toBeEnabled();
   expect(input).toHaveFocus();
+});
+
+it('opens a starter grammar clue by remote without submitting or advancing', () => {
+  const cues = practiceCues(starter.tracks[0].cues, false);
+  const onAnswer = vi.fn<(answer: Answer) => void>();
+  const props = { cues, index: 2, mode: 'multiple-choice' as const, available: true,
+    isStarter: true, onReveal: vi.fn(), onAnswer };
+  const round = { ...newRound(), completedCueIds: cues.slice(0, 2).map(cue => cue.id) };
+  const view = render(<Quiz {...props} round={round}/>);
+  const was = screen.getByRole('button', { name: 'was' });
+  fireEvent.click(was);
+  const miss = onAnswer.mock.calls[0][0];
+  expect(miss).toMatchObject({ correct: false, target: 'put' });
+  view.rerender(<Quiz {...props} round={submit(round, cues, 2, miss)}/>);
+  const clue = screen.getByRole('button', { name: 'Show clue' });
+  for (let i = 0; i < 2; i++) handleRemote(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+  expect(clue).toHaveFocus();
+  fireEvent.click(clue);
+  expect(screen.getByText(/action verb/i)).not.toHaveTextContent(/\bput\b/i);
+  expect(screen.getByRole('heading')).toHaveTextContent('I ____ my bag beside the door.');
+  expect(was).toBeDisabled();
+  expect(was).toHaveClass('wrong');
+  expect(onAnswer).toHaveBeenCalledTimes(1);
+  handleRemote(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+  expect(document.activeElement?.matches('.choices button')).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'put' }));
+  expect(onAnswer.mock.calls[1][0].correct).toBe(true);
 });

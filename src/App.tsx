@@ -739,7 +739,7 @@ export function App() {
               <h1 className={resume ? "sr-only" : "text-[22px] sm:text-4xl text-balance font-black text-slate-100 tracking-tight leading-tight"}>
                 Master Any Language Through <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">Song Lyrics & Videos</span>
               </h1>
-              {library?.projects.length === 0 && <StarterLesson />}
+              {library && <StarterLesson hasLessons={library.projects.length > 0} />}
               <ProjectStarter projects={library?.projects ?? []} onImport={startImport} onCreate={openSearchResult} />
 
             </div>

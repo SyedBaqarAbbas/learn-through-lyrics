@@ -4,6 +4,10 @@ import { mockTvPlayer } from './tvPlayer';
 async function openTyping(page: Page, csv: string) {
   await mockTvPlayer(page);
   await page.goto('/');
+  await importTyping(page, csv);
+}
+
+async function importTyping(page: Page, csv: string) {
   await page.getByRole('button', { name: /paste link/i }).click();
   await page.getByPlaceholder(/paste a public youtube video url/i).fill('https://youtu.be/abcdefghijk');
   await page.getByRole('button', { name: /upload subtitles/i }).click();
@@ -12,6 +16,36 @@ async function openTyping(page: Page, csv: string) {
   });
   await page.getByRole('button', { name: /^typing$/i }).click();
 }
+
+test('starter review stays available after completing Typing and reloading Home', async ({ page }) => {
+  await mockTvPlayer(page);
+  await page.route('https://*.ytimg.com/**', route => route.abort());
+  await page.route('https://img.youtube.com/**', route => route.abort());
+  await page.goto('/');
+  const starter = page.getByRole('button', { name: /Try a starter lesson/ });
+  await starter.click();
+  const dialog = page.getByRole('dialog', { name: 'The Last Train' });
+  const choose = (name: string) => dialog.getByRole('button', { name, exact: true }).click();
+  await choose('train');
+  await choose('sea');
+  await choose('sky');
+  await choose('Choose a song');
+
+  await importTyping(page, '0,6,rain');
+  await typeAnswer(page, 'rain');
+  await expect(page.getByRole('button', { name: /play again/i })).toBeVisible();
+  await page.reload();
+
+  const recent = page.getByRole('button', { name: /^Open weather\.csv/ });
+  await expect(recent).toBeVisible();
+  await expect(starter).toContainText('Starter complete · 1 missed word');
+  await page.getByRole('button', { name: 'Review missed words' }).click();
+  await expect(dialog).toContainText('Question 1 of 1');
+  await choose('sky');
+  await choose('Choose a song');
+  await expect(starter).toContainText('Reviewed');
+  await expect(recent).toBeVisible();
+});
 
 test('the typing field and Submit fit side by side on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

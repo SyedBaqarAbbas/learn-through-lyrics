@@ -35,6 +35,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
   const listContainerRef = useRef<HTMLDivElement | null>(null);
   const currentTimeMs = useLearningStore((state) => state.currentTimeMs);
   const paused = useLearningStore(state => state.playerState === 'paused');
+  const reviewing = useLearningStore(state => state.review?.active);
 
   const isExerciseMode = mode === 'multiple-choice' || mode === 'typing';
   const hideUncompletedLyrics = isExerciseMode || subtitlesVisible === false;
@@ -70,7 +71,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
       {cues.map((cue) => {
         const isActive = activeCueIndex === cue.index;
         const isCompleted = completedCueIds.has(cue.id);
-        const isLyricsHidden = hideUncompletedLyrics && !isCompleted;
+        const isLyricsHidden = (isExerciseMode && reviewing) || (hideUncompletedLyrics && !isCompleted);
 
         return (
           <div

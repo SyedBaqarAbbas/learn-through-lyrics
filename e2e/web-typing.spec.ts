@@ -47,7 +47,7 @@ test('starter review stays available after completing Typing and reloading Home'
   await expect(recent).toBeVisible();
 });
 
-test('phone mode switches keep keyboard focus above the restored question', async ({ page }) => {
+test('phone keyboard switches focus the restored typing answer and keep the question in view', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route('https://**', route => route.abort());
   await openTyping(page, '0,6,rain falls near town\n6,6,wind rises');
@@ -63,12 +63,13 @@ test('phone mode switches keep keyboard focus above the restored question', asyn
   await page.evaluate(() => window.scrollTo(0, 0));
   await typing.focus();
   const initialTop = (await typing.boundingBox())!.y;
-  for (const selected of [choice, typing, choice, typing]) {
+  for (const [selected, key] of [[choice, 'Enter'], [typing, 'Enter'], [choice, 'Enter'], [typing, 'Space']] as const) {
+    if (selected === choice) await typing.focus();
     await page.keyboard.press(selected === choice ? 'Shift+Tab' : 'Tab');
     await expect(selected).toBeFocused();
-    await page.keyboard.press('Enter');
+    await page.keyboard.press(key);
     await expect(selected).toHaveAttribute('aria-pressed', 'true');
-    await expect(selected).toBeFocused();
+    await expect(selected === typing ? input : choice).toBeFocused();
     await expect(question).toBeInViewport({ ratio: 1 });
     const header = await page.locator('header').evaluate(el => el.getBoundingClientRect().bottom);
     const prompt = (await question.boundingBox())!;
@@ -81,10 +82,21 @@ test('phone mode switches keep keyboard focus above the restored question', asyn
     }
     expect((await typing.boundingBox())!.y).toBeCloseTo(initialTop, 0);
     if (selected === typing) {
+      await expect(input).toHaveValue('draft');
       await expect(input).toBeInViewport({ ratio: 1 });
       await expect(page.getByText('____', { exact: true }).first()).toBeInViewport({ ratio: 1 });
     }
   }
+
+  const difficulty = page.getByRole('combobox', { name: 'Next question difficulty' });
+  for (let i = 0; i < 12 && !await difficulty.evaluate(el => el === document.activeElement); i++) {
+    await page.keyboard.press('Shift+Tab');
+  }
+  await expect(difficulty).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(typing).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(difficulty).toBeFocused();
 });
 
 test('the typing field and Submit fit side by side on a phone', async ({ page }) => {

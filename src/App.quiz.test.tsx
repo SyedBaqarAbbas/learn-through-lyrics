@@ -47,17 +47,37 @@ async function renderLesson(startMs = 12000, lines = ['Rain falls']) {
 
 const start = () => screen.queryByRole('button', { name: /play first line/i });
 
-it('keeps focus on the selected mode when switching exercises on a phone', async () => {
+it('keeps pointer focus on the selected mode when switching exercises on a phone', async () => {
   vi.stubGlobal('innerWidth', 390);
   try {
     await renderLesson(0, ['Rain falls', 'Wind rises']);
     for (const name of [/^typing$/i, /^multiple choice$/i, /^typing$/i]) {
       const button = screen.getByRole('button', { name });
       button.focus();
-      fireEvent.click(button);
+      fireEvent.click(button, { detail: 1 });
       expect(button).toHaveAttribute('aria-pressed', 'true');
       expect(button).toHaveFocus();
     }
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('moves keyboard focus from Multiple Choice to the typing answer on a phone', async () => {
+  vi.stubGlobal('innerWidth', 390);
+  try {
+    await renderLesson(0, ['Rain falls', 'Wind rises']);
+    fireEvent.click(screen.getByRole('button', { name: /^multiple choice$/i }));
+    const typing = screen.getByRole('button', { name: /^typing$/i });
+    typing.focus();
+    fireEvent.click(typing, { detail: 0 });
+    const answer = screen.getByRole('textbox', { name: 'Type missing word' });
+    expect(answer).toHaveFocus();
+    fireEvent.change(answer, { target: { value: 'draft' } });
+    typing.focus();
+    fireEvent.click(typing, { detail: 0 });
+    expect(answer).toHaveFocus();
+    expect(answer).toHaveValue('draft');
   } finally {
     vi.unstubAllGlobals();
   }

@@ -1,12 +1,13 @@
 import { starter } from './starter';
 import { practiceLines, prepareQuizCues } from '../features/exercises/exerciseGenerator';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Pause, Play, Repeat1, ListRestart, RotateCcw, SkipBack, SkipForward, Minus, Gauge, Headphones, Film } from 'lucide-react';
+import { ArrowLeft, Pause, Play, Repeat1, ListRestart, RotateCcw, SkipBack, SkipForward, Minus, Gauge, VideoOff, Film } from 'lucide-react';
 import { useLearningStore, type DifficultyLevel, type LearningMode } from '../stores/useLearningStore';
 import { QUIZ_VERSION } from '../features/persistence/webProgress';
 import { saveProgress } from '../features/persistence/db';
 import type { SubtitleCue } from '../types/transcript';
 import { WordHighlighter } from '../features/transcripts/WordHighlighter';
+import { PlaybackBars } from '../features/video/PlaybackBars';
 import { AudioPlayer } from '../features/video/AudioPlayer';
 import { useLessonAudio } from '../features/video/lessonAudio';
 import { usePlayback } from './usePlayback';
@@ -93,25 +94,43 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
     mode === 'multiple-choice' && !textOnly && !drill ? nextCue : undefined);
   const { start: playFrom, playing, finished, started, duration, speed, continuous, resumeAfterClip } = playback;
   // Android pauses the activity for the system picker. Remember the user's intent first.
+  const [noVideo, setNoVideo] = useState(false);
+  const resumeAfterSilence = useRef(false);
   const [resumeAfterPicker, setResumeAfterPicker] = useState<boolean>();
   const pickingAudio = resumeAfterPicker !== undefined;
   const audio = useLessonAudio(project!.id, () => {
-    playback.switchSource(resumeAfterPicker);
+    resumeAfterSilence.current = playback.switchSource(resumeAfterPicker);
     setResumeAfterPicker(undefined);
   }, playback.getCurrentTimeMs, () => {
-    if (resumeAfterPicker) playback.play();
+    if (resumeAfterPicker && audio.file) playback.play();
     setResumeAfterPicker(undefined);
   });
+  const silent = noVideo && !audio.file;
+  const quiet = textOnly || silent;
+
+  function toggleVideo() {
+    if (audio.pending) return;
+    if (noVideo) {
+      if (audio.file) audio.toggle();
+      else playback.switchSource(resumeAfterSilence.current);
+    } else if (!audio.hasFile || !audio.toggle()) {
+      // No picker and no background iframe. A remembered recording can
+      // also be too short for the current position, so allow silent practice.
+      resumeAfterSilence.current = playback.switchSource(false, true);
+    }
+    setNoVideo(!noVideo);
+  }
+
   function chooseAudio() {
     if (audio.pending) return;
-    setResumeAfterPicker(playback.pause());
+    setResumeAfterPicker(silent ? resumeAfterSilence.current : playback.pause());
     audio.choose();
   }
 
   const start = useCallback((line: SubtitleCue, autoplay = true) => {
     setAdvancePaused(false);
-    playFrom(line, autoplay);
-  }, [playFrom]);
+    playFrom(line, autoplay && !silent);
+  }, [playFrom, silent]);
 
   const updateRound = useCallback((next: Round) => {
     if (isPractice(mode)) setRounds(previous => ({ ...previous, [mode]: next }));
@@ -135,11 +154,11 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
     return () => { window.tvBack = previous; };
   }, [replay]);
   useEffect(() => {
-    if (!textOnly && !pending && playerState === 'paused' &&
+    if (!quiet && !pending && playerState === 'paused' &&
       (document.activeElement === document.body || (solved && !finished))) {
       playButton.current?.focus();
     }
-  }, [playerState, textOnly, pending, solved, finished]);
+  }, [playerState, quiet, pending, solved, finished]);
 
   useEffect(() => {
     // The player clock is not a quiz cursor. Persist both rounds even in Watch.
@@ -153,8 +172,8 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   }, [project, mode, rounds, round, index, cue, practice, playerState, speed]);
 
   useEffect(() => {
-    if (!nextRound || pending || pickingAudio || (!textOnly && (advancePaused || playerState === 'loading'))) return;
-    if (!textOnly && !finished) {
+    if (!nextRound || pending || pickingAudio || (!quiet && (advancePaused || playerState === 'loading'))) return;
+    if (!quiet && !finished) {
       // Let the recording carry the solved line through any instrumental gap.
       // Change only the question when the player reaches the next lyric.
       if (!continuous || !nextCue || playerState !== 'playing' || currentTimeMs < nextCue.startMs) return;
@@ -167,15 +186,15 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
     // An answer after the automatic stop can resume in place. Preserve the
     // feedback window and let an explicit pause hold it until Play.
     const timer = setTimeout(() => {
-      if (continuous && nextCue && playerState !== 'ended' && currentTimeMs < nextCue.endMs) {
+      if (!quiet && continuous && nextCue && playerState !== 'ended' && currentTimeMs < nextCue.endMs) {
         resumeAfterClip();
         return;
       }
       updateRound(nextRound);
-      if (nextCue) start(nextCue, !textOnly);
+      if (nextCue) start(nextCue, !quiet);
     }, 450);
     return () => clearTimeout(timer);
-  }, [nextRound, nextCue, pending, pickingAudio, textOnly, finished, advancePaused, continuous, currentTimeMs,
+  }, [nextRound, nextCue, pending, pickingAudio, quiet, finished, advancePaused, continuous, currentTimeMs,
     playerState, resumeAfterClip, updateRound, start]);
 
   function move(delta: number) {
@@ -224,6 +243,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   useEffect(() => {
     window.tvMedia = action => {
       if (pickingAudio) return;
+      if (silent && action !== 'previous' && action !== 'next') return;
       if (action === 'pause') {
         resumeOnClose.current = false;
         if (practice && !summary && !replay && !textOnly && (solved || finished)) {
@@ -278,18 +298,17 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   }
 
   const canSwitch = !!project!.youtubeVideoId && !summary && !textOnly;
-  const sourceNote = audio.error || (audio.pending ? 'Checking recording…' :
-    !audio.hasFile ? 'For audio only, choose a matching file from this device.' : '');
-  const needsFile = !audio.hasFile || (!audio.file && !!audio.error);
+  const sourceNote = !noVideo ? (audio.hasFile ? 'Use your recording from this session.' : 'Practice silently or use a local recording.')
+    : audio.error || (audio.pending ? 'Checking recording…' : silent ? 'Choose a matching recording. It stays on this device.' : '');
   const header = <header data-row>
     <button onClick={exit}><ArrowLeft/> Library</button>
     <div className="lesson-title">
       <h1>{project!.title}</h1>
       {practice && <p className="mode-note">Quiz and Type save progress and levels separately.</p>}
     </div>
-    {canSwitch && <button aria-describedby={sourceNote ? 'source-note' : undefined}
-      onClick={needsFile ? chooseAudio : audio.toggle}>
-      {audio.file ? <><Film/> Video</> : <><Headphones/> Audio only</>}
+    {canSwitch && <button aria-describedby={noVideo ? undefined : 'source-note'}
+      disabled={audio.pending} onClick={toggleVideo}>
+      {noVideo ? <><Film/> Video</> : <><VideoOff/> No video</>}
     </button>}
     {Object.entries(modes).map(([key, text]) => <button key={key} aria-pressed={mode === key}
       disabled={!questions.length && isPractice(key as LearningMode)}
@@ -315,7 +334,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
       restart={() => { replayFocus.current = undefined; restart(round.difficulty, true); }}/>
   </main>;
 
-  const unavailable = textOnly || playerState === 'error';
+  const unavailable = quiet || playerState === 'error';
   // The first prompt needs only the saved subtitles. Keep player errors
   // and explicit pauses actionable while the recording catches up.
   const preloaded = index === 0 && !review && (playerState === 'loading' || playerState === 'buffering');
@@ -326,11 +345,15 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
     <div className={'stage ' + mode}>
       <div className="screen">{textOnly
         ? <div className="failure"><h2>Text only</h2><p>This round continues without audio.</p></div>
-        : audio.file ? <div className="local-audio">
-          <AudioPlayer file={audio.file} onReady={playback.ready} onStateChange={playback.state} onError={audio.fail}/>
-          <span className="eyebrow"><Headphones/> Audio only</span>
-          <p dir="auto">{audio.file.name}</p>
-          <div data-row><button onClick={chooseAudio}>Change audio</button></div>
+        : noVideo ? <div className="local-audio">
+          {audio.file && <AudioPlayer file={audio.file} onReady={playback.ready} onStateChange={playback.state}
+            onError={() => { audio.fail(); playback.state('paused'); }}/>}
+          <span className="eyebrow"><PlaybackBars playing={!silent && playerState === 'playing'}/>
+            {silent ? 'Video off' : 'Audio only'}</span>
+          <p dir="auto">{audio.file?.name ?? 'Playback stopped. Practice in silence.'}</p>
+          <div data-row><button onClick={chooseAudio} aria-describedby={sourceNote ? 'source-note' : undefined}>
+            {silent ? 'Open audio file' : 'Change audio'}
+          </button></div>
         </div>
         : <Media onPracticeText={!practice && questions.length ? practiceWithoutAudio : undefined}
           videoId={project!.youtubeVideoId} ready={playback.ready} state={playback.state}
@@ -339,14 +362,15 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
             : { ...round, textOnly: true }) : undefined}/>}</div>
       {practice && !replay ?
         <Quiz key={mode + ':' + cue.id + ':' + currentLevel + ':' + drill?.index + ':' + restartCount} mode={mode}
-          isStarter={project!.id === starter.id} index={index} cues={prompts} round={round} available={textOnly || started || preloaded}
+          isStarter={project!.id === starter.id} index={index} cues={prompts} round={round} available={quiet || started || preloaded}
           preparedQuestion={firstQuestion} retryWord={review?.wordIndex} dialogOpen={!!pending}
           onEdit={(draft, hinted) => updateRound(drill
             ? { ...round, drill: { ...drill, draft, hinted } }
             : { ...round, activeId: cue.id, draft, hinted })}
           onAssist={() => updateRound({ ...round, assisted: true })}
           onReveal={() => updateRound(revealAnswer(round))}
-          onAnswer={answer => updateRound(drill ? submitDrill(round, answer) : submit(round, questions, index, answer))}/>
+          onAnswer={answer => updateRound(drill ? submitDrill(round, answer)
+            : submit(silent ? { ...round, practicedSilently: true } : round, questions, index, answer))}/>
       : <section className="lyrics">
         <span className="eyebrow">{replay ? 'Replay phrase · Question ' + (index + 1)
           : 'Line ' + (index + 1) + ' of ' + track.cues.length}</span>
@@ -362,7 +386,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
         {modes[mode]} · {round.difficulty} starts next {lastQuestion ? 'round' : 'question'}
       </p>}
       {!textOnly && <div className="timeline">
-        {canSwitch && sourceNote && <p id="source-note" role={audio.error ? 'alert' : undefined}>{sourceNote}</p>}
+        {canSwitch && sourceNote && <p id="source-note" role={noVideo && audio.error ? 'alert' : undefined}>{sourceNote}</p>}
         <span>{clock(currentTimeMs)}</span>
         <progress value={currentTimeMs} max={end}/>
         <span>{clock(end)}</span>
@@ -370,9 +394,9 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
       <div className={mode === 'multiple-choice' ? 'controls quiz-controls' : 'controls'} data-row>
         <button ref={playButton} disabled={unavailable} onClick={togglePlayback}>
           {playing ? <Pause/> : <Play/>}{playing ? 'Pause' : 'Play'}</button>
-        <button aria-label="Previous line" disabled={unavailable || practice || index === 0} onClick={() => move(-1)}><SkipBack/></button>
+        <button aria-label="Previous line" disabled={(!silent && unavailable) || practice || index === 0} onClick={() => move(-1)}><SkipBack/></button>
         <button disabled={unavailable} onClick={() => start(cue)}><RotateCcw/> Replay</button>
-        <button aria-label="Next line" disabled={unavailable || practice || index === track.cues.length - 1} onClick={() => move(1)}><SkipForward/></button>
+        <button aria-label="Next line" disabled={(!silent && unavailable) || practice || index === track.cues.length - 1} onClick={() => move(1)}><SkipForward/></button>
         <button aria-label="Slower" disabled={unavailable || !playback.canSlow}
           onClick={() => playback.changeSpeed(-1)}><Minus/></button>
         <button disabled={unavailable} onClick={() => playback.changeSpeed(1)}><Gauge/> {speed}×</button>

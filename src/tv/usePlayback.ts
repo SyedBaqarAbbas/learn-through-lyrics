@@ -105,14 +105,15 @@ export function usePlayback(cue: SubtitleCue, practice: boolean, repeat: boolean
     return Number.isFinite(time) ? Math.round(time * 1000) : currentTimeMs;
   }
 
-  function switchSource(resume?: boolean) {
+  function switchSource(resume?: boolean, silent = false) {
     // A source change keeps the current question open, even after a clip has stopped.
     position.current = getCurrentTimeMs();
     const wasPlaying = pause();
     player.current = null;
     pendingPlay.current = resume ?? wasPlaying;
     setCurrentTimeMs(position.current);
-    setPlayerState('loading');
+    setPlayerState(silent ? 'paused' : 'loading');
+    return wasPlaying;
   }
 
   const start = useCallback((line: SubtitleCue, autoplay = true) => {

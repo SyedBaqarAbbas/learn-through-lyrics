@@ -28,6 +28,29 @@ test('the first short line accepts guesses before the player loads and advances 
   await expect(page.locator('.summary')).toBeVisible();
 });
 
+test('TV can practice silently and switch back to the same line without opening a picker', async ({ page }) => {
+  await mockTvPlayer(page);
+  await openTvLesson(page);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  let pickers = 0;
+  page.on('filechooser', () => { pickers++; });
+  await button('Quiz').click();
+  await button('No video').press('Enter');
+  await expect(button('Video')).toBeFocused();
+  await expect(button('Open audio file')).toHaveAccessibleDescription(/matching.*stays on this device/i);
+  await expect(page.locator('.screen .embed, .screen audio')).toHaveCount(0);
+  await expect(button('Play')).toBeDisabled();
+  await button('rain').click();
+  await expect(page.locator('.exercise')).toContainText('Question 2/2');
+  await button('Video').press('Enter');
+  await expect(button('Pause')).toBeVisible();
+  expect(await page.evaluate(() => window.tvPlayer.time)).toBe(6);
+  await button('No video').press('Enter');
+  await button('clouds').click();
+  await expect(page.locator('.summary .eyebrow')).toContainText(/text only/i);
+  expect(pickers).toBe(0);
+});
+
 test('retry creates a new player after an embedding error', async ({ page }) => {
   await mockTvPlayer(page);
   await openTvLesson(page);

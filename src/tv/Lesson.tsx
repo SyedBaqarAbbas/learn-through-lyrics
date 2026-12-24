@@ -365,7 +365,8 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
       {practice && !replay ?
         <Quiz key={mode + ':' + cue.id + ':' + currentLevel + ':' + drill?.index + ':' + restartCount} mode={mode}
           isStarter={project!.id === starter.id} index={index} cues={prompts} round={round} available={quiet || started || preloaded}
-          preparedQuestion={firstQuestion} retryWord={review?.wordIndex} dialogOpen={!!pending}
+          preparedQuestion={firstQuestion} retryWord={review?.wordIndex} retryMistakeIndex={review?.mistakeIndex}
+          dialogOpen={!!pending}
           onEdit={(draft, hinted) => updateRound(drill
             ? { ...round, drill: { ...drill, draft, hinted } }
             : { ...round, activeId: cue.id, draft, hinted })}

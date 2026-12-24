@@ -1,7 +1,7 @@
 import { StarterClue } from './StarterClue';
 import { useRef, useState } from 'react';
 import { starter } from '../../tv/starter';
-import { generateMultipleChoiceQuestion } from './exerciseGenerator';
+import { generateMultipleChoiceQuestion, retryOptions } from './exerciseGenerator';
 
 const { cues } = starter.tracks[0];
 // Choose blanks that can be solved from context without listening.
@@ -119,7 +119,7 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
         </div>
         {question && (
           <div className="grid grid-cols-2 gap-3">
-            {question.options.map((word, position) => (
+            {(mode === 'review' ? retryOptions(question) : question.options).map((word, position) => (
               <button type="button" key={position} disabled={misses.includes(word)} onClick={() => choose(word)}
                 className="rounded-xl bg-indigo-600 p-3 font-semibold hover:bg-indigo-500 disabled:opacity-50">
                 {word}

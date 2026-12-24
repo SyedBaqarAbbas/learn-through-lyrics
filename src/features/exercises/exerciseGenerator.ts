@@ -18,6 +18,15 @@ export interface MultipleChoiceBlankItem {
   correctOptionIndex: number;
 }
 
+// A single-word retry can already have a different layout from a multi-blank quiz.
+export function retryOptions(
+  { options, correctOptionIndex }: Pick<MultipleChoiceBlankItem, 'options' | 'correctOptionIndex'>,
+  originalIndex = correctOptionIndex,
+) {
+  if (options.length < 2 || correctOptionIndex !== originalIndex) return options;
+  return [...options.slice(1), options[0]];
+}
+
 export interface MultipleChoiceBlank {
   cueId: string;
   originalText: string;

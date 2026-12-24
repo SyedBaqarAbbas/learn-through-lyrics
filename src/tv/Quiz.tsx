@@ -1,7 +1,7 @@
 import { StarterClue } from '../features/exercises/StarterClue';
 import { scoringRule } from '../features/exercises/scoring';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { MultipleChoiceBlank } from '../features/exercises/exerciseGenerator';
+import { retryOptions, type MultipleChoiceBlank } from '../features/exercises/exerciseGenerator';
 import { normalizeText } from '../features/transcripts/subtitleParser';
 import type { SubtitleCue } from '../types/transcript';
 import { revealStatus, type Answer, type PracticeMode, type Round } from './round';
@@ -14,6 +14,7 @@ interface QuizProps {
   mode: PracticeMode;
   round: Round;
   retryWord?: number;
+  retryMistakeIndex?: number;
   available: boolean;
   preparedQuestion?: MultipleChoiceBlank;
   dialogOpen?: boolean;
@@ -25,7 +26,7 @@ interface QuizProps {
   onAnswer: (answer: Answer) => void;
 }
 
-export function Quiz({ isStarter, index, cues, mode, round, retryWord, available, preparedQuestion, dialogOpen, onEdit, initialBank, onBankChange, onAssist, onReveal, onAnswer }: QuizProps) {
+export function Quiz({ isStarter, index, cues, mode, round, retryWord, retryMistakeIndex, available, preparedQuestion, dialogOpen, onEdit, initialBank, onBankChange, onAssist, onReveal, onAnswer }: QuizProps) {
   const cue = cues[index];
   const { blank } = round;
   const drill = round.drill?.active ? round.drill : undefined;
@@ -77,6 +78,8 @@ export function Quiz({ isStarter, index, cues, mode, round, retryWord, available
   }, [blank, rejected, available, solved, mode, bank, revealed]);
   if (!question || !item) return null;
 
+  const originalIndex = retryMistakeIndex === undefined ? undefined : round.mistakes[retryMistakeIndex]?.originalOptionIndex;
+  const options = drill && mode === 'multiple-choice' ? retryOptions(item, originalIndex) : item.options;
   const letters = bank ? [...new Set(item.targetWord.normalize('NFC').toLowerCase())].sort() : [];
   const disabled = !available || solved;
   const hidden = new Set(solved ? [] : question.items.slice(drill ? 0 : blank).map(item => wordKey(item.targetWord)));
@@ -86,6 +89,7 @@ export function Quiz({ isStarter, index, cues, mode, round, retryWord, available
     if (!available || solved || !item || !question || !value || rejected.includes(value)) return;
     const correct = normalizeText(value) === normalizeText(item.targetWord);
     onAnswer({ value, target: item.targetWord, wordIndex: item.wordIndex,
+      originalOptionIndex: mode === 'multiple-choice' && !drill ? item.correctOptionIndex : undefined,
       targets: Array.from(question.targetIndices), correct, last: !!drill || blank + 1 === question.items.length });
     if (correct) {
       setTyped('');
@@ -118,7 +122,7 @@ export function Quiz({ isStarter, index, cues, mode, round, retryWord, available
     {!bank && guidance}
     {mode === 'multiple-choice' ? [0, 2].map(start =>
       <div className="choices" key={start} data-row>
-        {item.options.slice(start, start + 2).map((option, idx) =>
+        {options.slice(start, start + 2).map((option, idx) =>
           <button key={idx} disabled={!available || solved || rejected.includes(option)}
             className={rejected.includes(option) ? 'wrong' : solved && option === item.targetWord ? 'correct' : ''}
             onClick={() => answer(option)}>{option}</button>)}

@@ -347,7 +347,11 @@ export function App() {
   // Typing follows the clock while Multiple Choice waits for navigation.
   const currentQuestion = showPending ? pendingCue
     : quizCues[pendingIndex < 0 ? quizCues.length - 1 : pendingIndex - 1] ?? null;
-  const transcriptIndex = exercise && currentQuestion && (textOnly || activeCueIndex < 0) ? currentQuestion.index
+  const activeMiss = exercise && review?.active ? mistakes[review.completed] : undefined;
+  // Match the first prepared phrase, just as review replay does for repeated lines.
+  const reviewCue = activeMiss && quizCues.find(cue => cue.text === activeMiss.cueText);
+  const transcriptIndex = reviewCue ? reviewCue.index
+    : exercise && currentQuestion && (textOnly || activeCueIndex < 0) ? currentQuestion.index
     : silent && currentCue ? currentCue.index : activeCueIndex;
   const firstPlay = !textOnly && exercise && pendingIndex === 0 &&
     (currentTimeMs < pendingCue.startMs || (!hasPlayed && currentTimeMs === 0));
@@ -1168,7 +1172,7 @@ export function App() {
                       <span>{textOnly ? 'Subtitles' : 'Synchronized Subtitles'}</span>
                     </h3>
                     <span className="text-xs text-slate-400 font-mono">
-                      {textOnly || activeCueIndex < 0 ? 'Subtitle' : 'Playback line'}{' '}
+                      {reviewCue || textOnly || activeCueIndex < 0 ? 'Subtitle' : 'Playback line'}{' '}
                       <span>{transcriptIndex + 1} / {activeTrack?.cues.length ?? 0}</span>
                     </span>
                   </div>

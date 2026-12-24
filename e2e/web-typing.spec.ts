@@ -305,6 +305,32 @@ test('Continue resumes the latest review then returns to the older unfinished qu
   await expect(resume).toContainText('Blank 2');
 });
 
+test('phone subtitles follow typed review through a reload', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.route('https://**', route => route.abort());
+  await openTyping(page, '0,6,bench!\n6,6,hammer?\n12,6,tools\n18,6,near');
+  const button = (name: string | RegExp) => page.getByRole('button', { name, exact: true });
+  await button('No video').click();
+  for (const answer of ['wrong', 'bench', 'wrong', 'hammer', 'tools', 'near']) await typeAnswer(page, answer);
+  await button('Type missed words').click();
+
+  const expectReview = async (position: number, prompt: string, timestamp: string) => {
+    await expect(page.getByRole('heading', { name: `Missed word ${position} of 2` })).toBeVisible();
+    await expect(page.getByText(prompt, { exact: true })).toBeVisible();
+    await expect(page.getByText(`Subtitle ${position} / 4`, { exact: true })).toBeVisible();
+    await expect(page.getByText(timestamp, { exact: true })).toHaveClass(/bg-indigo-600/);
+    await expect(page.getByTitle('Lyrics hidden during exercise mode')).toHaveCount(4);
+  };
+  await expectReview(1, '____!', '00:00');
+  await typeAnswer(page, 'bench');
+  await expectReview(2, '____?', '00:06');
+  await button('Home').click();
+  await expect(button(/^Continue/)).toContainText('Missed word 2 of 2');
+  await page.reload();
+  await button(/^Open weather\.csv/).click();
+  await expectReview(2, '____?', '00:06');
+});
+
 test('missed words resume after reload and stay separate across attempts', async ({ page }) => {
   await openTyping(page, '0,6,rain falls');
   await restartAtLevel(page, 'expert');

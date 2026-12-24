@@ -16,7 +16,7 @@ function lesson(lines: string[], duration = 6000, lastDuration = duration) {
 }
 
 it.each(['typing', 'multiple-choice'] as const)('masks copies through a saved %s attempt without adding blanks', mode => {
-  const cues = lesson(['Étage, ÉTAGE!', 'étage étage'], 2500);
+  const cues = lesson(['Étage, ÉTAGE!', 'étage étage', 'mur'], 2500);
   const rounds = restoreRounds(undefined, cues);
   const answer = vi.fn<(answer: Answer) => void>();
   const props = { cues, mode, index: 0, available: true, onReveal: vi.fn(), onAnswer: answer };
@@ -30,8 +30,10 @@ it.each(['typing', 'multiple-choice'] as const)('masks copies through a saved %s
     } else fireEvent.click(screen.getByRole('button', { name: value }));
     return answer.mock.calls.at(-1)![0];
   }
-  const wrong = mode === 'typing' ? 'mur' : screen.getAllByRole('button').find(b => !/étage/i.test(b.textContent!))!.textContent!;
+  const wrong = 'mur';
+  if (mode === 'multiple-choice') expect(screen.getAllByRole('button')).toHaveLength(2);
   const miss = guess(wrong);
+  expect(miss).toMatchObject({ correct: false, value: wrong });
   rounds[mode] = submit(rounds[mode], cues, 0, miss);
   view.unmount();
   const saved = structuredClone({ rounds }) as TvProgress;
@@ -73,6 +75,7 @@ it('hides a previously solved copy until the final Expert blank is answered', ()
   const answer = vi.fn<(answer: Answer) => void>();
   const props = { cues, index: 0, mode: 'multiple-choice' as const, available: true, onReveal: vi.fn(), onAnswer: answer };
   const view = render(<Quiz {...props} round={round}/>);
+  expect(screen.getAllByRole('button')).toHaveLength(1);
   fireEvent.click(screen.getByRole('button', { name: 'Plan' }));
   const partial = submit(round, cues, 0, answer.mock.calls[0][0]);
   view.rerender(<Quiz {...props} round={partial}/>);

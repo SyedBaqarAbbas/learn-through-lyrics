@@ -1,7 +1,7 @@
 import { useLearningStore } from '../../stores/useLearningStore';
 import type { SubtitleCue, VideoProject } from '../../types/transcript';
 import {
-  cleanTargetWord, generateMultipleChoiceQuestion, legacyWebQuestions, prepareQuizCues, quizWords,
+  cleanTargetWord, generateMultipleChoiceQuestion, legacyWebQuestions, LEGACY_EXERCISE_SEED, prepareQuizCues, quizWords,
 } from '../exercises/exerciseGenerator';
 import { mergeShortCues, type PracticeCue } from '../exercises/mergeShortCues';
 import { practiceText } from '../transcripts/subtitleParser';
@@ -25,7 +25,7 @@ function translateBlank(
   if (!partial) return null;
   const group = previous.find(cue => cue.id === partial.cueId);
   if (!group) return null;
-  const seed = useLearningStore.getState().exerciseSeed;
+  const seed = saved.exerciseSeed ?? LEGACY_EXERCISE_SEED;
   const difficulty = saved.questionDifficulty ?? saved.difficulty;
   const old = generateMultipleChoiceQuestion(group, previous, difficulty, seed,
     saved.quizVersion ? language : undefined, saved.quizVersion === 3 ? 'current' : 'legacy');
@@ -137,7 +137,7 @@ export function exercisePosition(project: VideoProject, saved: Progress) {
     ? progress.questionDifficulty ?? null : null;
   const partial = progress.quizVersion === QUIZ_VERSION && pending && partialAnswer?.cueId === pending.id
     && generateMultipleChoiceQuestion(pending, cues, questionDifficulty ?? difficulty,
-      useLearningStore.getState().exerciseSeed, project.tracks[0]?.languageCode)?.items[partialAnswer.activeBlankIndex]
+      progress.exerciseSeed ?? LEGACY_EXERCISE_SEED, project.tracks[0]?.languageCode)?.items[partialAnswer.activeBlankIndex]
     ? partialAnswer : null;
 
   // Ignore a stale review if the quiz changed or the saved cursor no longer fits.
@@ -175,6 +175,7 @@ export function captureProgress(): SavedProjectProgress | undefined {
     mistakes: state.mistakes,
     review: state.review,
     quizVersion: QUIZ_VERSION,
+    exerciseSeed: state.exerciseSeed,
     partialAnswer: state.partialAnswer,
     exerciseLockedCueId: state.exerciseLockedCueId,
     updatedAt: new Date().toISOString(),
@@ -185,15 +186,16 @@ export function captureProgress(): SavedProjectProgress | undefined {
 // never overwrite the saved record while IndexedDB is still opening it.
 export function openLesson(project: VideoProject, saved?: SavedProjectProgress) {
   const store = useLearningStore.getState();
-  store.setProject(project);
   const progress = saved?.projectId === project.id && progressSchema.safeParse(saved);
   if (!progress || !progress.success) {
+    store.setProject(project);
     store.setPlaybackSpeed(1);
     store.setMode('watch');
     store.setDifficulty('intermediate');
     return;
   }
 
+  store.setProject(project, progress.data.exerciseSeed ?? LEGACY_EXERCISE_SEED);
   const { mode, difficulty, currentTimeMs, score, totalAttempts, correctAnswers } = progress.data;
   const { completed, pending, index, partial, questionDifficulty, review, mistakes, exerciseLockedCueId } =
     exercisePosition(project, progress.data);

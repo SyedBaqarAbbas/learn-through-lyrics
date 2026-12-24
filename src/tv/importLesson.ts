@@ -92,7 +92,7 @@ function previewAttempt(project: VideoProject, saved: z.infer<typeof progressSch
   const index = tv.findIndex(c => !completed.has(c.id));
   const cue = web[index];
   if (!cue) return fresh(project, 'There is no unfinished question to resume.');
-  const round = newRound(difficulty);
+  const round = newRound(difficulty, saved.exerciseSeed);
   const blank = partial?.activeBlankIndex ?? 0;
   const item = generateMultipleChoiceQuestion(cue, web, difficulty, round.seed, track.languageCode)?.items[blank];
   if (partial?.revealed || partial?.disabledOptions.length) {

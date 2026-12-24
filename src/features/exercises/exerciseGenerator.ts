@@ -3,6 +3,13 @@ import type { SubtitleCue } from '../../types/transcript';
 import type { DifficultyLevel } from '../../stores/useLearningStore';
 import { normalizeText, practiceText } from '../transcripts/subtitleParser';
 
+// Saves made before per-attempt seeds always used this layout.
+export const LEGACY_EXERCISE_SEED = 12345;
+
+export function freshExerciseSeed() {
+  return 1 + Math.floor(Math.random() * 2147483646);
+}
+
 export interface MultipleChoiceBlankItem {
   wordIndex: number;
   rawWord: string;
@@ -285,7 +292,7 @@ export function generateMultipleChoiceQuestion(
   cue: QuizCue,
   allCues: SubtitleCue[],
   difficulty: DifficultyLevel,
-  seed: number = 12345,
+  seed: number = LEGACY_EXERCISE_SEED,
   languageCode?: string,
   layout: 'current' | 'legacy' = 'current',
 ): MultipleChoiceBlank | null {
@@ -312,6 +319,9 @@ export function generateMultipleChoiceQuestion(
       selectedIndices = available;
       available = rawWords.map((_, i) => i).filter(i => !preferred.includes(i));
     }
+    // Adjacent cue indices shift the first PRNG draw by only ~0.01.
+    // Use the next draw when there is a choice, preserving old saved layouts.
+    if (seed !== LEGACY_EXERCISE_SEED && available.length > targetCount - selectedIndices.length) prng();
     while (selectedIndices.length < targetCount && available.length > 0) {
       const randIdx = Math.floor(prng() * available.length);
       const chosen = available.splice(randIdx, 1)[0];

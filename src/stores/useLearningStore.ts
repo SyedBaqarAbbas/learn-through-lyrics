@@ -1,3 +1,4 @@
+import { freshExerciseSeed, LEGACY_EXERCISE_SEED } from '../features/exercises/exerciseGenerator';
 import { scoreAfterSubmission } from '../features/exercises/scoring';
 import { create } from 'zustand';
 import type { VideoProject, SubtitleTrack, ActiveCueState } from '../types/transcript';
@@ -78,7 +79,7 @@ interface LearningStore {
   partialAnswer: PartialAnswer | null;
 
   // Actions
-  setProject: (project: VideoProject | null) => void;
+  setProject: (project: VideoProject | null, exerciseSeed?: number) => void;
   setActiveTrackId: (trackId: string) => void;
   setMode: (mode: LearningMode) => void;
   setDifficulty: (difficulty: DifficultyLevel) => void;
@@ -121,15 +122,16 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
   totalAttempts: 0,
   correctAnswers: 0,
   outcomes: emptyOutcomes,
-  exerciseSeed: 12345,
+  exerciseSeed: LEGACY_EXERCISE_SEED,
   mistakes: [],
   review: null,
   partialAnswer: null,
 
-  setProject: (project) => {
+  setProject: (project, exerciseSeed = freshExerciseSeed()) => {
     const defaultTrackId = project?.tracks[0]?.id || null;
     set({
       project,
+      exerciseSeed,
       activeTrackId: defaultTrackId,
       activeCueIndex: (project?.tracks[0]?.cues[0]?.startMs ?? 0) > 0 ? -1 : 0,
       currentTimeMs: 0,
@@ -273,6 +275,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
 
   resetProgress: () => {
     set({
+      exerciseSeed: freshExerciseSeed(),
       completedCueIds: new Set<string>(),
       score: 0,
       totalAttempts: 0,

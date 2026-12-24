@@ -147,6 +147,8 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
   }
 
   const { words, separators } = question;
+  const opensSentence = activeItem.wordIndex === 0 ||
+    /[.!?。！？][\p{Pe}\p{Pf}"']*$/u.test(words[activeItem.wordIndex - 1]);
   const activeWordIndex = textOnly ? -1 : calculateActiveWordIndex(currentCue, currentTimeMs, words.length);
 
   return (
@@ -253,6 +255,14 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
       <div className="grid grid-cols-2 gap-2 sm:gap-3">
         {activeItem.options.map((option, index) => {
           const isDisabledOption = disabledOptions.has(index);
+          // Match sentence casing for display only. Keep original words for review and scoring.
+          let label = option;
+          if (opensSentence) {
+            label = option.toLowerCase();
+            if (/^[\p{Lu}\p{Lt}]/u.test(activeItem.targetWord)) {
+              label = label.replace(/^./u, letter => letter.toUpperCase());
+            }
+          }
 
           let optionStyle = 'bg-slate-900/90 border-slate-800 text-slate-200 hover:bg-slate-800 hover:border-slate-700 cursor-pointer';
 
@@ -276,7 +286,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
               }`}>
                 {index + 1}
               </span>
-              <span className="min-w-0 flex-1 wrap-anywhere">{option}</span>
+              <span className="min-w-0 flex-1 wrap-anywhere">{label}</span>
               {isDisabledOption && <AlertCircleIcon className="w-5 h-5 text-red-400/80 shrink-0" />}
             </button>
           );

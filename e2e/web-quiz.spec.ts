@@ -20,16 +20,24 @@ const play = (page: Page) => page.evaluate(() => window.tvPlayer.playVideo());
 const quiz = (page: Page) => page.getByRole('button', { name: /multiple choice/i }).click();
 const option = (page: Page, word: string) => page.getByRole('button', { name: new RegExp('^[1-4] ' + word + '$') });
 
+async function firstWeatherPrompt(page: Page) {
+  const prompt = page.getByText(/^(____ falls|rain ____)$/);
+  await expect(prompt).toBeVisible();
+  const text = await prompt.textContent();
+  await expect(option(page, text === '____ falls' ? 'rain' : 'falls')).toBeVisible();
+  return text!;
+}
+
 test('entering Multiple Choice while Watch is playing holds the first unanswered question', async ({ page }) => {
   await lesson(page);
   await play(page);
   await at(page, 1);
   await expect(page.getByRole('button', { name: /pause/i }).first()).toBeVisible();
   await quiz(page);
-  await expect(option(page, 'rain')).toBeVisible();
+  const prompt = await firstWeatherPrompt(page);
   await at(page, 6.1);
   await expect.poll(() => state(page)).toBe(2);
-  await expect(page.getByText('____ falls', { exact: true })).toBeVisible();
+  await expect(page.getByText(prompt, { exact: true })).toBeVisible();
   await expect(page.getByTitle('Next Subtitle', { exact: true })).toBeDisabled();
 });
 
@@ -146,6 +154,7 @@ test('early answers stop at the solved line until Next Line', async ({ page }) =
 test('Watch and Karaoke retain normal playback and navigation after leaving a question', async ({ page }) => {
   await lesson(page);
   await quiz(page);
+  const prompt = await firstWeatherPrompt(page);
   await play(page);
   await page.getByRole('button', { name: 'karaoke', exact: true }).click();
   await at(page, 8);
@@ -157,7 +166,7 @@ test('Watch and Karaoke retain normal playback and navigation after leaving a qu
   await expect.poll(() => page.evaluate(() => window.tvPlayer.time)).toBe(12);
   await quiz(page);
   await expect.poll(() => state(page)).toBe(2);
-  await expect(page.getByText('____ falls', { exact: true })).toBeVisible();
+  await expect(page.getByText(prompt, { exact: true })).toBeVisible();
 });
 
 test('entering focus mode preserves the unanswered blank and only handles each keyboard answer once', async ({ page }) => {

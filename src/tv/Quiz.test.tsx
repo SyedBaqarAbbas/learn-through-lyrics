@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { practiceCues } from './practiceCues';
 import { Quiz } from './Quiz';
-import { finishQuestion, newRound, restoreRounds, revealAnswer, submit, type Answer, type TvProgress } from './round';
+import { finishQuestion, newRound, restoreRounds, revealAnswer, selectDifficulty, submit, type Answer, type TvProgress } from './round';
 
 beforeAll(() => { HTMLElement.prototype.scrollIntoView = vi.fn(); });
 afterAll(() => { Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView'); });
@@ -22,6 +22,18 @@ it.each(['clouds', 'clouds wind snow'])('offers only lesson words with rain and 
   const choices = screen.getAllByRole('button');
   expect(choices.map(button => button.textContent).sort()).toEqual(['rain', ...second.split(' ')].sort());
   for (const button of choices) expect(button).toBeEnabled();
+});
+
+it('keeps the same Type blanks and draft when a lower level is queued before submitting', () => {
+  const cues = lesson(['red to green in pink on black at', 'north east south west']);
+  const round = newRound('advanced');
+  const props = { cues, mode: 'typing' as const, index: 0, available: true, onReveal: vi.fn(), onAnswer: vi.fn() };
+  const view = render(<Quiz {...props} round={round}/>);
+  const prompt = screen.getByRole('heading').textContent;
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'bl' } });
+  view.rerender(<Quiz {...props} round={selectDifficulty(round, 'beginner')}/>);
+  expect(screen.getByRole('heading').textContent).toBe(prompt);
+  expect(screen.getByRole('textbox')).toHaveValue('bl');
 });
 
 it.each(['typing', 'multiple-choice'] as const)('masks copies through a saved %s attempt without adding blanks', mode => {

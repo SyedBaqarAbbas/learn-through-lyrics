@@ -19,7 +19,8 @@ interface QuizProps {
 
 export function Quiz({ index, cues, mode, round, retryWord, available, onReveal, onAnswer }: QuizProps) {
   const cue = cues[index];
-  const { blank, difficulty, seed } = round;
+  const { blank, seed } = round;
+  const difficulty = round.questionDifficulty ?? round.difficulty;
   const drill = round.drill?.active ? round.drill : undefined;
   const { rejected, solved } = drill ?? round;
   const [typed, setTyped] = useState('');

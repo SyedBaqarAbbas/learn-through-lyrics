@@ -13,7 +13,7 @@ export function preferredTargets(cue: PracticeCue, round: Round, seed: number) {
   // Keep the original generator for pre-upgrade attempts already in progress.
   if (round.targets || round.blank || round.rejected.length || round.solved) return round.targets;
   const words = cue.text.split(/\s+/).map(wordKey);
-  const count = getBlankCount(words.length, round.difficulty);
+  const count = getBlankCount(words.length, round.questionDifficulty ?? round.difficulty);
   if (count === words.length) return;
 
   const frequencies = new Map<string, number>();

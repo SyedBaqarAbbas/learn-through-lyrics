@@ -47,6 +47,8 @@ header img { width: 3.6vw }
 .dialog { justify-content: center; align-items: center; text-align: center }
 .lesson { gap: 2vh }
 .lesson h1 { font-size: 1.24rem; padding: 0 .7vw }
+.mode-note { text-align: center; font-size: .85rem }
+.lesson header .mode-note { max-width: 21vw }
 .lesson header button { padding: .5em .9em }
 .stage { display: flex; flex: 1; align-items: center; gap: 3vw; min-height: 0 }
 .stage section { flex: 1; min-width: 0 }
@@ -152,7 +154,7 @@ input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
 .review-message svg { color: var(--mint); width: 3vw; height: 3vw }
 .result-actions { justify-content: center; gap: 1.6vw; margin-top: .6vw }
 
-.restart-dialog { background: #1b1e35; color: white; padding: 3vw; border: 0; border-radius: 1.6vw; width: 50vw }
+.restart-dialog { background: #1b1e35; color: white; padding: 3vw; border: 0; border-radius: 1.6vw; width: 60vw }
 .restart-dialog::backdrop { background: #090916cc }
 .restart-dialog p { margin: 1em 0 1.6em }
 

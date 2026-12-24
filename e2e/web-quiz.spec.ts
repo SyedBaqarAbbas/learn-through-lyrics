@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mockTvPlayer } from './tvPlayer';
 
-async function lesson(page: Page, csv = '0,6,rain falls\n6,6,clouds gather\n12,6,winds blow') {
-  await mockTvPlayer(page);
+async function lesson(page: Page, csv = '0,6,rain falls\n6,6,clouds gather\n12,6,winds blow', autoReady = true) {
+  await mockTvPlayer(page, autoReady);
   await page.goto('/');
   await page.getByPlaceholder(/paste a public youtube video url/i).fill('https://www.youtube.com/watch?v=abcdefghijk');
   await page.getByRole('button', { name: /upload subtitles/i }).click();
@@ -32,21 +32,45 @@ test('entering Multiple Choice while Watch is playing holds the first unanswered
   await expect(page.getByTitle('Next Subtitle', { exact: true })).toBeDisabled();
 });
 
-test('a merged question survives a wrong answer, replay, and a jump past several lines', async ({ page }) => {
+test('two short subtitles stay separate and the first question is ready during player startup', async ({ page }) => {
+  await lesson(page, '12,0.2,Oh\n12.2,0.3,rain\n12.5,2,clouds', false);
+  await quiz(page);
+  await expect(page.getByText('Question 1 of 3', { exact: true })).toBeVisible();
+  await expect(option(page, 'Oh')).toBeEnabled();
+  await expect(page.getByText('Loading video…')).toBeVisible();
+  await page.getByRole('button', { name: /^typing$/i }).click();
+  const input = page.getByRole('textbox', { name: /type missing word/i });
+  await input.fill('O');
+  await page.evaluate(() => window.tvPlayer.ready());
+  await expect(input).toHaveValue('O');
+  await page.getByRole('button', { name: 'Play first line' }).click();
+  await expect.poll(() => page.evaluate(() => window.tvPlayer.time)).toBe(12);
+  await at(page, 13);
+  await expect.poll(() => state(page)).toBe(2);
+  await expect(input).toHaveValue('O');
+  await input.fill('Oh');
+  await input.press('Enter');
+  await expect.poll(() => state(page)).toBe(1);
+  await at(page, 12.25);
+  await expect(page.getByText('Question 2 of 3', { exact: true })).toBeVisible();
+});
+
+test('an individual short subtitle survives a wrong answer, replay, and a jump past several lines', async ({ page }) => {
   await lesson(page, '0,2,alpha beta\n2,4,gamma delta\n6,6,clouds\n12,6,sun');
   await quiz(page);
   await page.getByRole('combobox').selectOption('expert');
   await page.getByRole('button', { name: 'Restart quiz' }).click();
   await page.getByRole('button', { name: 'Confirm & Restart' }).click();
-  await expect(page.getByText('Blank 1 of 4', { exact: true })).toBeVisible();
+  await expect(page.getByText('Blank 1 of 2', { exact: true })).toBeVisible();
+  await expect(page.getByText('Question 1 of 4', { exact: true })).toBeVisible();
   await at(page, 2.5);
   await option(page, 'alpha').click();
   const wrong = page.getByRole('button', { name: /^[1-4] (?!beta$)/ }).first();
   await wrong.click();
-  await expect(page.getByText('Blank 2 of 4', { exact: true })).toBeVisible();
+  await expect(page.getByText('Blank 2 of 2', { exact: true })).toBeVisible();
   await at(page, 16);
   await expect.poll(() => state(page)).toBe(2);
-  await expect(page.getByText('Blank 2 of 4', { exact: true })).toBeVisible();
+  await expect(page.getByText('Blank 2 of 2', { exact: true })).toBeVisible();
   await expect(wrong).toBeDisabled();
   await expect(page.getByTitle('Previous Subtitle')).toBeDisabled();
   await expect(page.getByTitle('Next Subtitle', { exact: true })).toBeDisabled();
@@ -59,13 +83,17 @@ test('a merged question survives a wrong answer, replay, and a jump past several
   await page.keyboard.press('r');
   await expect.poll(() => state(page)).toBe(1);
   expect(await page.evaluate(() => window.tvPlayer.time)).toBe(0);
-  await at(page, 6);
+  await at(page, 2);
   await expect.poll(() => state(page)).toBe(2);
   await expect(wrong).toBeDisabled();
   await option(page, 'beta').click();
+  await expect.poll(() => state(page)).toBe(1);
+  await at(page, 2.05);
+  await expect(page.getByText('Question 2 of 4', { exact: true })).toBeVisible();
   await option(page, 'gamma').click();
-  await expect(page.getByText('Blank 4 of 4', { exact: true })).toBeVisible();
-  expect(await state(page)).toBe(2);
+  await expect(page.getByText('Blank 2 of 2', { exact: true })).toBeVisible();
+  await at(page, 6);
+  await expect.poll(() => state(page)).toBe(2);
   await option(page, 'delta').click();
   await expect.poll(() => state(page)).toBe(1);
   await at(page, 6.05);

@@ -159,10 +159,10 @@ test('a perfect starter followed by a bag correction offers review immediately a
   await expect(lesson).toContainText('Question 1 of 1');
   await choose('bag');
   await expect(lesson).toContainText('Review complete!');
-  await expect(lesson).toContainText('0 pending');
+  await expect(lesson).toContainText('0 words to review');
   await choose('Back to Home');
   await page.reload();
-  await expect(page.getByRole('button', { name: /Try a starter lesson/ })).toContainText('1 corrected · 0 pending');
+  await expect(page.getByRole('button', { name: /Try a starter lesson/ })).toContainText('1 corrected · 0 words to review');
   await page.getByRole('button', { name: 'Review again' }).click();
   await expect(bag).toBeVisible();
 });

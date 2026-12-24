@@ -47,6 +47,7 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
   const [corrected, setCorrected] = useState<{ cueId: string; firstChoice: string }[]>([]);
   const [reviewIds, setReviewIds] = useState<string[]>([]);
   const pending = result?.pending.length ?? 0;
+  const reviewCount = `${pending} ${pending === 1 ? 'word' : 'words'} to review`;
   const reviewLabel = pending ? `Review missed words (${pending})` : 'Review again';
   const questions = mode === 'review'
     ? allQuestions.filter(q => reviewIds.includes(q.cueId))
@@ -128,7 +129,7 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
         <span className="block font-bold text-indigo-200">Try a starter lesson{result && ' again'} · English</span>
         <span className="block text-sm text-slate-300">
           {result
-            ? `Starter complete · ${result.missed.length} corrected · ${pending} pending${result.missed.length && !pending ? ' · Reviewed' : ''}`
+            ? `Starter complete · ${result.missed.length} corrected · ${reviewCount}${result.missed.length && !pending ? ' · Reviewed' : ''}`
             : '2 questions · No audio or files needed'}
         </span>
       </button>
@@ -168,7 +169,7 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
                   {questions.length - corrected.length} of {questions.length} correct on the first try · {corrected.length} corrected
                 </p>
               )}
-              <p className="mb-3 text-indigo-200">{pending} pending</p>
+              <p className="mb-3 text-indigo-200">{reviewCount}</p>
               <ol className="space-y-3">
                 {questions.map(item => {
                   const correction = corrected.find(entry => entry.cueId === item.cueId);

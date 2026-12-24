@@ -71,6 +71,7 @@ test('web keyboard switches sources mid-quiz without losing the current question
   await button(page, 'Play first line').click();
   const rain = page.getByRole('button', { name: /^[1-4] rain$/ });
   await rain.click();
+  await page.getByRole('button', { name: 'Next Line', exact: true }).click();
   await page.evaluate(() => { window.tvPlayer.time = 9; });
   await expect(page.getByText('Question 2 of 2')).toBeVisible();
   await page.evaluate(() => window.tvPlayer.pauseVideo());

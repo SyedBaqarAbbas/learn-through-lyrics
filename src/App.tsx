@@ -289,8 +289,11 @@ export function App() {
   const pendingIndex = useMemo(() => mergedCues.findIndex(cue => !completedCueIds.has(cue.id)),
     [mergedCues, completedCueIds]);
   const pendingCue = mergedCues[pendingIndex];
-  const showPending = pendingCue && (textOnly || currentTimeMs >= pendingCue.startMs || exerciseLockedCueId === pendingCue.id);
-  // Keep the solved sentence visible until the next lyric actually starts.
+  // Next Line moves the lock explicitly, even if playback crosses a cue boundary.
+  const waitingForNext = mode === 'multiple-choice' && !textOnly && !!pendingCue
+    && exerciseLockedCueId === mergedCues[pendingIndex - 1]?.id;
+  const showPending = pendingCue && !waitingForNext && (textOnly || currentTimeMs >= pendingCue.startMs || exerciseLockedCueId === pendingCue.id);
+  // Typing follows the clock while Multiple Choice waits for navigation.
   const currentMergedCue = showPending ? pendingCue
     : mergedCues[pendingIndex < 0 ? mergedCues.length - 1 : pendingIndex - 1] ?? null;
   const transcriptIndex = textOnly && currentMergedCue ? currentMergedCue.index : activeCueIndex;
@@ -298,11 +301,13 @@ export function App() {
   const currentDifficulty = questionDifficulty ?? difficulty;
   const canAdvance = !!(pendingCue && currentMergedCue && completedCueIds.has(currentMergedCue.id));
 
+  // Keep playback and the question lock on the same line during feedback.
+  const exerciseCue = mode === 'multiple-choice' && canAdvance ? currentMergedCue : pendingCue;
   useEffect(() => {
-    if (exercise && showPending && exerciseLockedCueId !== pendingCue.id) {
-      setExerciseLockedCueId(pendingCue.id);
+    if (exercise && exerciseCue && exerciseCue === currentMergedCue && exerciseLockedCueId !== exerciseCue.id) {
+      setExerciseLockedCueId(exerciseCue.id);
     }
-  }, [exercise, showPending, exerciseLockedCueId, pendingCue, setExerciseLockedCueId]);
+  }, [exercise, exerciseCue, currentMergedCue, exerciseLockedCueId, setExerciseLockedCueId]);
 
   const typingInput = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
@@ -348,11 +353,11 @@ export function App() {
       const player = playerAdapterRef.current;
       if (!player) return;
       const timeMs = Math.round(player.getCurrentTime() * 1000);
-      const stopCue = pendingCue ?? reviewTarget.current;
+      const stopCue = exerciseCue ?? reviewTarget.current;
       if (exercise && stopCue) {
         const stopMs = Math.max(stopCue.startMs, stopCue.endMs - 50);
         if (timeMs >= stopMs) {
-          if (!pendingCue && performance.now() < repeatSeekDeadline.current) return;
+          if (!exerciseCue && performance.now() < repeatSeekDeadline.current) return;
           // Clamp before publishing the clock so the transcript cannot flash
           // the next lyric while YouTube acknowledges the pause.
           setCurrentTimeMs(stopMs);
@@ -384,7 +389,7 @@ export function App() {
     }, 100);
 
     return () => clearInterval(interval);
-  }, [view, playerState, exercise, pendingCue, repeatMode, changeRepeat, setCurrentTimeMs, setRepeatMode]);
+  }, [view, playerState, exercise, exerciseCue, repeatMode, changeRepeat, setCurrentTimeMs, setRepeatMode]);
 
   // Save every answer or pause, plus a periodic checkpoint during playback.
   // Reading the clock directly as an effect dependency would write at 10 Hz.
@@ -526,9 +531,8 @@ export function App() {
   const handleAnswerSubmit = (isCorrect: boolean) => {
     if (!currentMergedCue || currentMergedCue !== pendingCue || showRestartModal) return;
     recordAnswer(currentMergedCue.id, isCorrect);
-    // A correct early answer leaves uninterrupted playback alone. A late
-    // answer releases the automatic pause after the feedback has been shown.
-    if (!textOnly && isCorrect && playerState !== 'playing' && pendingIndex + 1 < mergedCues.length) {
+    // Only Typing resumes automatically after correct feedback.
+    if (mode === 'typing' && !textOnly && isCorrect && playerState !== 'playing' && pendingIndex + 1 < mergedCues.length) {
       window.clearTimeout(resumeTimer.current);
       resumeTimer.current = window.setTimeout(() => {
         playerAdapterRef.current?.play();

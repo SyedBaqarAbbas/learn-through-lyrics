@@ -1,22 +1,40 @@
 import { useId, useRef, useState } from 'react';
-import { lookupMeaning } from './glossary';
+import { lookupMeaning, normalizeTerm } from './glossary';
 
 // Only offer a dictionary link for one word, never a multi-word lyric.
 function singleWord(term: string) {
   if (typeof Intl.Segmenter !== 'function' || term.length > 64) return false;
-  const parts = [...new Intl.Segmenter(undefined, { granularity: 'word' }).segment(term)];
-  return parts.length === 1 && parts[0].isWordLike;
+  if (!/^\p{L}[\p{L}\p{M}]*(?:[-'’]\p{L}[\p{L}\p{M}]*)*$/u.test(term)) return false;
+  const segmenter = new Intl.Segmenter(undefined, { granularity: 'word' });
+  return term.split('-').every(part => {
+    const segments = [...segmenter.segment(part)];
+    return segments.length === 1 && segments[0].isWordLike;
+  });
 }
 
 export function WordMeaning({ word, className }: { word: string; className: string }) {
-  const [open, setOpen] = useState(false);
+  const [result, setResult] = useState<{ term: string; message: string; offerLink: boolean } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
-  const { term, meaning } = lookupMeaning(word);
+  const term = normalizeTerm(word);
   if (!term) return <span className={className}>{word}</span>;
+  const open = result?.term === term;
+
+  function showMeaning() {
+    try {
+      const meaning = lookupMeaning(term);
+      setResult({
+        term,
+        message: meaning ?? 'Meaning unavailable in the offline glossary.',
+        offerLink: !meaning && singleWord(term),
+      });
+    } catch {
+      setResult({ term, message: 'Word lookup failed. Close and try again.', offerLink: false });
+    }
+  }
 
   function close() {
-    setOpen(false);
+    setResult(null);
     trigger.current?.focus();
   }
 
@@ -24,13 +42,13 @@ export function WordMeaning({ word, className }: { word: string; className: stri
     <span
       onClick={event => event.stopPropagation()}
       onBlur={event => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+        if (!event.currentTarget.contains(event.relatedTarget)) setResult(null);
       }}
       onKeyDown={event => {
-        if (open && event.key === 'Escape') {
-          event.stopPropagation();
-          close();
-        }
+        if (!open) return;
+        // Keep player shortcuts from moving the line while reading a meaning.
+        event.stopPropagation();
+        if (event.key === 'Escape') close();
       }}
     >
       <button
@@ -40,18 +58,18 @@ export function WordMeaning({ word, className }: { word: string; className: stri
         aria-label={`Meaning of ${word}`}
         aria-expanded={open}
         title="Show word meaning"
-        onClick={() => setOpen(!open)}
+        onClick={open ? close : showMeaning}
       >
         {word}
       </button>
       {open && (
         <span className="inline-flex flex-wrap items-center gap-2 mx-2 rounded-lg bg-slate-950 px-3 py-2 text-sm font-normal tracking-normal text-slate-100">
-          <span id={id}>{meaning ?? 'Meaning unavailable in the offline glossary.'}</span>
+          <span id={id}>{result.message}</span>
           <button type="button" autoFocus aria-describedby={id} onClick={close}
             className="cursor-pointer text-indigo-300 underline">
             Close meaning
           </button>
-          {!meaning && singleWord(term) && (
+          {result.offerLink && (
             <a
               href={`https://en.wiktionary.org/wiki/${encodeURIComponent(term)}`}
               target="_blank"

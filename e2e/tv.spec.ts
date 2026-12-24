@@ -56,7 +56,9 @@ test('waits on a quiz line, allows retries and completes the offline lesson', as
   await expect(page.locator('.review h4')).toHaveText('train');
   await expect(page.locator('.review p')).toHaveText('We caught the last train to the sea.');
   await expect(page.locator('.review s')).toHaveText(wrong);
-  await expect(page.getByRole('button', { name: 'Practice again' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Retry 1 missed word' })).toBeFocused();
+  await press(page, 'ArrowRight');
+  await expect(page.getByRole('button', { name: 'Practice again · All 6 questions' })).toBeFocused();
   await press(page, 'Enter');
   await expect(choices.first()).toBeFocused();
 });
@@ -67,15 +69,28 @@ async function importLesson(page: Page, text: string) {
 }
 
 test('accepts an incoming project, reopens it from storage and removes it', async ({ page }) => {
+  const play = page.getByRole('button', { name: 'Play', exact: true });
+  const open = page.getByRole('button', { name: 'Open lesson', exact: true });
   await importLesson(page, 'Start,Duration,Text\n0,3,First line\n3,4,Second line');
+  await expect(play).toBeFocused();
   await press(page, 'ArrowRight', 'ArrowRight', 'Enter');
   await expect(page.getByText('Line 2 of 2')).toBeVisible();
   await page.reload();
   const lesson = page.getByRole('button', { name: /^My video.*Example.csv/ });
   await expect(lesson).toBeVisible();
-  await press(page, 'ArrowDown', 'Enter');
+  await expect(open).toBeFocused();
+  await press(page, 'ArrowDown');
+  await expect(lesson).toBeFocused();
+  await press(page, 'Enter');
   await expect(page.getByText('Line 2 of 2')).toBeVisible();
-  await press(page, 'Escape', 'ArrowDown', 'ArrowRight', 'Enter');
+  await expect(play).toBeFocused();
+  await press(page, 'Escape');
+  await expect(open).toBeFocused();
+  await press(page, 'ArrowDown');
+  await expect(lesson).toBeFocused();
+  await press(page, 'ArrowRight');
+  await expect(page.getByRole('button', { name: 'Remove My video', exact: true })).toBeFocused();
+  await press(page, 'Enter');
   await expect(page.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await press(page, 'ArrowRight', 'Enter');
   await expect(page.getByText(/to send a video/)).toBeVisible();
@@ -131,18 +146,32 @@ test('groups wrong guesses by word and scrolls the full review with the D-pad', 
     await finishClip(page);
   }
   const review = page.getByRole('region', { name: 'Missed words' });
-  await expect(review).toBeFocused();
+  const phrases = review.getByRole('button', { name: /Replay phrase/ });
+  await expect(phrases.first()).toBeFocused();
   await expect(review.getByRole('article')).toHaveCount(5);
   await expect(review.getByRole('article').first().locator('s')).toHaveText(['first guess', 'second guess']);
   await expect(page.locator('.result dd')).toHaveText(['38', '45%', '5 / 5', '6']);
   await expect(review.getByText('red', { exact: true }).first()).not.toBeInViewport();
-  await press(page, 'ArrowDown', 'ArrowDown', 'ArrowDown');
+  for (let i = 1; i < words.length; i++) {
+    await press(page, 'ArrowDown');
+    await expect(phrases.nth(i)).toBeFocused();
+  }
   await expect(review.getByText('red', { exact: true }).first()).toBeInViewport({ ratio: 1 });
+  await press(page, 'Enter');
+  await expect(page.getByRole('button', { name: 'Back to results' })).toBeFocused();
+  expect(await page.evaluate(() => window.tvPlayer.time)).toBe(24);
+  await finishClip(page);
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  await press(page, 'Escape');
+  await expect(phrases.last()).toBeFocused();
   await press(page, 'ArrowDown');
-  await expect(page.getByRole('button', { name: 'Practice again' })).toBeFocused();
-  await press(page, 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp');
+  await expect(page.getByRole('button', { name: 'Retry 5 missed words' })).toBeFocused();
+  for (let i = words.length - 1; i >= 0; i--) {
+    await press(page, 'ArrowUp');
+    await expect(phrases.nth(i)).toBeFocused();
+  }
   await expect(review.getByText('first guess')).toBeInViewport({ ratio: 1 });
-  await press(page, 'ArrowUp');
+  await press(page, 'ArrowUp', 'ArrowLeft', 'ArrowLeft');
   await expect(page.getByRole('button', { name: 'Watch', exact: true })).toBeFocused();
   await press(page, 'Enter');
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeFocused();

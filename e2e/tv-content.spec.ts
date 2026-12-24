@@ -105,7 +105,7 @@ test('720p remote opens meanings only in review and Back keeps the selected card
   }
 
   const review = page.getByRole('region', { name: 'Missed words' });
-  await expect(review).toBeFocused();
+  await expect(review.getByRole('button', { name: /^Replay phrase for quartz/ })).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(button(page, 'Meaning of quartz')).toBeFocused();
   await page.keyboard.press('Enter');
@@ -124,5 +124,9 @@ test('720p remote opens meanings only in review and Back keeps the selected card
   await expect(page.locator('.result dd')).toHaveText(['24', '50%', '3 / 3', '3']);
   await expect(review.getByRole('article')).toHaveCount(3);
   await page.keyboard.press('ArrowLeft');
-  await expect(review).toBeFocused();
+  await expect(review.getByRole('button', { name: /^Replay phrase for hello/ })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(review.getByRole('button', { name: /^Replay phrase for world/ })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(button(page, 'Retry 3 missed words')).toBeFocused();
 });

@@ -27,34 +27,8 @@ export function handleRemote(event: KeyboardEvent) {
   }
   if (!key.startsWith('Arrow')) return;
   event.preventDefault();
-  // Scroll a long review before moving focus to the header or actions.
-  if (active instanceof HTMLElement && active.hasAttribute('data-scroll')) {
-    if (key === 'ArrowRight') {
-      const top = active.getBoundingClientRect().top;
-      const buttons = Array.from(active.querySelectorAll<HTMLButtonElement>('button:enabled'));
-      (buttons.find(button => button.getBoundingClientRect().bottom > top) ?? buttons.at(-1))?.focus();
-      return;
-    }
-    const up = key === 'ArrowUp' && active.scrollTop > 0;
-    const down = key === 'ArrowDown' && active.scrollTop + active.clientHeight < active.scrollHeight - 1;
-    if (up || down) {
-      active.scrollTop += (up ? -1 : 1) * active.clientHeight * 0.7;
-      return;
-    }
-  }
-  // Enter a long review with Right. While inside, navigate individual cards.
-  const list = active?.parentElement?.closest<HTMLElement>('[data-scroll]');
-  if (list && key === 'ArrowLeft') {
-    list.focus({ preventScroll: true });
-    return;
-  }
-  const rows = Array.from(document.querySelectorAll<HTMLElement>('[data-row], [data-scroll]'))
-    .map(row => {
-      if (row.hasAttribute('data-scroll')) return row === list ? [] : [row];
-      const parent = row.closest('[data-scroll]');
-      if (parent && parent !== list) return [];
-      return Array.from(row.querySelectorAll<HTMLElement>('button:enabled, input:enabled'));
-    })
+  const rows = Array.from(document.querySelectorAll('[data-row]'))
+    .map(row => Array.from(row.querySelectorAll<HTMLElement>('button:enabled, input:enabled, [data-scroll]')))
     .map(row => row.filter(node => node.getAttribute('aria-disabled') !== 'true'))
     .filter(row => row.length > 0);
   const index = rows.findIndex(row => row.some(node => node === active));
@@ -67,11 +41,11 @@ export function handleRemote(event: KeyboardEvent) {
     row[row.indexOf(active) + (key === 'ArrowRight' ? 1 : -1)]?.focus();
     return;
   }
-  // An unbroken lyric can be taller than the exercise panel. Reveal the rest
-  // of the focused choice before moving to the next row.
-  const panel = active.closest<HTMLElement>('.exercise');
-  if (panel && panel.scrollHeight > panel.clientHeight && active.matches('.choices button')) {
-    const choice = active.getBoundingClientRect();
+  // Reveal the rest of a tall choice or review entry before leaving the row.
+  const article = active.closest<HTMLElement>('.review article');
+  const panel = active.closest<HTMLElement>('.exercise, .review');
+  if (panel && panel.scrollHeight > panel.clientHeight && (article || active.matches('.choices button'))) {
+    const choice = (article ?? active).getBoundingClientRect();
     const frame = panel.getBoundingClientRect();
     const down = key === 'ArrowDown';
     const remaining = down ? choice.bottom - frame.bottom : frame.top - choice.top;
@@ -91,7 +65,10 @@ export function handleRemote(event: KeyboardEvent) {
     const box = node.getBoundingClientRect();
     return box.left + box.width / 2;
   };
-  const x = center(active);
+  // Keep the route up to the lesson controls anchored at the right edge
+  // of the review actions, even when Replay moves left to fit Meaning.
+  const leavingReview = article && key === 'ArrowUp' && next[0].closest('header');
+  const x = center(leavingReview ? row[row.length - 1] : active);
   const distance = (node: HTMLElement) => Math.abs(center(node) - x);
   next.reduce((best, node) => distance(node) < distance(best) ? node : best).focus();
 }

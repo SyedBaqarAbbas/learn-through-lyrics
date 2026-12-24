@@ -60,7 +60,8 @@ test('rapid OK cannot submit another answer or restart a completed round', async
     await finishClip(page);
   }
   await expect(page.locator('.summary dd')).toHaveText(['20', '100%', '2 / 2', '0']);
-  await expect(button(page, 'Practice again')).toBeFocused();
+  await expect(page.getByRole('button', { name: /missed word|Replay phrase/ })).toHaveCount(0);
+  await expect(button(page, 'Practice again · All 2 questions')).toBeFocused();
   await page.keyboard.down('Enter');
   await page.keyboard.up('Enter');
   await expect(question(page)).toContainText('Question 1/2');

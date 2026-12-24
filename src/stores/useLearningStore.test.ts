@@ -74,6 +74,19 @@ describe('Learning Store (Zustand)', () => {
     expect(cueState.nextCue?.text).toBe('Cue 3');
   });
 
+  it('selects the new line when adjacent subtitles share a boundary', () => {
+    const store = useLearningStore.getState();
+    const track = dummyProject.tracks[0];
+    const cues = [track.cues[0], { ...track.cues[1], startMs: track.cues[0].endMs }];
+    store.setProject({ ...dummyProject, tracks: [{ ...track, cues }] });
+    store.setCurrentTimeMs(2999);
+    expect(store.getActiveCueState().currentCue?.id).toBe('c1');
+    store.setCurrentTimeMs(3000);
+    expect(store.getActiveCueState().currentCue?.id).toBe('c2');
+    store.setCurrentTimeMs(7000);
+    expect(store.getActiveCueState().currentCue?.id).toBe('c2');
+  });
+
   it('records score and completed exercises', () => {
     useLearningStore.getState().setProject(dummyProject);
 

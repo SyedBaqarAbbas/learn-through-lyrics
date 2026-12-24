@@ -182,7 +182,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
     while (low <= high) {
       const mid = Math.floor((low + high) / 2);
       const cue = cues[mid];
-      if (currentTimeMs >= cue.startMs && currentTimeMs <= cue.endMs) {
+      if (currentTimeMs >= cue.startMs && currentTimeMs < cue.endMs) {
         foundIndex = mid;
         break;
       } else if (currentTimeMs < cue.startMs) {

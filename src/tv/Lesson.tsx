@@ -7,7 +7,8 @@ import { practiceCues } from './practiceCues';
 import { WordHighlighter } from '../features/transcripts/WordHighlighter';
 import { usePlayback } from './usePlayback';
 import {
-  beginDrill, finishQuestion, isPractice, newRound, points, practiceTextFromWatch, questionIndex, restoreRounds, reviewTargets, submit, submitDrill,
+  beginDrill, finishQuestion, isPractice, newRound, points, practiceTextFromWatch, questionIndex,
+  restoreRounds, revealAnswer, reviewTargets, submit, submitDrill,
 } from './round';
 import type { ReviewTarget, Round, TvProgress } from './round';
 import { RestartDialog } from './RestartDialog';
@@ -276,6 +277,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
         <Quiz key={mode + ':' + cue.id + ':' + round.difficulty + ':' + drill?.index} mode={mode}
           index={index} cues={questions} round={round} available={textOnly || started}
           retryWord={review?.wordIndex}
+          onReveal={() => updateRound(revealAnswer(round))}
           onAnswer={answer => updateRound(drill ? submitDrill(round, answer) : submit(round, questions, index, answer))}/>
       : <section className="lyrics">
         <span className="eyebrow">{replay ? 'Replay phrase · Question ' + (index + 1)

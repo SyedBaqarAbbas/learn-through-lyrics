@@ -40,30 +40,61 @@
     const find = selector => document.querySelector(selector);
     const file = find('#file'), video = find('#video'), form = find('form');
     file.onchange = () => {
-      const project = /\.json$/i.test(file.value);
+      const project = /\.json$/i.test(file.files[0]?.name || '');
       find('#details').hidden = project;
       video.required = !project;
     };
+    // This standalone page checks the lesson before POST spends the link.
+    // The TV still validates the full export, including optional progress.
+    function hasStrings(value, ...keys) {
+      return keys.every(key => typeof value?.[key] === 'string');
+    }
+    function validTrack(track) {
+      return hasStrings(track, 'id', 'languageCode', 'languageName', 'filename')
+        && ['csv', 'srt', 'vtt', 'lrc'].includes(track.format)
+        && Array.isArray(track.cues) && track.cues.length > 0
+        && track.cues.every((cue, i, cues) =>
+          hasStrings(cue, 'id', 'text', 'normalizedText') && cue.text.trim()
+          && Number.isFinite(cue.index) && Number.isFinite(cue.startMs) && Number.isFinite(cue.endMs)
+          && cue.startMs >= 0 && cue.endMs > cue.startMs
+          && (i === 0 || cue.startMs >= cues[i - 1].startMs));
+    }
+    function validProject(text) {
+      let backup;
+      try { backup = JSON.parse(text); } catch { return false; }
+      const project = backup?.project;
+      return backup?.version === 1 && typeof backup.exportedAt === 'string'
+        && hasStrings(project, 'id', 'youtubeVideoId', 'youtubeUrl', 'createdAt', 'updatedAt')
+        && (project.title === undefined || typeof project.title === 'string')
+        && /^[a-zA-Z0-9_-]{11}$/.test(project.youtubeVideoId)
+        && Array.isArray(project.tracks) && project.tracks.length > 0
+        && project.tracks.every(validTrack);
+    }
     form.onsubmit = async event => {
       event.preventDefault();
       const selected = file.files[0];
       const status = find('[role=alert]');
       const button = find('button');
+      if (form.hidden || button.disabled) return;
       status.textContent = '';
       button.disabled = true;
       try {
         if (!selected.size || selected.size > 1024 * 1024) throw new Error('Choose a nonempty file up to 1 MB.');
+        const text = await selected.text();
+        if (/\.json$/i.test(selected.name) && !validProject(text)) {
+          throw new Error('Choose a valid JSON file from Download Project in LTL. You can retry here with the same link.');
+        }
         const response = await fetch(location.pathname, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ filename: selected.name, text: await selected.text(),
+          body: JSON.stringify({ filename: selected.name, text,
             title: find('#name').value.trim(), url: video.value.trim() })
         });
         if (!response.ok) throw new Error('Could not send. Scan a fresh code on your TV.');
         form.hidden = true;
-        find('h1').textContent = 'Sent to TV';
-        status.textContent = 'Check your TV to open the lesson.';
+        find('h1').textContent = 'Upload delivered';
+        status.textContent = 'Check your TV to see if the lesson is ready to save. If the TV rejects the file, correct it, select New code on the TV and scan again.';
       } catch (err) {
-        status.textContent = err.message;
+        status.textContent = err instanceof TypeError ? 'Could not confirm delivery. Check your TV. If the link has closed, select New code and scan again.' : err.message;
         button.disabled = false;
       }
     };

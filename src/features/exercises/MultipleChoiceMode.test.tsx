@@ -1,8 +1,9 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useLearningStore } from '../../stores/useLearningStore';
+import { parseCsv } from '../transcripts/subtitleParser';
 import { MultipleChoiceMode } from './MultipleChoiceMode';
-import { generateMultipleChoiceQuestion } from './exerciseGenerator';
+import { generateMultipleChoiceQuestion, prepareQuizCues } from './exerciseGenerator';
 
 describe('Multiple Choice Exercises', () => {
   const allCues = [
@@ -11,6 +12,25 @@ describe('Multiple Choice Exercises', () => {
   ];
 
   beforeEach(() => useLearningStore.getState().resetProgress());
+
+  it('accepts only the displayed number keys on a short Spanish track', () => {
+    const cues = prepareQuizCues(parseCsv('Start,Duration,Text\n0,6,Hola\n6,6,No\n12,6,Fin'), undefined, 'es');
+    expect(cues.map(cue => cue.startMs)).toEqual([0, 6000, 12000]);
+    const submit = vi.fn();
+    render(<MultipleChoiceMode currentCue={cues[0]} allCues={cues} languageCode="es"
+      difficulty="intermediate" seed={12345} score={0} totalAttempts={0} correctAnswers={0}
+      onAnswerSubmit={submit} onReplayLine={vi.fn()} />);
+
+    const buttons = screen.getAllByRole('button', { name: /^\d/ });
+    expect(buttons.map(button => button.textContent?.slice(1).trim()).sort()).toEqual(['Fin', 'Hola', 'No']);
+    fireEvent.keyDown(window, { key: '4' });
+    expect(submit).not.toHaveBeenCalled();
+    for (const word of ['No', 'Fin', 'Hola']) {
+      const button = screen.getByRole('button', { name: new RegExp(word + '$') });
+      fireEvent.keyDown(window, { key: String(buttons.indexOf(button) + 1) });
+    }
+    expect(submit.mock.calls).toEqual([[false], [false], [true]]);
+  });
 
   it('retains partial blanks and rejected options when a question remounts', () => {
     const question = <MultipleChoiceMode
@@ -58,7 +78,7 @@ describe('Multiple Choice Exercises', () => {
     );
 
     expect(screen.getByText(/intermediate/i)).toBeInTheDocument();
-    // Always 4 option buttons (1, 2, 3, 4)
+    // This lesson has enough vocabulary for four choices.
     expect(screen.getByText('1')).toBeInTheDocument();
     expect(screen.getByText('4')).toBeInTheDocument();
   });
@@ -114,7 +134,7 @@ describe('Multiple Choice Exercises', () => {
     expect(screen.getByText(/try another choice or listen to the line again/i)).toBeInTheDocument();
   });
 
-  it('always provides exactly 4 options across all difficulty levels', () => {
+  it('provides 4 options across difficulties when enough words are available', () => {
     const qBeginner = generateMultipleChoiceQuestion(allCues[0], allCues, 'beginner', 12345);
     expect(qBeginner?.items[0].options).toHaveLength(4);
 

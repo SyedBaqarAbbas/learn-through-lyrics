@@ -19,6 +19,30 @@ async function checkHome(page: Page) {
 }
 
 for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 667 }]) {
+  test(`Keyboard starter returns to song search at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    const start = page.getByRole('button', { name: /Try a starter lesson/ });
+    await expect(start).toBeInViewport();
+    await expect(page.getByRole('searchbox')).toBeInViewport();
+    await start.press('Enter');
+    const lesson = page.getByRole('dialog', { name: 'The Last Train' });
+    await expect(lesson).toContainText('Question 1 of 2');
+    await lesson.getByRole('button', { name: 'train' }).press('Enter');
+    await expect(lesson).toContainText('Question 2 of 2');
+    await lesson.getByRole('button', { name: 'sky' }).press('Enter');
+    await expect(lesson.getByText('Starter complete!')).toBeInViewport();
+    await lesson.getByRole('button', { name: 'Choose a song' }).press('Enter');
+    await expect(lesson).toBeHidden();
+    await expect(start).toBeFocused();
+    await expect(page.getByRole('searchbox')).toBeInViewport();
+    await expect(page.getByRole('heading', { name: 'Recent lessons' })).toHaveCount(0);
+    await start.press('Enter');
+    await expect(lesson).toContainText('Question 1 of 2');
+    await page.keyboard.press('Escape');
+    await expect(lesson).toBeHidden();
+  });
+
   test(`Home keeps song search ahead of legal and backup details at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await mockTvPlayer(page);
@@ -48,6 +72,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 667 
     await expect(page.getByText('Synchronized Subtitles')).toBeVisible();
     await page.getByRole('button', { name: 'Home' }).press('Enter');
     await expect(page.getByRole('heading', { name: 'Recent lessons' })).toBeInViewport();
+    await expect(page.getByRole('button', { name: /Try a starter lesson/ })).toHaveCount(0);
     await expect(page.getByText('2 lines', { exact: true })).toBeVisible();
     await expect(page.getByText('Synced lyrics', { exact: true })).toBeVisible();
     await checkHome(page);

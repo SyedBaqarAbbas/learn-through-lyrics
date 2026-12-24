@@ -210,7 +210,8 @@ export function App() {
     }
     setIsCopyrightModalOpen(false);
     setNoVideo(false);
-    setPracticeWithoutAudio(false);
+    // Import and Cancel stay in the same lesson until we return Home.
+    if (view === 'home') setPracticeWithoutAudio(false);
     setPlayerError(null);
   }, [view]);
 
@@ -234,6 +235,7 @@ export function App() {
     await saveProject(newProject);
     setPlayerError(null);
     openLesson(newProject);
+    if (practiceWithoutAudio) setMode('multiple-choice');
     setView('workspace');
   };
 
@@ -847,10 +849,12 @@ export function App() {
         {/* VIEW 2: IMPORT SUBTITLES */}
         {view === 'import' && pendingVideo && !playerError && (
           <div className="py-6 space-y-6 max-w-3xl mx-auto">
-            <div className="max-w-md mx-auto space-y-2 text-center">
-              <p>Play the video to check it works before importing subtitles.</p>
-              <YouTubePlayer ref={previewPlayerRef} videoId={pendingVideo.youtubeVideoId} onError={setPlayerError} />
-            </div>
+            {!practiceWithoutAudio && (
+              <div className="max-w-md mx-auto space-y-2 text-center">
+                <p>Play the video to check it works before importing subtitles.</p>
+                <YouTubePlayer ref={previewPlayerRef} videoId={pendingVideo.youtubeVideoId} onError={setPlayerError} />
+              </div>
+            )}
             <SubtitleImportPanel
               youtubeUrl={pendingVideo.youtubeUrl}
               getRecordingDurationMs={() => playerDurationMs(previewPlayerRef.current) ?? pendingVideo.durationMs}

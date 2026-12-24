@@ -437,7 +437,8 @@ test.each([
   });
   render(<App/>);
   expect(await screen.findByRole('button', { name: /^Continue/ })).toHaveTextContent(expected);
-  expect(screen.getAllByText(/Review · Missed word 1 of 1/)).toHaveLength(expected === 'done.csv' ? 2 : 1);
+  const reviewStatus = 'Typed review · Missed word 1 of 1 · 1 to review';
+  expect(screen.getAllByText(reviewStatus)).toHaveLength(expected === 'done.csv' ? 2 : 1);
 });
 
 test.each(['Open lesson', 'Continue'])('TV Back restores Add lesson beside %s for an immediate retry', async primary => {

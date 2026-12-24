@@ -195,7 +195,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
         {remaining > 0 && (
           <button onClick={() => setReview({ completed: reviewed, active: true })}
             className="px-6 py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold cursor-pointer">
-            Retry missed words
+            Type missed words
           </button>
         )}
       </div>

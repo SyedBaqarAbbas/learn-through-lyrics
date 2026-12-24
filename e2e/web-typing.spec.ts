@@ -183,7 +183,7 @@ test('desktop review shows the first missed sentence and focused answer below th
   await restartAtLevel(page, 'expert');
   for (const answer of ['hail', 'rain', 'fell', 'falls']) await typeAnswer(page, answer);
 
-  const retry = page.getByRole('button', { name: 'Retry missed words' });
+  const retry = page.getByRole('button', { name: 'Type missed words' });
   await retry.evaluate(el => el.scrollIntoView({ block: 'center' }));
   await expect(retry).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
@@ -259,14 +259,14 @@ test('Continue resumes the latest review then returns to the older unfinished qu
   await importTyping(page, '0,6,rain falls outside', 'garden.csv', 'lmnopqrstuv');
   await restartAtLevel(page, 'expert');
   for (const answer of ['hail', 'rain', 'fell', 'falls', 'inside', 'outside']) await typeAnswer(page, answer);
-  await button('Retry missed words').click();
+  await button('Type missed words').click();
   await typeAnswer(page, 'rain');
   await typeAnswer(page, 'falls');
   await button('Home').click();
   await expect(resume).toContainText('garden.csv');
   await page.reload();
 
-  const status = 'Typing · Review · Missed word 3 of 3 · 1 to review';
+  const status = 'Typed review · Missed word 3 of 3 · 1 to review';
   await expect(resume).toContainText('garden.csv');
   await expect(resume).toContainText(status);
   await expect(page.getByText(status, { exact: true }).filter({ visible: true })).toHaveCount(2);
@@ -287,12 +287,12 @@ test('missed words resume after reload and stay separate across attempts', async
   const finished = page.getByText('Typing · Complete · 1 of 1 · 0 to review');
 
   for (const answer of ['hail', 'snow', 'rain', 'fell', 'falls']) await typeAnswer(page, answer);
-  await button('Retry missed words').click();
+  await button('Type missed words').click();
   await typeAnswer(page, 'rain');
   await typeAnswer(page, 'wrong');
   await expect(page.getByText('Try again.')).toBeVisible();
   await button('Home').click();
-  await expect(page.getByText('Typing · Review · Missed word 2 of 2 · 1 to review').filter({ visible: true })).toHaveCount(2);
+  await expect(page.getByText('Typed review · Missed word 2 of 2 · 1 to review').filter({ visible: true })).toHaveCount(2);
   await page.reload();
   await button(/^Open weather.csv/).click();
   await expect(page.getByRole('heading', { name: 'Missed word 2 of 2', exact: true })).toBeVisible();
@@ -309,12 +309,12 @@ test('missed words resume after reload and stay separate across attempts', async
   await button(/^typing$/i).click();
   await restartAtLevel(page, 'expert');
   for (const answer of ['rain', 'fell', 'falls']) await typeAnswer(page, answer);
-  await button('Retry missed words').click();
+  await button('Type missed words').click();
   await expect(page.getByRole('heading', { name: 'Missed word 1 of 1', exact: true })).toBeVisible();
   await typeAnswer(page, 'fell');
   await page.reload();
   await expect(finished).toBeVisible();
-  await expect(page.getByText('Typing · Review · Missed word 1 of 1 · 1 to review').filter({ visible: true })).toHaveCount(2);
+  await expect(page.getByText('Typed review · Missed word 1 of 1 · 1 to review').filter({ visible: true })).toHaveCount(2);
   await expect(button(/^Continue/)).toContainText('Attempt 2');
   await button(/^Open weather.csv.*Attempt 2/).click();
   await typeAnswer(page, 'falls');
@@ -497,7 +497,7 @@ test('mixed-script review hides both copies of a missed word beside unspaced tex
   await restartAtLevel(page, 'expert');
   await expect(page.getByText('Blank 1 of 4')).toBeVisible();
   for (const answer of ['今天', 'table', 'desk', '明天', 'desk']) await typeAnswer(page, answer);
-  await page.getByRole('button', { name: 'Retry missed words' }).click();
+  await page.getByRole('button', { name: 'Type missed words' }).click();
   await expect(page.getByText('今天____，明天____！', { exact: true })).toBeVisible();
   await typeAnswer(page, 'desk');
   await expect(page.getByRole('heading', { name: 'Review complete!' })).toBeVisible();
@@ -545,6 +545,6 @@ for (const attempt of ['resumed mixed', 'typing only']) {
     await expect(score).toHaveText('Final Score38');
     await expect(score).toBeInViewport({ ratio: 1 });
     await expect(page.getByText('80%', { exact: true })).toBeInViewport({ ratio: 1 });
-    await expect(page.getByRole('button', { name: 'Retry missed words' })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('button', { name: 'Type missed words' })).toBeInViewport({ ratio: 1 });
   });
 }

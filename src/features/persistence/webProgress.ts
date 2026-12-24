@@ -166,7 +166,7 @@ export function webExercise(project: VideoProject, saved: SavedProjectProgress) 
   if (review?.active && remaining > 0) {
     return {
       unfinished: true,
-      text: `${mode} · Review · Missed word ${review.completed + 1} of ${misses} · ${remaining} to review`,
+      text: `Typed review · Missed word ${review.completed + 1} of ${misses} · ${remaining} to review`,
     };
   }
   return exerciseStatus(mode, index, total, partial?.activeBlankIndex ?? 0, remaining);

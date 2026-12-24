@@ -458,8 +458,38 @@ it.each(['typing', 'multiple choice'])('focuses the result after finishing in %s
     expect(vi.mocked(HTMLElement.prototype.scrollIntoView).mock.contexts.at(-1)).toBe(heading);
     expect(screen.getByText('Final Score').parentElement).toHaveTextContent('38');
     expect(screen.getByText('80%')).toBeVisible();
-    expect(button('Retry missed words')).toBeEnabled();
+    expect(button('Type missed words')).toBeEnabled();
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it('resumes a typed review after finishing mixed practice in Multiple Choice', async () => {
+  await renderLesson(0, ['bench', 'hammer', 'tools', 'near']);
+  const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+  const typeAnswer = (value: string, action: string) => {
+    fireEvent.change(screen.getByRole('textbox', { name: /type missing word/i }), { target: { value } });
+    click(action);
+  };
+  click('No video');
+  click(/^typing$/i);
+  for (const answer of ['wrong', 'bench', 'wrong', 'hammer', 'tools']) typeAnswer(answer, 'Submit');
+  click(/^multiple choice$/i);
+  click(/^\d\s*near$/i);
+  expect(screen.getByText('Mixed practice · Multiple Choice and Typing')).toBeVisible();
+  click('Type missed words');
+  typeAnswer('bench', 'Check answer');
+
+  const project = useLearningStore.getState().project!;
+  const saved = structuredClone(captureProgress()!);
+  cleanup();
+  expect(webExercise(project, saved)).toEqual({
+    unfinished: true, text: 'Typed review · Missed word 2 of 2 · 1 to review',
+  });
+  openLesson(project, saved);
+  await act(async () => { render(<App />); });
+  expect(screen.getByRole('button', { name: /^multiple choice$/i })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('heading', { name: 'Missed word 2 of 2' })).toBeVisible();
+  typeAnswer('hammer', 'Check answer');
+  expect(screen.getByText('Review complete!')).toBeVisible();
 });

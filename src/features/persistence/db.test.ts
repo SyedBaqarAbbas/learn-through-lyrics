@@ -247,7 +247,7 @@ describe('Project Persistence & JSON Export/Import', () => {
     store.setReview({ completed: 1, active: true });
     const backup = importProjectFromJson(exportProjectToJson(project, captureProgress()));
     expect(webExercise(project, backup.progress!)).toEqual({
-      unfinished: true, text: 'Typing · Review · Missed word 2 of 2 · 1 to review',
+      unfinished: true, text: 'Typed review · Missed word 2 of 2 · 1 to review',
     });
     openLesson(project, backup.progress);
     expect(useLearningStore.getState().review).toEqual({ completed: 1, active: true });
@@ -394,7 +394,7 @@ describe('Project Persistence & JSON Export/Import', () => {
       ],
     };
     expect(webExercise(project, saved)).toEqual({
-      unfinished: true, text: 'Typing · Review · Missed word 2 of 2 · 1 to review',
+      unfinished: true, text: 'Typed review · Missed word 2 of 2 · 1 to review',
     });
     openLesson(project, saved);
     expect(captureProgress()).toMatchObject({

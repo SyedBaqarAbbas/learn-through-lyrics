@@ -30,7 +30,7 @@ describe('GameCompletionSummary Component', () => {
     expect(screen.getByText('All submissions correct')).toBeVisible();
     expect(screen.getByText('100%')).toBeInTheDocument();
     expect(screen.queryByText(/listen|flawless|first attempt/i)).toBeNull();
-    expect(screen.queryByRole('button', { name: /Retry missed|Replay phrase/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Type missed|Replay phrase/ })).toBeNull();
   });
 
   it.each(['assisted', 'revealed'] as const)('describes %s typing independently of accuracy', kind => {
@@ -140,7 +140,7 @@ describe('GameCompletionSummary Component', () => {
     render(<GameCompletionSummary totalCues={1} onRestartGame={vi.fn()} />);
     const focus = vi.spyOn(HTMLInputElement.prototype, 'focus');
     try {
-      fireEvent.click(screen.getByText('Retry missed words'));
+      fireEvent.click(screen.getByText('Type missed words'));
       expect(screen.getByRole('textbox', { name: 'Type missing word' })).toHaveFocus();
       expect(focus).toHaveBeenCalledWith({ preventScroll: true });
     } finally {
@@ -163,7 +163,7 @@ describe('GameCompletionSummary Component', () => {
   ])('masks the saved answer %s in %s without losing its surroundings', (targetWord, cueText, expected) => {
     useLearningStore.getState().recordMistake(targetWord, cueText, 'wrong');
     render(<GameCompletionSummary totalCues={1} onRestartGame={vi.fn()} />);
-    fireEvent.click(screen.getByText('Retry missed words'));
+    fireEvent.click(screen.getByText('Type missed words'));
     expect(screen.getByText(expected, { normalizer: text => text })).toBeVisible();
   });
 
@@ -199,7 +199,7 @@ describe('GameCompletionSummary Component', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Replay phrase for ' + word }));
       expect(replay).toHaveBeenLastCalledWith(cues[index]);
     }
-    fireEvent.click(screen.getByText('Retry missed words'));
+    fireEvent.click(screen.getByText('Type missed words'));
     expect(view.container).not.toHaveTextContent(/rain/i);
     function answer(value: string) {
       fireEvent.change(screen.getByLabelText('Type missing word'), { target: { value } });
@@ -224,7 +224,7 @@ describe('GameCompletionSummary Component', () => {
     const [pending, corrected] = screen.getAllByRole('article');
     expect(pending).toHaveTextContent(/gather.*Needs practice/);
     expect(corrected).toHaveTextContent(/rain.*Reviewed/);
-    fireEvent.click(screen.getByText('Retry missed words'));
+    fireEvent.click(screen.getByText('Type missed words'));
     expect(screen.getByText('clouds ____')).toBeVisible();
     answer('gather');
     expect(screen.getByText('Review complete!')).toBeVisible();
@@ -234,7 +234,7 @@ describe('GameCompletionSummary Component', () => {
     openLesson(project, structuredClone(captureProgress()));
     render(summary);
     expect(screen.getByText('Review complete!')).toBeVisible();
-    expect(screen.queryByText('Retry missed words')).toBeNull();
+    expect(screen.queryByText('Type missed words')).toBeNull();
     expect(screen.getByText('22')).toBeVisible();
     expect(screen.getByText('3 incorrect attempts')).toBeVisible();
     expect(screen.getByText(/3 of 7 answers correct/)).toBeVisible();

@@ -154,6 +154,7 @@ export const progressSchema = z.object({
   partialAnswer: z.object({
     cueId: z.string(),
     activeBlankIndex: z.int().nonnegative(),
+    draft: z.string().optional().catch(undefined),
     typingAttempts: z.int().nonnegative().optional(),
     spellingMiss: z.object({ count: z.int().positive(), index: z.int().nonnegative(), shown: z.boolean() }).optional(),
     hinted: z.boolean().optional(),

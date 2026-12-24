@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import type { SubtitleCue } from '../../types/transcript';
 import { useLearningStore, type DifficultyLevel } from '../../stores/useLearningStore';
 import { QuizStart } from './QuizStart';
@@ -68,7 +68,6 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   onRestartGame,
   onSwitchMode,
 }) => {
-  const [typedInput, setTypedInput] = useState('');
   const localInputRef = useRef<HTMLInputElement>(null);
   const inputRef = externalInputRef ?? localInputRef;
   const formRef = useRef<HTMLFormElement>(null);
@@ -85,6 +84,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   const partial = partialAnswer && partialAnswer.cueId === currentCue?.id && question?.items[partialAnswer.activeBlankIndex]
     ? partialAnswer : null;
   const activeBlankIndex = partial?.activeBlankIndex ?? 0;
+  const typedInput = isAnswered ? '' : partial?.draft ?? '';
   const attempts = partial?.typingAttempts ?? 0;
   const revealed = partial?.revealed;
   const activeItem = question?.items[activeBlankIndex];
@@ -100,7 +100,6 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   }, [showHint, currentCue, activeItem, activeBlankIndex, partial]);
 
   useEffect(() => {
-    setTypedInput('');
     if (!isAnswered) inputRef.current?.focus();
   }, [currentCue?.id, difficulty, activeBlankIndex, isAnswered, inputRef]);
 
@@ -266,7 +265,10 @@ export const TypingMode: React.FC<TypingModeProps> = ({
             autoCapitalize="none"
             spellCheck={false}
             value={typedInput}
-            onChange={(e) => setTypedInput(e.target.value)}
+            onChange={e => useLearningStore.getState().setPartialAnswer({
+              ...(partial ?? { cueId: currentCue.id, activeBlankIndex, disabledOptions: [] }),
+              draft: e.target.value,
+            })}
             disabled={isAnswered}
             placeholder="Type your answer here"
             className="min-w-0 flex-1 bg-transparent px-2 py-2 text-base sm:text-lg font-medium text-slate-100 placeholder-slate-500 focus:outline-none"
@@ -296,7 +298,8 @@ export const TypingMode: React.FC<TypingModeProps> = ({
                 {attempts > 0 && (
                   <span className="inline-flex items-center gap-2 text-rose-300">
                     <AlertCircleIcon className="w-4 h-4 shrink-0" />
-                    That doesn’t match the original line. Try again.
+                    <span>Previous submission</span>
+                    <span>That doesn’t match the original line. Try again.</span>
                   </span>
                 )}
                 {hintLetter && spellingMiss?.shown && (
@@ -335,8 +338,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  setTypedInput('');
-                  useLearningStore.getState().setPartialAnswer({ ...partial, revealed: true });
+                  useLearningStore.getState().setPartialAnswer({ ...partial, draft: undefined, revealed: true });
                   inputRef.current?.focus();
                 }}
                 className="text-xs text-indigo-400 hover:text-indigo-300 underline cursor-pointer"

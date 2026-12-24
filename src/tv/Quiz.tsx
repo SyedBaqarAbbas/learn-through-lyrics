@@ -14,19 +14,25 @@ interface QuizProps {
   retryWord?: number;
   available: boolean;
   dialogOpen?: boolean;
+  onEdit?: (draft: string, hinted: boolean) => void;
   onAssist?: () => void;
   onReveal: () => void;
   onAnswer: (answer: Answer) => void;
 }
 
-export function Quiz({ index, cues, mode, round, retryWord, available, dialogOpen, onAssist, onReveal, onAnswer }: QuizProps) {
+export function Quiz({ index, cues, mode, round, retryWord, available, dialogOpen, onEdit, onAssist, onReveal, onAnswer }: QuizProps) {
   const cue = cues[index];
   const { blank, seed } = round;
   const difficulty = round.questionDifficulty ?? round.difficulty;
   const drill = round.drill?.active ? round.drill : undefined;
   const { rejected, solved } = drill ?? round;
-  const [typed, setTyped] = useState('');
-  const [hint, setHint] = useState(!!round.hinted);
+  const [typed, setTyped] = useState((drill ?? round).draft ?? '');
+  const [hint, setHint] = useState(!!(drill ?? round).hinted);
+  function edit(draft: string, hinted = hint) {
+    setTyped(draft);
+    setHint(hinted);
+    onEdit?.(draft, hinted);
+  }
   const [bank, setBank] = useState(false);
   const reveal = mode === 'typing' && revealStatus(round);
   const revealed = reveal === 'revealed';
@@ -58,7 +64,7 @@ export function Quiz({ index, cues, mode, round, retryWord, available, dialogOpe
     if (!available || solved) return;
     const target = input.current || panel.current?.querySelector<HTMLButtonElement>('button:enabled');
     target?.focus();
-    if (rejected.length) input.current?.select();
+    if (input.current && rejected.includes(input.current.value.trim())) input.current.select();
     const revealGap = () => {
       gap.current?.scrollIntoView({ block: 'nearest' });
       if (bank) panel.current?.querySelector(':focus')?.scrollIntoView({ block: 'nearest' });
@@ -103,7 +109,8 @@ export function Quiz({ index, cues, mode, round, retryWord, available, dialogOpe
     </h2>
     <span role="status" className="eyebrow">
       {!available ? 'Waiting for playback' : solved ? 'Correct!' : revealed ? 'Retype the word'
-        : rejected.length ? 'Try again' : 'Fill the gap'}
+        : !rejected.length ? 'Fill the gap'
+        : mode === 'typing' && typed.trim() !== rejected.at(-1) ? 'Previous answer incorrect · Try again' : 'Try again'}
     </span>
     {mode === 'multiple-choice' ? [0, 2].map(start =>
       <div className="choices" key={start} data-row>
@@ -117,19 +124,19 @@ export function Quiz({ index, cues, mode, round, retryWord, available, dialogOpe
       {Array.from({ length: Math.ceil(letters.length / 6) }, (_, row) =>
         <div key={row} data-row className="letters">
           {letters.slice(row * 6, row * 6 + 6).map(letter =>
-            <button key={letter} disabled={disabled} onClick={() => setTyped(value => value + letter)}>{letter}</button>)}
+            <button key={letter} disabled={disabled} onClick={() => edit(typed + letter)}>{letter}</button>)}
         </div>)}
       <div data-row>
-        <button disabled={disabled} onClick={() => setTyped(value => [...value].slice(0, -1).join(''))}>Delete</button>
+        <button disabled={disabled} onClick={() => edit([...typed].slice(0, -1).join(''))}>Delete</button>
         <button disabled={disabled} type="submit" onClick={() => answer(typed)}>Check</button>
         <button disabled={disabled} onClick={() => setBank(false)}>Keyboard</button>
       </div>
     </div> : <form data-row onSubmit={e => { e.preventDefault(); answer(typed); }}>
       <input ref={input} placeholder="Missing word" value={typed} autoComplete="off" disabled={!available || solved}
-        onChange={e => setTyped(e.target.value)} enterKeyHint="done" />
+        onChange={e => edit(e.target.value)} enterKeyHint="done" />
       <button disabled={!available || solved} type="submit">Check</button>
       <button disabled={!available || solved || hint || revealed} type="button"
-        onClick={() => { setHint(true); input.current?.focus(); }}>Hint</button>
+        onClick={() => { edit(typed, true); input.current?.focus(); }}>Hint</button>
       {reveal === 'available' && <button type="button" disabled={!available}
         onClick={() => {
           setTyped('');

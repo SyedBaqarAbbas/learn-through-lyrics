@@ -24,6 +24,7 @@ export interface Round {
   questionDifficulty?: DifficultyLevel;
   seed: number;
   webLanguage?: string;
+  draft?: string;
   hinted?: boolean;
   activeId?: string;
   blank: number;
@@ -39,6 +40,7 @@ export interface Round {
   // The completed round remains the source of truth for points and guesses.
   drill?: {
     index: number; total: number; active: boolean; rejected: string[];
+    draft?: string; hinted?: boolean;
     solved: boolean; textOnly: boolean; revealed?: boolean;
   };
   score?: number;
@@ -154,11 +156,11 @@ export function revealStatus(round: Round) {
 
 export function revealAnswer(round: Round): Round {
   if (revealStatus(round) !== 'available') return round;
-  if (round.drill?.active) return { ...round, drill: { ...round.drill, revealed: true } };
+  if (round.drill?.active) return { ...round, drill: { ...round.drill, draft: undefined, revealed: true } };
   const mistakes = round.mistakes.slice();
   const last = mistakes.length - 1;
   mistakes[last] = { ...mistakes[last], revealed: true };
-  return { ...round, mistakes };
+  return { ...round, draft: undefined, mistakes };
 }
 
 export interface Answer {
@@ -174,6 +176,7 @@ export function submitDrill(round: Round, { value, correct }: Answer): Round {
   const { drill } = round;
   if (!drill?.active || drill.solved || !value.trim() || drill.rejected.includes(value)) return round;
   return { ...round, drill: { ...drill, solved: correct,
+    draft: correct ? undefined : drill.draft, hinted: correct ? false : drill.hinted,
     rejected: correct ? [] : [...drill.rejected, value] } };
 }
 
@@ -185,7 +188,7 @@ export function submit(round: Round, cues: SubtitleCue[], index: number, answer:
   const next = { ...round, targets: answer.targets, activeId: cue.id, totalAttempts: round.totalAttempts + 1,
     score: scoreAfterSubmission(points(round), correct, last) };
   if (correct) {
-    return { ...next, previousTarget: target, hinted: false, correctAnswers: round.correctAnswers + 1, rejected: [],
+    return { ...next, previousTarget: target, draft: undefined, hinted: false, correctAnswers: round.correctAnswers + 1, rejected: [],
       blank: last ? round.blank : round.blank + 1, solved: last };
   }
   const rejected = [...round.rejected, value];

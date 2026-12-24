@@ -1,6 +1,8 @@
 package dev.learningthroughlyrics.tv;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.KeyEvent;
@@ -18,7 +20,9 @@ import java.util.Collections;
 
 public final class TvActivity extends Activity {
     private static final String ORIGIN = "https://dev.learningthroughlyrics.tv";
+    private static final String PAGE = ORIGIN + "/tv.html";
     private WebView web;
+    private AudioPicker audioPicker;
     private WebMessagePort port;
     private Transfer transfer;
     private boolean receiving;
@@ -79,10 +83,20 @@ public final class TvActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setTextZoom(100);
+        audioPicker = new AudioPicker(this, PAGE);
+        web.setWebChromeClient(audioPicker);
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                audioPicker.disconnect();
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
-                if (url.equals(ORIGIN + "/tv.html")) connectPage();
+                if (PAGE.equals(url)) {
+                    audioPicker.connect(view);
+                    connectPage();
+                }
             }
 
             @Override
@@ -117,7 +131,13 @@ public final class TvActivity extends Activity {
         });
         setContentView(web);
         web.requestFocus();
-        web.loadUrl(ORIGIN + "/tv.html");
+        web.loadUrl(PAGE);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == AudioPicker.REQUEST) audioPicker.result(resultCode, data);
     }
 
     @Override
@@ -166,6 +186,7 @@ public final class TvActivity extends Activity {
     @Override
     protected void onDestroy() {
         setContentView(new android.view.View(this));
+        audioPicker.disconnect();
         if (port != null) port.close();
         web.destroy();
         super.onDestroy();

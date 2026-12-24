@@ -16,6 +16,12 @@ Choose **Open lesson** under **The Last Train**, then press OK on **Play**. This
 - To change difficulty, select the current level in the controls. After your first attempt, the app asks before starting over. Cancel or Back keeps your round.
 - If a video fails, select **Retry** or explicitly choose **Text only** to continue without audio. Text-only results are labeled. Choosing **Practice again** on the results screen retries playback.
 
+## Listen without video
+
+In a video lesson, choose **Audio only** and select a recording on your device with the same timing as the video. Your TV needs a file picker that can open audio. The app unloads the video and keeps your place, speed and exercise progress. Choose **Change audio** to replace the recording or **Video** to switch back.
+
+The file stays on the device and is available until you leave the lesson. It is excluded from backups. If a file won't open, choose another recording or continue with video.
+
 ## Review a finished quiz
 
 Each correct blank earns 10 points and each wrong guess costs 2. The score never displays below zero. Accuracy is the percentage of correct guesses across all attempts. For example, solving four blanks with one wrong guess gives 38 points and 80% accuracy.

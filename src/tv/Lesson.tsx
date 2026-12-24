@@ -1,11 +1,13 @@
 import { prepareQuizCues } from '../features/exercises/exerciseGenerator';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Pause, Play, Repeat1, ListRestart, RotateCcw, SkipBack, SkipForward, Minus, Gauge } from 'lucide-react';
+import { ArrowLeft, Pause, Play, Repeat1, ListRestart, RotateCcw, SkipBack, SkipForward, Minus, Gauge, Headphones, Film } from 'lucide-react';
 import { useLearningStore, type DifficultyLevel, type LearningMode } from '../stores/useLearningStore';
 import { saveProgress } from '../features/persistence/db';
 import type { SubtitleCue } from '../types/transcript';
 import { practiceCues } from './practiceCues';
 import { WordHighlighter } from '../features/transcripts/WordHighlighter';
+import { AudioPlayer } from '../features/video/AudioPlayer';
+import { useLessonAudio } from '../features/video/lessonAudio';
 import { usePlayback } from './usePlayback';
 import {
   beginDrill, finishQuestion, isPractice, newRound, points, practiceTextFromWatch, questionIndex,
@@ -81,6 +83,22 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   const playback = usePlayback(cue, practice, repeat, summary || textOnly, saved?.playbackSpeed,
     mode === 'multiple-choice' && !textOnly && !drill ? nextCue : undefined);
   const { start: playFrom, playing, finished, started, duration, speed, continuous, resumeAfterClip } = playback;
+  // Android pauses the activity for the system picker. Remember the user's intent first.
+  const [resumeAfterPicker, setResumeAfterPicker] = useState<boolean>();
+  const pickingAudio = resumeAfterPicker !== undefined;
+  const audio = useLessonAudio(project!.id, () => {
+    playback.switchSource(resumeAfterPicker);
+    setResumeAfterPicker(undefined);
+  }, playback.getCurrentTimeMs, () => {
+    if (resumeAfterPicker) playback.play();
+    setResumeAfterPicker(undefined);
+  });
+  function chooseAudio() {
+    if (audio.pending) return;
+    setResumeAfterPicker(playback.pause());
+    audio.choose();
+  }
+
   const start = useCallback((line: SubtitleCue, autoplay = true) => {
     setAdvancePaused(false);
     playFrom(line, autoplay);
@@ -126,7 +144,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   }, [project, mode, rounds, round, index, cue, practice, playerState, speed]);
 
   useEffect(() => {
-    if (!nextRound || pending || (!textOnly && advancePaused)) return;
+    if (!nextRound || pending || pickingAudio || (!textOnly && (advancePaused || playerState === 'loading'))) return;
     if (!textOnly && !finished) {
       // Let the recording carry the solved line through any instrumental gap.
       // Change only the question when the player reaches the next lyric.
@@ -148,7 +166,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
       if (nextCue) start(nextCue, !textOnly);
     }, 450);
     return () => clearTimeout(timer);
-  }, [nextRound, nextCue, pending, textOnly, finished, advancePaused, continuous, currentTimeMs,
+  }, [nextRound, nextCue, pending, pickingAudio, textOnly, finished, advancePaused, continuous, currentTimeMs,
     playerState, resumeAfterClip, updateRound, start]);
 
   function move(delta: number) {
@@ -196,6 +214,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
 
   useEffect(() => {
     window.tvMedia = action => {
+      if (pickingAudio) return;
       if (action === 'pause') {
         resumeOnClose.current = false;
         if (practice && !summary && !replay && !textOnly && (solved || finished)) {
@@ -249,10 +268,20 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
     }
   }
 
+  const canSwitch = !!project!.youtubeVideoId && !summary && !textOnly;
+  const sourceNote = audio.error || (audio.pending ? 'Checking recording…' :
+    !audio.hasFile ? 'For audio only, choose a matching file from this device.' : '');
+  const needsFile = !audio.hasFile || (!audio.file && !!audio.error);
   const header = <header data-row>
     <button onClick={exit}><ArrowLeft/> Library</button>
-    <h1>{project!.title}</h1>
-    {practice && <p className="mode-note">Quiz and Type save progress and levels separately.</p>}
+    <div className="lesson-title">
+      <h1>{project!.title}</h1>
+      {practice && <p className="mode-note">Quiz and Type save progress and levels separately.</p>}
+    </div>
+    {canSwitch && <button aria-describedby={sourceNote ? 'source-note' : undefined}
+      onClick={needsFile ? chooseAudio : audio.toggle}>
+      {audio.file ? <><Film/> Video</> : <><Headphones/> Audio only</>}
+    </button>}
     {Object.entries(modes).map(([key, text]) => <button key={key} aria-pressed={mode === key}
       disabled={!questions.length && isPractice(key as LearningMode)}
       onClick={() => changeMode(key as LearningMode)}>{text}</button>)}
@@ -281,9 +310,16 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   const end = duration || track.cues[track.cues.length - 1].endMs;
   return <main className="lesson">
     {header}
+    {canSwitch && audio.picker}
     <div className={'stage ' + mode}>
       <div className="screen">{textOnly
         ? <div className="failure"><h2>Text only</h2><p>This round continues without audio.</p></div>
+        : audio.file ? <div className="local-audio">
+          <AudioPlayer file={audio.file} onReady={playback.ready} onStateChange={playback.state} onError={audio.fail}/>
+          <span className="eyebrow"><Headphones/> Audio only</span>
+          <p dir="auto">{audio.file.name}</p>
+          <div data-row><button onClick={chooseAudio}>Change audio</button></div>
+        </div>
         : <Media onPracticeText={!practice && questions.length ? practiceWithoutAudio : undefined}
           videoId={project!.youtubeVideoId} ready={playback.ready} state={playback.state}
           onTextOnly={practice && !replay ? () => updateRound(drill
@@ -311,6 +347,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
         {modes[mode]} · {round.difficulty} starts next {lastQuestion ? 'round' : 'question'}
       </p>}
       {!textOnly && <div className="timeline">
+        {canSwitch && sourceNote && <p id="source-note" role={audio.error ? 'alert' : undefined}>{sourceNote}</p>}
         <span>{clock(currentTimeMs)}</span>
         <progress value={currentTimeMs} max={end}/>
         <span>{clock(end)}</span>

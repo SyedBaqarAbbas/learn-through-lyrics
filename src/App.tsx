@@ -5,6 +5,9 @@ import type { LearningMode, DifficultyLevel, RepeatModeState } from './stores/us
 import { ProjectStarter, type ProjectVideo } from './features/music/ProjectStarter';
 import { YouTubeUrlForm } from './features/video/YouTubeUrlForm';
 import { YouTubePlayer } from './features/video/YouTubePlayer';
+import { useLessonAudio } from './features/video/lessonAudio';
+import { AudioPlayer } from './features/video/AudioPlayer';
+import { AudioSourceControl, AudioPanel } from './features/video/AudioSourceControl';
 import { SubtitleImportPanel } from './features/transcripts/SubtitleImportPanel';
 import { practiceText } from './features/transcripts/subtitleParser';
 import { TranscriptView } from './features/transcripts/TranscriptView';
@@ -17,7 +20,7 @@ import { LineRepeatControls, CUE_REPLAY_LEAD_IN_MS } from './features/exercises/
 import { prepareQuizCues } from './features/exercises/exerciseGenerator';
 import { RestoreDialog, type Snapshot } from './features/persistence/RestoreDialog';
 import { RecentProjectsList } from './features/persistence/RecentProjectsList';
-import type { VideoPlayerAdapter } from './types/player';
+import type { PlayerState, VideoPlayerAdapter } from './types/player';
 import type { VideoProject, SubtitleTrack, SubtitleCue } from './types/transcript';
 import {
   saveProject,
@@ -66,6 +69,8 @@ export function App() {
   const [isCopyrightModalOpen, setIsCopyrightModalOpen] = useState<boolean>(false);
 
   const playerAdapterRef = useRef<VideoPlayerAdapter | null>(null);
+  const resumeAfterPicker = useRef(false);
+  const sourceSwitch = useRef<{ playing: boolean; timeMs: number } | null>(null);
   const previewPlayerRef = useRef<VideoPlayerAdapter | null>(null);
   const [hasPlayed, setHasPlayed] = useState(false);
   const resumeOnCancel = useRef(false);
@@ -106,6 +111,50 @@ export function App() {
     setExerciseLockedCueId,
   } = useLearningStore();
   const [view, setView] = useLessonNavigation(Boolean(project));
+
+  function positionMs() {
+    const player = playerAdapterRef.current;
+    const time = player?.isReady() ? player.getCurrentTime() : undefined;
+    return time !== undefined && Number.isFinite(time) ? Math.round(time * 1000) : currentTimeMs;
+  }
+
+  const audio = useLessonAudio(view === 'workspace' ? project?.id : undefined, () => {
+    const timeMs = positionMs();
+    const playing = resumeAfterPicker.current || playerState === 'playing' || playerState === 'buffering';
+    resumeAfterPicker.current = false;
+    sourceSwitch.current = { playing, timeMs };
+    playerAdapterRef.current?.pause();
+    playerAdapterRef.current = null;
+    setCurrentTimeMs(timeMs);
+    setPlayerState('loading');
+    setPlayerError(null);
+    setTextOnly(false);
+  }, positionMs, () => {
+    if (resumeAfterPicker.current) playerAdapterRef.current?.play();
+    resumeAfterPicker.current = false;
+  }, () => {
+    resumeAfterPicker.current = playerState === 'playing' || playerState === 'buffering';
+    if (resumeAfterPicker.current) playerAdapterRef.current?.pause();
+  });
+
+  function playerReady(adapter: VideoPlayerAdapter) {
+    const previous = sourceSwitch.current;
+    sourceSwitch.current = null;
+    playerAdapterRef.current = adapter;
+    if (!previous) setHasPlayed(false);
+    setPlayerState('paused');
+    if (playbackSpeed !== 1) adapter.setPlaybackRate(playbackSpeed);
+    const timeMs = previous?.timeMs ?? currentTimeMs;
+    if (timeMs > 0) adapter.seekTo(timeMs / 1000);
+    if (previous?.playing) adapter.play();
+    else if (timeMs > 0) adapter.pause();
+  }
+
+  function playerChanged(state: PlayerState) {
+    if (!playerAdapterRef.current?.isReady()) return;
+    if (state === 'playing') setHasPlayed(true);
+    setPlayerState(state === 'unstarted' ? 'paused' : state);
+  }
 
   // Refresh saved attempts whenever the learner returns Home
   const refreshProjects = useCallback(async () => {
@@ -352,6 +401,8 @@ export function App() {
 
   useEffect(() => {
     if (view !== 'workspace' || !project) {
+      resumeAfterPicker.current = false;
+      sourceSwitch.current = null;
       playerAdapterRef.current = null;
       setPlayerState('unstarted');
       return;
@@ -421,7 +472,7 @@ export function App() {
 
   const handleTogglePlay = () => {
     if (!playerAdapterRef.current) return;
-    if (playerState === 'playing') {
+    if (playerState === 'playing' || (audio.file && playerState === 'buffering')) {
       playerAdapterRef.current.pause();
     } else {
       playerAdapterRef.current.play();
@@ -656,6 +707,7 @@ export function App() {
           </div>
         </Activity>
 
+        {view === 'workspace' && audio.picker}
         {playerError && view !== 'home' && (
           <section className="max-w-2xl mx-auto space-y-4 text-center">
             <h2 role="alert" className="text-lg font-semibold text-amber-300">{playerError}</h2>
@@ -669,6 +721,7 @@ export function App() {
                 }}>Practice text</button>
               )}
             </div>
+            {view === 'workspace' && <AudioSourceControl audio={audio}/>}
             <p>Paste a link to a different recording.</p>
             {view === 'workspace' && activeTrack && (
               <p className="text-slate-300">
@@ -826,38 +879,39 @@ export function App() {
                   </div>
                 )}
                 <div className={`grid items-start lg:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4 lg:gap-6 ${isFocusMode ? 'w-full max-w-7xl mx-auto my-auto' : ''}`}>
-                  {textOnly ? (
-                    <div className="rounded-xl bg-slate-900 p-4">
-                      <p className="font-semibold">Text only · Practice without audio</p>
-                      <button className="mt-2 underline" onClick={retryRecording}>Retry recording</button>
-                    </div>
-                  ) : <YouTubePlayer
-                    key={project.updatedAt}
-                    videoId={project.youtubeVideoId}
-                    onPlaybackRateChange={setPlaybackSpeed}
-                    onStateChange={(st) => {
-                      if (!playerAdapterRef.current?.isReady()) return;
-                      if (st === 'playing') setHasPlayed(true);
-                      setPlayerState(st === 'unstarted' ? 'paused' : st);
-                    }}
-                    onReady={(adapter) => {
-                      playerAdapterRef.current = adapter;
-                      setHasPlayed(false);
-                      setPlayerState('paused');
-                      if (playbackSpeed !== 1) adapter.setPlaybackRate(playbackSpeed);
-                      if (currentTimeMs > 0) {
-                        adapter.seekTo(currentTimeMs / 1000);
-                        adapter.pause();
-                      }
-                    }}
-                    onError={message => {
-                      playerAdapterRef.current = null;
-                      setPlayerState('error');
-                      setIsFocusMode(false);
-                      setShowRestartModal(false);
-                      setPlayerError(message);
-                    }}
-                  />}
+                  <div className="min-w-0 space-y-3">
+                    {textOnly ? (
+                      <div className="rounded-xl bg-slate-900 p-4">
+                        <p className="font-semibold">Text only · Practice without audio</p>
+                        <button className="mt-2 underline" onClick={retryRecording}>Retry recording</button>
+                      </div>
+                    ) : audio.file ? (
+                      <>
+                        <AudioPlayer file={audio.file} onReady={playerReady} onStateChange={playerChanged}
+                          onError={audio.fail}/>
+                        <AudioPanel filename={audio.file.name} timeMs={currentTimeMs}
+                          durationMs={playerDurationMs(playerAdapterRef.current)} state={playerState}
+                          toggle={handleTogglePlay}/>
+                      </>
+                    ) : (
+                      <YouTubePlayer
+                        key={project.updatedAt}
+                        videoId={project.youtubeVideoId}
+                        onPlaybackRateChange={setPlaybackSpeed}
+                        onStateChange={playerChanged}
+                        onReady={playerReady}
+                        onError={message => {
+                          sourceSwitch.current = null;
+                          playerAdapterRef.current = null;
+                          setPlayerState('error');
+                          setIsFocusMode(false);
+                          setShowRestartModal(false);
+                          setPlayerError(message);
+                        }}
+                      />
+                    )}
+                    <AudioSourceControl audio={audio}/>
+                  </div>
 
                   {/* Place the active lyric beside the player, leaving speed and replay directly below it. */}
                   {!exercise && (

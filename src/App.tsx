@@ -56,7 +56,8 @@ function playerDurationMs(player: VideoPlayerAdapter | null) {
 }
 
 export function App() {
-  const [textOnly, setTextOnly] = useState(false);
+  const [practiceWithoutAudio, setPracticeWithoutAudio] = useState(false);
+  const [noVideo, setNoVideo] = useState(false);
   const [playerError, setPlayerError] = useState<string | null>(null);
   const [pendingVideo, setPendingVideo] = useState<ProjectVideo | null>(null);
   const [library, setLibrary] = useState<HomeLibrary>();
@@ -118,9 +119,9 @@ export function App() {
     return time !== undefined && Number.isFinite(time) ? Math.round(time * 1000) : currentTimeMs;
   }
 
-  const audio = useLessonAudio(view === 'workspace' ? project?.id : undefined, () => {
+  function beginSourceSwitch() {
     const timeMs = positionMs();
-    const playing = resumeAfterPicker.current || playerState === 'playing' || playerState === 'buffering';
+    const playing = sourceSwitch.current?.playing || resumeAfterPicker.current || playerState === 'playing' || playerState === 'buffering';
     resumeAfterPicker.current = false;
     sourceSwitch.current = { playing, timeMs };
     playerAdapterRef.current?.pause();
@@ -128,14 +129,30 @@ export function App() {
     setCurrentTimeMs(timeMs);
     setPlayerState('loading');
     setPlayerError(null);
-    setTextOnly(false);
-  }, positionMs, () => {
+    setPracticeWithoutAudio(false);
+  }
+
+  const audio = useLessonAudio(view === 'workspace' ? project?.id : undefined, beginSourceSwitch, positionMs, () => {
     if (resumeAfterPicker.current) playerAdapterRef.current?.play();
     resumeAfterPicker.current = false;
   }, () => {
     resumeAfterPicker.current = playerState === 'playing' || playerState === 'buffering';
     if (resumeAfterPicker.current) playerAdapterRef.current?.pause();
   });
+
+  const silent = noVideo && !audio.file;
+  const textOnly = practiceWithoutAudio || silent;
+
+  function toggleVideo() {
+    // The first press always stops the embed. Only the separate file button opens a picker.
+    const reuseFile = audio.file || (!noVideo && audio.hasFile);
+    if (!reuseFile || !audio.toggle()) beginSourceSwitch();
+    setNoVideo(!noVideo);
+  }
+
+  useEffect(() => {
+    if (silent) setPlayerState('paused');
+  }, [silent, setPlayerState]);
 
   function playerReady(adapter: VideoPlayerAdapter) {
     const previous = sourceSwitch.current;
@@ -177,7 +194,8 @@ export function App() {
       setShowRestartModal(false);
     }
     setIsCopyrightModalOpen(false);
-    setTextOnly(false);
+    setNoVideo(false);
+    setPracticeWithoutAudio(false);
     setPlayerError(null);
   }, [view]);
 
@@ -280,7 +298,11 @@ export function App() {
   };
 
   const activeTrack = getActiveTrack();
-  const { currentCue, previousCue, nextCue } = getActiveCueState();
+  const cueState = getActiveCueState();
+  // A silent lesson can be read before the first timestamp.
+  const currentCue = cueState.currentCue ?? (silent ? activeTrack?.cues[0] ?? null : null);
+  const nextCue = silent && !cueState.currentCue ? activeTrack?.cues[1] ?? null : cueState.nextCue;
+  const previousCue = cueState.previousCue;
   const exercise = mode === 'multiple-choice' || mode === 'typing';
   const mergedCues = useMemo(() => prepareQuizCues(activeTrack?.cues ?? [], project?.title, activeTrack?.languageCode), [activeTrack, project?.title]);
 
@@ -416,20 +438,25 @@ export function App() {
   }, [view, project, setPlayerState, saveCurrentProgress]);
 
   function retryRecording() {
-    setTextOnly(false);
+    setPracticeWithoutAudio(false);
     setPlayerState('loading');
     setPlayerError(null);
   }
 
   function changeMode(next: LearningMode) {
-    if (textOnly && (next === 'watch' || next === 'karaoke')) retryRecording();
+    if (practiceWithoutAudio && (next === 'watch' || next === 'karaoke')) retryRecording();
     setMode(next);
   }
 
   // Navigation handlers
   const handleSeekToCue = (cue: SubtitleCue) => {
-    if (exercise || !playerAdapterRef.current) return;
+    if (exercise) return;
     changeRepeat({ mode: 'off', count: 0 });
+    if (silent) {
+      setCurrentTimeMs(cue.startMs);
+      return;
+    }
+    if (!playerAdapterRef.current) return;
     playerAdapterRef.current.seekTo(cue.startMs / 1000);
     playerAdapterRef.current.play();
   };
@@ -466,7 +493,7 @@ export function App() {
       playerAdapterRef.current.seekTo(pendingCue.startMs / 1000);
       playerAdapterRef.current.play();
     } else {
-      const next = getActiveCueState().nextCue;
+      const next = nextCue;
       if (next) handleSeekToCue(next);
     }
   };
@@ -717,12 +744,12 @@ export function App() {
               {view === 'workspace' && mergedCues.some(cue => practiceText(cue.text)) && (
                 <button className="rounded-xl bg-slate-700 px-4 py-2" onClick={() => {
                   if (!exercise) setMode('multiple-choice');
-                  setTextOnly(true);
+                  setPracticeWithoutAudio(true);
                   setPlayerError(null);
                 }}>Practice text</button>
               )}
             </div>
-            {view === 'workspace' && <AudioSourceControl audio={audio}/>}
+            {view === 'workspace' && <AudioSourceControl audio={audio} noVideo={noVideo} onToggleVideo={toggleVideo}/>}
             <p>Paste a link to a different recording.</p>
             {view === 'workspace' && activeTrack && (
               <p className="text-slate-300">
@@ -881,7 +908,7 @@ export function App() {
                 )}
                 <div className={`grid items-start lg:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4 lg:gap-6 ${isFocusMode ? 'w-full max-w-7xl mx-auto my-auto' : ''}`}>
                   <div className="min-w-0 space-y-3">
-                    {textOnly ? (
+                    {silent ? <AudioPanel/> : practiceWithoutAudio ? (
                       <div className="rounded-xl bg-slate-900 p-4">
                         <p className="font-semibold">Text only · Practice without audio</p>
                         <button className="mt-2 underline" onClick={retryRecording}>Retry recording</button>
@@ -911,7 +938,7 @@ export function App() {
                         }}
                       />
                     )}
-                    <AudioSourceControl audio={audio}/>
+                    <AudioSourceControl audio={audio} noVideo={noVideo} onToggleVideo={toggleVideo}/>
                   </div>
 
                   {/* Place the active lyric beside the player, leaving speed and replay directly below it. */}
@@ -920,6 +947,7 @@ export function App() {
                       {mode === 'watch' && (
                         <WatchMode
                           currentCue={currentCue}
+                          silent={silent}
                           isPlaying={playerState === 'playing'}
                           subtitlesVisible={subtitlesVisible}
                           onTogglePlay={handleTogglePlay}
@@ -935,6 +963,7 @@ export function App() {
                           currentCue={currentCue}
                           previousCue={previousCue}
                           nextCue={nextCue}
+                          silent={silent}
                           isPlaying={playerState === 'playing'}
                           onTogglePlay={handleTogglePlay}
                           onReplayLine={() => handleReplayLine(CUE_REPLAY_LEAD_IN_MS)}

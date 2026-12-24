@@ -6,6 +6,7 @@ import { PlayIcon, PauseIcon, RotateCcwIcon, ChevronLeftIcon, ChevronRightIcon, 
 
 interface WatchModeProps {
   currentCue: SubtitleCue | null;
+  silent?: boolean;
   isPlaying: boolean;
   subtitlesVisible: boolean;
   onTogglePlay: () => void;
@@ -17,6 +18,7 @@ interface WatchModeProps {
 
 export const WatchMode: React.FC<WatchModeProps> = ({
   currentCue,
+  silent,
   isPlaying,
   subtitlesVisible,
   onTogglePlay,
@@ -68,7 +70,7 @@ export const WatchMode: React.FC<WatchModeProps> = ({
         <div className="flex items-center gap-2">
           <button
             aria-describedby={subtitlesVisible && currentCue ? hintId : undefined}
-            onClick={onTogglePlay}
+            hidden={silent} onClick={onTogglePlay}
             className="p-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl transition shadow-md cursor-pointer"
             title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
           >
@@ -76,7 +78,7 @@ export const WatchMode: React.FC<WatchModeProps> = ({
           </button>
 
           <button
-            onClick={onReplayLine}
+            hidden={silent} onClick={onReplayLine}
             className="p-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl transition cursor-pointer"
             title="Replay Current Line (R)"
           >

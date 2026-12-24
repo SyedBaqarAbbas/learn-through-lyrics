@@ -1,6 +1,6 @@
 import { resultSchema, type MusicResult, type SearchKind } from './api';
 
-export type SearchResult = MusicResult & { artistMatch?: boolean; version?: string };
+export type SearchResult = MusicResult & { artistMatch?: boolean; version?: string; description?: string };
 
 function words(value: string) {
   return value.normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
@@ -23,9 +23,34 @@ function rank(song: MusicResult, query: string) {
   return { result: { ...song, artistMatch, version }, exact: title === query, versionOrder };
 }
 
-export function searchResults(raw: unknown, query: string, kind: SearchKind): SearchResult[] {
+export function recordingRows(raw: unknown): SearchResult[] {
   // An incomplete row must not hide the other recordings.
   const items = resultSchema.nullable().catch(null).array().parse(raw).filter(item => item !== null);
+  const unique = new Map<string, MusicResult>();
+  for (const item of items) {
+    if (!unique.has(item.videoId)) unique.set(item.videoId, item);
+  }
+  const rows = [...unique.values()];
+  return rows.map(item => {
+    const peers = rows.filter(other => other !== item && other.title === item.title
+      && other.byline === item.byline && other.duration === item.duration);
+    if (!peers.length) return item;
+    const labels = [];
+    if (peers.some(other => other.artist !== item.artist)) labels.push(item.artist);
+    if (item.detail) labels.push(item.detail);
+    const twins = peers.filter(other => other.artist === item.artist && other.detail === item.detail);
+    if (twins.length) {
+      // A stable ID suffix distinguishes even identical credits across searches.
+      let length = 4;
+      while (twins.some(other => other.videoId.endsWith(item.videoId.slice(-length)))) length++;
+      labels.unshift('Recording ' + item.videoId.slice(-length));
+    }
+    return { ...item, description: labels.join(' · ') };
+  });
+}
+
+export function searchResults(raw: unknown, query: string, kind: SearchKind): SearchResult[] {
+  const items = recordingRows(raw);
   if (kind === 'videos') return items;
   const normalized = words(query);
   return items.map(item => rank(item, normalized))

@@ -47,7 +47,7 @@ describe('music API', () => {
     for (const kind of ['songs', 'videos']) {
       const response = await request(`search?q=The+Tune&kind=${kind}`);
       expect(await response.json()).toEqual([{
-        videoId: 'abcdefghijk', title: 'The Tune', artist: 'Example', byline: 'Example & Guest', duration: 125,
+        videoId: 'abcdefghijk', title: 'The Tune', artist: 'Example', byline: 'Example & Guest', detail: 'Album', duration: 125,
       }]);
     }
     const filters = fetch.mock.calls.map(([, init]) => JSON.parse(String(init.body)).params);

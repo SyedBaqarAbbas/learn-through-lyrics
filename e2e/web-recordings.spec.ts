@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { song, track } from './musicFixture';
+import { briefings, song, track } from './musicFixture';
 import { mockTvPlayer } from './tvPlayer';
 
 const alternates = Array.from({ length: 8 }, (_, i) => ({
@@ -92,4 +92,40 @@ test('an empty song search can switch to Videos and a service error never claims
   await expect(page.getByRole('alert')).toContainText('retry');
   await expect(page.getByRole('listitem')).not.toContainText('No synced match');
   await expect(search).toHaveValue(query);
+});
+
+test('keyboard checks stay attached to each recording after Back', async ({ page }) => {
+  await page.route('**/api/music/search?*', route => route.fulfill({ json: briefings }));
+  let calls = 0;
+  await page.route('**/api/music/lyrics?*', route => {
+    calls++;
+    if (calls === 2) return route.fulfill({ status: 502 });
+    return route.fulfill({ json: calls === 1 ? null : track });
+  });
+  const input = page.getByRole('searchbox');
+  await input.fill(briefings[0].title);
+  await input.press('Enter');
+  const rows = page.getByRole('listitem');
+  await expect(rows).toHaveCount(3);
+  const first = page.getByRole('button', { name: /Recording 0001/ });
+  const second = page.getByRole('button', { name: /Recording 0002/ });
+  await page.getByRole('button', { name: 'Edit title or artist' }).press('Tab');
+  await expect(first).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(first).toContainText('No synced match · Retry');
+  await expect(first).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: /Import subtitles/ })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(second).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(second).toContainText('Lookup failed · Retry');
+  await expect(second).toBeFocused();
+  await page.getByRole('button', { name: /Evening edition/ }).press('Enter');
+  await expect(page.getByText('Synchronized Subtitles')).toBeVisible();
+  await page.goBack();
+  await expect(rows.first()).toContainText('No synced match');
+  await expect(second).toContainText('Lookup failed');
+  await expect(rows.last()).toContainText('Synced lyrics found');
+  expect(calls).toBe(3);
 });

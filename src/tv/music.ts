@@ -1,4 +1,5 @@
-import { resultSchema, type Recording, type SearchKind } from '../features/music/api';
+import { recordingRows } from '../features/music/searchResults';
+import type { Recording, SearchKind } from '../features/music/api';
 import { lyricsParams, matchLyrics } from '../features/music/lyrics';
 import { musicSearchBody, parseMusicResults } from '../features/music/youtubeMusic';
 import { subtitleTrackSchema } from '../types/transcript';
@@ -19,7 +20,7 @@ async function load(path: string, params: URLSearchParams, signal: AbortSignal):
 export async function searchMusic(query: string, kind: SearchKind, signal: AbortSignal) {
   const params: Record<string, string> = android ? { body: musicSearchBody(query, kind) } : { q: query, kind };
   const data = await load('search', new URLSearchParams(params), signal);
-  return android ? parseMusicResults(data) : resultSchema.array().parse(data);
+  return recordingRows(android ? parseMusicResults(data) : data);
 }
 
 export async function findLyrics(song: Recording, signal: AbortSignal) {

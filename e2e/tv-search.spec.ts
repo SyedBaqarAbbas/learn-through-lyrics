@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { projectTitle, song, track } from './musicFixture';
+import { briefings, projectTitle, song, track } from './musicFixture';
 import { mockTvPlayer } from './tvPlayer';
 
 test.use({ viewport: { width: 960, height: 540 } });
@@ -11,14 +11,14 @@ async function press(page: Page, ...keys: string[]) {
   for (const key of keys) await page.keyboard.press(key);
 }
 
-async function enterSearch(page: Page) {
+async function enterSearch(page: Page, title = song.title) {
   await page.goto('/tv.html');
   await expect(page.getByRole('button', { name: 'Open lesson' })).toBeFocused();
   await press(page, 'ArrowUp');
   await expect(page.getByRole('button', { name: 'Search music' })).toBeFocused();
   await press(page, 'Enter');
   await expect(page.getByRole('searchbox')).toBeFocused();
-  await page.keyboard.type(song.title);
+  await page.keyboard.type(title);
   await press(page, 'Enter');
 }
 
@@ -78,7 +78,7 @@ test('supports videos, unmatched lyrics and retry without losing remote focus', 
   await page.route(lyrics, route => route.fulfill({ status: 502 }));
   await press(page, 'Enter');
   await expect(page.getByRole('status')).toContainText('try again');
-  await expect(add).toBeFocused();
+  await expect(page.getByRole('button', { name: /Test Song.*Lookup failed · Retry/ })).toBeFocused();
   await page.route(lyrics, route => route.fulfill({ json: track }));
   await press(page, 'Enter');
   await expect(page.getByRole('status')).toContainText('Added to My lessons');
@@ -122,4 +122,41 @@ test('empty results and network errors allow a fresh query and remote scrolling'
   const last = page.getByRole('button', { name: /Test song 7/ });
   await expect(last).toBeFocused();
   await expect(last).toBeInViewport({ ratio: 0.99 });
+});
+
+test('D-pad revisits distinct checked recordings and a saved lesson in place', async ({ page }) => {
+  await page.route(search, route => route.fulfill({ json: briefings }));
+  let calls = 0;
+  await page.route(lyrics, route => {
+    calls++;
+    if (calls === 2) return route.fulfill({ status: 502 });
+    return route.fulfill({ json: calls === 1 ? null : track });
+  });
+  await enterSearch(page, briefings[0].title);
+  const rows = page.getByRole('region', { name: 'Search results' }).getByRole('button');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.first()).toBeFocused();
+  await press(page, 'Enter');
+  await expect(rows.first()).toHaveAccessibleName(/Recording 0001.*No synced match · Retry/);
+  await press(page, 'ArrowDown', 'Enter');
+  await expect(rows.nth(1)).toHaveAccessibleName(/Recording 0002.*Lookup failed · Retry/);
+  await press(page, 'ArrowDown', 'Enter');
+  await expect(rows.last()).toHaveAccessibleName(/Evening edition.*Open lesson/);
+  await expect(rows.last()).toBeFocused();
+  await press(page, 'Escape');
+  await expect(page.getByRole('button', { name: 'Search music' })).toBeFocused();
+  await press(page, 'Enter');
+  await page.getByRole('searchbox').fill(briefings[0].title);
+  await press(page, 'Enter');
+  await expect(rows.first()).toBeFocused();
+  await expect(rows.first()).toContainText('No synced match');
+  await expect(rows.last()).toContainText('Open lesson');
+  await press(page, 'ArrowDown');
+  await expect(rows.nth(1)).toBeFocused();
+  await expect(rows.nth(1)).toContainText('Lookup failed');
+  expect(calls).toBe(3);
+  await press(page, 'Enter');
+  await expect(rows.nth(1)).toContainText('Open lesson');
+  await expect(rows.nth(1)).toBeFocused();
+  expect(calls).toBe(4);
 });

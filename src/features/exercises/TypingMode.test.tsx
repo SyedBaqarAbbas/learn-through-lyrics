@@ -1,6 +1,7 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { useLearningStore, type DifficultyLevel } from '../../stores/useLearningStore';
+import { captureProgress, openLesson } from '../persistence/webProgress';
 import { TypingMode } from './TypingMode';
 
 function renderExercise(text = 'Rain, rain falls!', difficulty: DifficultyLevel = 'expert') {
@@ -31,6 +32,40 @@ function answer(value: string) {
 
 describe('TypingMode', () => {
   beforeEach(() => useLearningStore.getState().resetProgress());
+
+  it.each([['Pen', true], ['Pencil', true], ['Pencil', false]] as const)(
+    'restores draft %s after a rejection (%s)', (draft, rejected) => {
+      const text = 'Pencil';
+      const project = {
+        id: 'desk', title: 'Desk', youtubeVideoId: '', youtubeUrl: '', createdAt: '', updatedAt: '',
+        tracks: [{ id: 'desk', languageName: 'English', languageCode: 'en', filename: 'desk.csv', format: 'csv' as const,
+          cues: [{ id: 'c1', index: 0, startMs: 1000, endMs: 7000, text, normalizedText: 'pencil' }] }],
+      };
+      openLesson(project);
+      useLearningStore.getState().setMode('typing');
+      renderExercise(text, 'intermediate');
+      if (rejected) answer('marker');
+      fireEvent.change(input(), { target: { value: draft } });
+      const saved = structuredClone(captureProgress());
+      cleanup();
+      openLesson(project, saved);
+      renderExercise(text, 'intermediate');
+      expect(input()).toHaveValue(draft);
+      if (rejected) {
+        expect(screen.getByText(/Previous submission/)).toBeVisible();
+        expect(screen.getByText(/Starts with/)).toHaveTextContent('Starts with P');
+      } else {
+        expect(screen.queryByText(/Previous submission/)).toBeNull();
+      }
+      expect(useLearningStore.getState()).toMatchObject({ totalAttempts: rejected ? 1 : 0, score: 0 });
+      answer(text);
+      expect(captureProgress()?.partialAnswer).toBeNull();
+      cleanup();
+      openLesson(project, saved);
+      useLearningStore.getState().resetProgress();
+      renderExercise(text, 'intermediate');
+      expect(input()).toHaveValue('');
+    });
 
   it('explains why a plausible alternative misses and accepts the original word', () => {
     const onSubmit = renderExercise('Visitors should bring a notebook.', 'intermediate');
@@ -198,7 +233,7 @@ describe('TypingMode', () => {
     renderExercise('one two three');
     expect(screen.getByText('one')).toBeVisible();
     answer('one');
-    expect(useLearningStore.getState().partialAnswer).toEqual({ ...partial, typingAttempts: 1 });
+    expect(useLearningStore.getState().partialAnswer).toEqual({ ...partial, draft: 'one', typingAttempts: 1 });
     answer('two');
     expect(useLearningStore.getState().partialAnswer).toEqual({ ...partial, activeBlankIndex: 2, disabledOptions: [] });
   });

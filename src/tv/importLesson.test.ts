@@ -68,7 +68,7 @@ spanish.tracks[0].languageCode = 'es';
 const ids = spanish.tracks[0].cues.map(c => c.id);
 const attempt = {
   mode: 'typing', difficulty: 'beginner', activeCueIndex: 4, currentTimeMs: 13000, quizVersion: 2,
-  partialAnswer: { cueId: ids.slice(4).join('+'), activeBlankIndex: 0, disabledOptions: [], hinted: true },
+  partialAnswer: { cueId: ids.slice(4).join('+'), activeBlankIndex: 0, disabledOptions: [], hinted: true, draft: 'mer' },
   completedCueIds: [ids.slice(0, 2).join('+'), ids.slice(2, 4).join('+')],
   score: 14, correctAnswers: 2, totalAttempts: 5,
   mistakes: ['parque', 'calle'].map(targetWord => ({ targetWord, cueText: 'La calle', incorrectOptions: ['casa'] })),
@@ -91,6 +91,8 @@ it('reopens the imported round under a new ID without changing the other mode', 
   const rounds = restoreRounds(JSON.parse(JSON.stringify(progress)), cues);
   expect(questionIndex(rounds.typing, cues)).toBe(2);
   expect(points(rounds.typing)).toBe(14);
+  expect(rounds.typing.draft).toBe('mer');
+  expect(rounds['multiple-choice'].draft).toBeUndefined();
   expect(rounds.typing.hinted).toBe(true);
   const solved = submit(rounds.typing, cues, 2, {
     value: 'mercado', target: 'mercado', wordIndex: 1, correct: true, last: true,

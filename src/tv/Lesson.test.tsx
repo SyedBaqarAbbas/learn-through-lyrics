@@ -108,6 +108,8 @@ it('returns Back to the library handler after restarting Type from Letters', () 
     fireEvent.click(button('beginner'));
     fireEvent.click(button('Restart round'));
     expect(latest().totalAttempts).toBe(0);
+    expect(latest().rounds?.typing.draft).toBeUndefined();
+    expect(screen.getByRole('textbox')).toHaveValue('');
     act(() => { window.tvBack?.(); });
     expect(back).toHaveBeenCalledOnce();
   } finally {
@@ -116,4 +118,44 @@ it('returns Back to the library handler after restarting Type from Letters', () 
     Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
     Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
   }
+});
+
+it('resumes letters and Hint after Back without resubmitting the draft', () => {
+  const first = open('colors');
+  fireEvent.click(button('Type'));
+  fireEvent.play(first.audio);
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'green' } });
+  fireEvent.click(button('Check'));
+  fireEvent.click(button('Hint'));
+  fireEvent.click(button('Letters'));
+  for (let i = 0; i < 'green'.length; i++) fireEvent.click(button('Delete'));
+  fireEvent.click(button('r'));
+  fireEvent.click(button('e'));
+  act(() => { window.tvBack?.(); });
+  expect(screen.getByRole('textbox')).toHaveValue('re');
+  const saved = latest();
+  first.unmount();
+
+  const resumed = open('colors', saved);
+  expect(latest().rounds?.['multiple-choice']).not.toHaveProperty('draft');
+  fireEvent.click(button('Type'));
+  fireEvent.play(resumed.audio);
+  expect(screen.getByRole('textbox')).toHaveValue('re');
+  expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('r____');
+  expect(screen.getByRole('status')).toHaveTextContent(/Previous/);
+  expect(latest()).toMatchObject({ activeCueIndex: 0, score: 0, totalAttempts: 1, rounds: { typing: { assisted: true } } });
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'red' } });
+  fireEvent.click(button('Check'));
+  expect(latest().rounds?.typing.draft).toBeUndefined();
+  expect(latest().rounds?.typing.hinted).toBeFalsy();
+  const solved = latest();
+  resumed.unmount();
+
+  const next = open('colors', solved);
+  fireEvent.click(button('Type'));
+  fireEvent.play(next.audio);
+  expect(latest().activeCueIndex).toBe(1);
+  expect(screen.getByRole('textbox')).toHaveValue('');
+  expect(button('Hint')).toBeEnabled();
+  next.unmount();
 });

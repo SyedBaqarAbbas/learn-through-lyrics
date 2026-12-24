@@ -223,11 +223,13 @@ test('Home preserves starter mistakes through extra practice and review until a 
   click(/Continue English practice/);
   answerStarter('bag');
   answerStarter('map');
-  click('Choose a song');
+  click('Back to Home');
+  expect(first.start).toHaveTextContent('1 additional practice round complete');
   first.unmount();
 
   const reopened = await starterHome();
   expect(reopened.start).toHaveTextContent('Starter complete · 1 corrected · 1 pending');
+  expect(reopened.start).toHaveTextContent('1 additional practice round complete');
   click('Review missed words (1)');
   expect(screen.getByText(/Question 1 of 1/)).toBeVisible();
   expect(screen.getByText('The ____ was pink above the trees.')).toBeVisible();
@@ -247,16 +249,19 @@ test('Home preserves starter mistakes through extra practice and review until a 
 
   const reviewed = await starterHome();
   expect(reviewed.start).toHaveTextContent('Starter complete · 1 corrected · 0 pending · Reviewed');
+  expect(reviewed.start).toHaveTextContent('1 additional practice round complete');
   fireEvent.click(reviewed.start);
   answerStarter('train');
   answerStarter('sky');
   expect(screen.getByText('2 of 2 correct on the first try · 0 corrected')).toBeVisible();
   click('Choose a song');
   expect(reviewed.start).toHaveTextContent('Starter complete · 0 corrected · 0 pending');
+  expect(reviewed.start).toHaveTextContent('1 additional practice round complete');
   expect(screen.queryByRole('button', { name: 'Review missed words (1)' })).toBeNull();
 });
 
 test.each([false, true])('continue beginner English practice after starter (corrected answer: %s)', async correctMistake => {
+  mockStarterStorage();
   const { start, dialog } = await openStarter();
   if (correctMistake) missFirstAnswer(dialog);
   answerStarter('train');
@@ -266,9 +271,11 @@ test.each([false, true])('continue beginner English practice after starter (corr
   fireEvent.click(screen.getByRole('button', { name: /Continue English practice/ }));
   expect(screen.getByText('I put my ____ beside the door.')).toBeVisible();
   answerStarter('bag');
+  expect(start).not.toHaveTextContent('additional practice');
   expect(screen.getByText('You spread a ____ across the floor.')).toBeVisible();
   answerStarter('map');
   expect(screen.getByText('Practice complete!')).toBeVisible();
+  expect(start).toHaveTextContent('1 additional practice round complete');
   expect(screen.getByText('2 of 2 correct on the first try · 0 corrected')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Choose a song' }));
   fireEvent.click(start);
@@ -331,11 +338,13 @@ test('the final English pair keeps the short line separate and supports clues an
   answerStarter('walked');
   expect(lesson.getByText('1 of 2 correct on the first try · 1 corrected')).toBeVisible();
   expect(lesson.getByText('And walked back slowly.')).toBeVisible();
+  expect(start).toHaveTextContent('2 additional practice rounds complete');
   click('Repeat this set');
   answerStarter('stop');
   answerStarter('walked');
   click('Back to Home');
   expect(start).toHaveTextContent('0 corrected · 0 pending');
+  expect(start).toHaveTextContent('3 additional practice rounds complete');
   expect(saveProgress).not.toHaveBeenCalled();
 });
 

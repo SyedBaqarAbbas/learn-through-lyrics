@@ -110,6 +110,13 @@ input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
 .scoring-rule { display: block; grid-column: 1 / -1; margin-top: .8vw; color: var(--muted) }
 .exercise strong { display: inline-block; max-width: 100%; scroll-margin: 3vw }
 
+/* Reserve space for a multiline clue without moving the answers off screen. */
+.starter-quiz { display: grid; grid-template-columns: 1fr auto }
+.starter-quiz [role=status] { grid-area: 1 / 2 }
+.starter-quiz h2, .starter-quiz [data-row] { grid-column: 1 / -1 }
+.starter-quiz h2 { font-size: 1.65rem; margin: .7vw 0 0 }
+.starter-quiz [role=note] { font-size: .9rem; line-height: 1.3 }
+
 /* Android shortens the WebView while the TV keyboard is open. */
 @media (min-aspect-ratio: 2/1) {
   .typing .scoring-rule, .typing + footer .timeline { display: none }

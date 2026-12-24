@@ -19,6 +19,45 @@ async function advanceRemote(page: Page) {
   await page.evaluate(() => { window.tvMedia?.('next'); window.tvMedia?.('previous'); });
 }
 
+test('offline quiz keeps scoring and answers in view through mistakes and clues', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.play = async function () {
+      this.dispatchEvent(new Event('play'));
+    };
+  });
+  await page.goto('/tv.html');
+  await button(page, 'Open lesson').click();
+  await button(page, 'Quiz').click();
+  const panel = page.locator('.exercise');
+  const rule = panel.locator('.scoring-rule');
+  async function checkLayout() {
+    await expect(rule).toContainText('At zero, mistakes cost no points.');
+    await expect(rule).toBeInViewport({ ratio: 1 });
+    await expect(panel.locator('.choices button')).toHaveCount(4);
+    expect(await panel.evaluate(el => {
+      const rows = Array.from(el.querySelectorAll('h2, [data-row], .scoring-rule'),
+        row => row.getBoundingClientRect());
+      return el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth &&
+        rows.every((row, i) => !i || rows[i - 1].bottom <= row.top);
+    })).toBe(true);
+  }
+
+  await expect(button(page, 'train')).toBeEnabled();
+  await checkLayout();
+  await button(page, 'spread').click();
+  await expect(button(page, 'Show clue')).toBeVisible();
+  await checkLayout();
+  await button(page, 'train').click();
+  await page.locator('audio').dispatchEvent('ended');
+  await expect(question(page)).toContainText('Question 2/6');
+  await button(page, 'beside').click();
+  await expect(button(page, 'Show clue')).toBeVisible();
+  await checkLayout();
+  await button(page, 'Show clue').click();
+  await expect(panel.getByRole('note')).toBeInViewport({ ratio: 1 });
+  await checkLayout();
+});
+
 test('every blank is locked during playback, after a miss and at the automatic pause', async ({ page }) => {
   await quiz(page, lyrics);
   for (let i = 0; i < 3; i++) await level(page).click();

@@ -44,3 +44,23 @@ test('word lookup is optional, leaves playback paused and stays out of recall', 
   await page.getByRole('button', { name: /multiple choice/i }).click();
   await expect(page.getByRole('button', { name: /^Meaning of/ })).toHaveCount(0);
 });
+
+test('paused lookup selects one word in an unknown-language caption', async ({ page }) => {
+  await mockTvPlayer(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /paste link/i }).click();
+  await page.getByPlaceholder(/paste a public youtube video url/i).fill('https://youtu.be/abcdefghijk');
+  await page.getByRole('button', { name: /upload subtitles/i }).click();
+  await page.locator('#subtitle-language').selectOption('');
+  await page.locator('input[type=file][accept*=".csv"]').setInputFiles({
+    name: 'days.csv', mimeType: 'text/csv', buffer: Buffer.from('Start,Duration,Text\n0,6,今天阳光很好！'),
+  });
+  const today = page.getByRole('button', { name: 'Meaning of 今天', exact: true }).first();
+  await expect(today).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Meaning of 阳光', exact: true }).first()).toBeVisible();
+  await today.press('Enter');
+  await expect(page.getByRole('link', { name: /Wiktionary/ })).toHaveAttribute('href',
+    'https://en.wiktionary.org/wiki/' + encodeURIComponent('今天'));
+  await page.keyboard.press('Escape');
+  await expect(today).toBeFocused();
+});

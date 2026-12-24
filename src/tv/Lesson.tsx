@@ -41,15 +41,21 @@ function lineAt(lines: SubtitleCue[], time: number) {
 export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }) {
   const { project, playerState, mode: selected, setMode, currentTimeMs } = useLearningStore();
   const track = project!.tracks[0];
-  const questions = useMemo(() => practiceLines(track.cues), [track]);
-  const mode = !questions.length && isPractice(selected) ? 'watch' : selected;
+  const lines = useMemo(() => practiceLines(track.cues), [track]);
+  const mode = !lines.length && isPractice(selected) ? 'watch' : selected;
   const practice = isPractice(mode);
-  const [rounds, setRounds] = useState(() => restoreRounds(saved, questions, project!));
+  const [rounds, setRounds] = useState(() => restoreRounds(saved, lines, project!));
   const round = rounds[practice ? mode : 'multiple-choice'];
+  const needsLegacy = !rounds.typing.autoSegment || !rounds['multiple-choice'].autoSegment;
+  const legacyLines = useMemo(() => needsLegacy ? practiceLines(track.cues, false) : lines,
+    [needsLegacy, lines, track]);
+  const questions = round.autoSegment ? lines : legacyLines;
   // A resumed web round keeps the original word selection and segmentation.
   const prompts = useMemo(() => round.webLanguage === undefined ? questions
-    : prepareQuizCues(track.cues, project!.title, round.webLanguage, round.preferUnique ?? false),
-    [round.webLanguage, round.preferUnique, questions, track, project]);
+    : prepareQuizCues(track.cues, project!.title, round.webLanguage, {
+      autoSegment: !!round.autoSegment, preferUnique: round.preferUnique ?? false,
+    }),
+    [round.autoSegment, round.webLanguage, round.preferUnique, questions, track, project]);
   const currentLevel = round.questionDifficulty ?? round.difficulty;
   const lastQuestion = round.completedCueIds.length + 1 === questions.length;
   const number = useMemo(() => questionIndex(round, questions), [round, questions]);
@@ -58,11 +64,11 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   const fresh = number === 0 && !round.targets && !round.blank && !round.rejected.length
     && !round.previousTarget && round.webLanguage === undefined;
   const firstQuestion = useMemo(() => fresh
-    ? tvQuestion(questions[0], questions, newRound(currentLevel, round.seed)) ?? undefined
-    : undefined, [fresh, questions, currentLevel, round.seed]);
+    ? tvQuestion(questions[0], questions, { ...newRound(currentLevel, round.seed), autoSegment: round.autoSegment }) ?? undefined
+    : undefined, [fresh, questions, currentLevel, round.seed, round.autoSegment]);
   const complete = practice && number < 0;
-  const targets = useMemo(() => complete ? reviewTargets(round.mistakes, questions, round.webLanguage) : [],
-    [complete, round.mistakes, questions, round.webLanguage]);
+  const targets = useMemo(() => complete ? reviewTargets(round.mistakes, questions, round.webLanguage, !!round.autoSegment) : [],
+    [complete, round.mistakes, questions, round.webLanguage, round.autoSegment]);
   const [replay, setReplay] = useState<ReviewTarget>();
   const replayFocus = useRef<number | undefined>(undefined);
   const drill = complete && round.drill?.active ? round.drill : undefined;
@@ -216,9 +222,10 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
     if (isPractice(next)) {
       const saved = rounds[next];
       const retry = saved.drill?.active ? saved.drill : undefined;
-      const target = retry ? reviewTargets(saved.mistakes, questions, saved.webLanguage)[retry.index]?.questionIndex
-        : questionIndex(saved, questions);
-      if (target >= 0) start(questions[target], !(retry ?? saved).textOnly);
+      const cues = saved.autoSegment ? lines : legacyLines;
+      const target = retry ? reviewTargets(saved.mistakes, cues, saved.webLanguage, !!saved.autoSegment)[retry.index]?.questionIndex
+        : questionIndex(saved, cues);
+      if (target >= 0) start(cues[target], !(retry ?? saved).textOnly);
     } else {
       start(track.cues[lineAt(track.cues, currentTimeMs)], playing && !practice);
     }
@@ -313,7 +320,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
       {noVideo ? <><Film/> Video</> : <><VideoOff/> No video</>}
     </button>}
     {Object.entries(modes).map(([key, text]) => <button key={key} aria-pressed={mode === key}
-      disabled={!questions.length && isPractice(key as LearningMode)}
+      disabled={!lines.length && isPractice(key as LearningMode)}
       onClick={() => changeMode(key as LearningMode)}>{text}</button>)}
   </header>;
 

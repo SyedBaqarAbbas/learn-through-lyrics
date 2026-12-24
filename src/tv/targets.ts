@@ -1,4 +1,4 @@
-import { cleanTargetWord, createPRNG, generateMultipleChoiceQuestion, getBlankCount } from '../features/exercises/exerciseGenerator';
+import { cleanTargetWord, createPRNG, generateMultipleChoiceQuestion, getBlankCount, quizWords } from '../features/exercises/exerciseGenerator';
 import { normalizeText } from '../features/transcripts/subtitleParser';
 import type { SubtitleCue } from '../types/transcript';
 import type { Round } from './round';
@@ -12,7 +12,7 @@ const filler = /^(?:ding|dang|dong|bing|bong|boom|la+|na+|oh+|ah+|hey+|ha+|mm+)$
 export function preferredTargets(cue: SubtitleCue, round: Round, seed: number) {
   // Keep the original generator for pre-upgrade attempts already in progress.
   if (round.targets || round.blank || round.rejected.length || round.solved) return round.targets;
-  const words = cue.text.split(/\s+/).map(wordKey);
+  const words = quizWords(cue.text, round.webLanguage, !!round.autoSegment).map(wordKey);
   const count = getBlankCount(words.length, round.questionDifficulty ?? round.difficulty);
   if (count === words.length) return;
 
@@ -51,13 +51,14 @@ export function preferredTargets(cue: SubtitleCue, round: Round, seed: number) {
 
 export function tvQuestion(cue: SubtitleCue, cues: SubtitleCue[], round: Round, retryWord?: number) {
   const { seed } = round;
+  const autoSegment = !!round.autoSegment;
   const difficulty = round.questionDifficulty ?? round.difficulty;
   const web = round.webLanguage !== undefined;
   if (web && retryWord === undefined) {
-    return generateMultipleChoiceQuestion(cue, cues, difficulty, seed, round.webLanguage);
+    return generateMultipleChoiceQuestion({ ...cue, autoSegment }, cues, difficulty, seed, round.webLanguage);
   }
   const questionSeed = web ? seed : seed + cue.startMs * 155;
   const preferredIndices = retryWord === undefined ? preferredTargets(cue, round, questionSeed) : [retryWord];
-  return generateMultipleChoiceQuestion({ ...cue, preferredIndices, preferUnique: false }, cues,
+  return generateMultipleChoiceQuestion({ ...cue, autoSegment, preferredIndices, preferUnique: false }, cues,
     retryWord === undefined ? difficulty : 'beginner', questionSeed, round.webLanguage);
 }

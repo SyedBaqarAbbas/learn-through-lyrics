@@ -24,7 +24,7 @@ export function splitRound(round: Round, groups: PracticeCue[], lines: SubtitleC
     if (!source || source.group.text !== miss.cueText || miss.wordIndex === undefined) return miss;
     let wordIndex = miss.wordIndex;
     for (const [index, line] of source.parts.entries()) {
-      const words = quizWords(line.text, round.webLanguage);
+      const words = quizWords(line.text, round.webLanguage, false);
       if (wordIndex < words.length) {
         if (cleanTargetWord(words[wordIndex]) !== miss.targetWord) return miss;
         return { ...miss, wordIndex, cueText: line.text, cueId: line.id,
@@ -45,7 +45,7 @@ export function splitRound(round: Round, groups: PracticeCue[], lines: SubtitleC
   if ((round.questionDifficulty ?? round.difficulty) === 'expert') {
     let blank = round.blank;
     for (const line of source.parts) {
-      const count = quizWords(line.text, round.webLanguage).length;
+      const count = quizWords(line.text, round.webLanguage, false).length;
       if (blank < count) return { ...next, activeId: line.id, blank, targets: undefined };
       completedCueIds.push(line.id);
       blank -= count;

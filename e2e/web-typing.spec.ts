@@ -343,3 +343,14 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     await checkQuestion();
   });
 }
+
+test('mixed-script review hides both copies of a missed word beside unspaced text', async ({ page }) => {
+  await openTyping(page, '0,6,今天desk，明天desk！');
+  await chooseExpert(page);
+  await expect(page.getByText('Blank 1 of 4')).toBeVisible();
+  for (const answer of ['今天', 'table', 'desk', '明天', 'desk']) await typeAnswer(page, answer);
+  await page.getByRole('button', { name: 'Retry missed words' }).click();
+  await expect(page.getByText('今天____，明天____！', { exact: true })).toBeVisible();
+  await typeAnswer(page, 'desk');
+  await expect(page.getByRole('heading', { name: 'Review complete!' })).toBeVisible();
+});

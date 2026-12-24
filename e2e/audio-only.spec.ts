@@ -44,7 +44,7 @@ async function openWebLesson(page: Page) {
   await expect(page.getByText('Synchronized Subtitles')).toBeVisible();
 }
 
-async function openPicker(page: Page, name = 'Audio only') {
+async function openPicker(page: Page, name = 'Open audio file') {
   await expect(button(page, name)).toBeEnabled();
   const [picker] = await Promise.all([
     page.waitForEvent('filechooser', { timeout: 5000 }),
@@ -218,19 +218,26 @@ test('TV remote switches sources and controls playback in Watch', async ({ page 
   await page.evaluate(() => { window.tvPlayer.time = 3; });
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowRight');
-  await expect(button(page, 'Audio only')).toBeFocused();
-  await expect(button(page, 'Audio only')).toHaveAccessibleDescription(/matching/);
+  await expect(button(page, 'No video')).toBeFocused();
+  let requests = 0;
+  page.on('filechooser', () => { requests++; });
+  await page.keyboard.press('Enter');
+  await expect(embed(page)).toHaveCount(0);
+  await expect(button(page, 'Video')).toBeFocused();
+  expect(requests).toBe(0);
+  await page.keyboard.press('ArrowDown');
+  await expect(button(page, 'Open audio file')).toBeFocused();
   // Android pauses the activity while the file chooser is in front.
   const cancelled = await openPicker(page);
   await page.evaluate(() => window.tvMedia?.('pause'));
   await cancelled.element().dispatchEvent('cancel');
-  await expect(button(page, 'Pause')).toBeVisible();
-  await expect(button(page, 'Audio only')).toBeFocused();
+  await expect(embed(page)).toHaveCount(0);
+  await expect(button(page, 'Open audio file')).toBeFocused();
   const picker = await openPicker(page);
   await page.evaluate(() => window.tvMedia?.('pause'));
   await picker.setFiles(recording);
   const audio = await expectAudioOnly(page);
-  await expect(button(page, 'Video')).toBeFocused();
+  await expect(button(page, 'Change audio')).toBeFocused();
   await expect(audio).toHaveJSProperty('paused', false);
   expect(await audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeGreaterThanOrEqual(3);
   await page.evaluate(() => window.tvMedia?.('next'));
@@ -239,11 +246,18 @@ test('TV remote switches sources and controls playback in Watch', async ({ page 
   await expect(audio).toHaveJSProperty('paused', true);
   const position = await audio.evaluate((el: HTMLAudioElement) => el.currentTime);
   expect(position).toBeGreaterThanOrEqual(6);
-  await page.keyboard.press('Enter');
+  await button(page, 'Video').press('Enter');
   await expect(embed(page)).toBeAttached();
   await expect(audio).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => window.tvPlayer.time)).toBeCloseTo(position, 1);
   await expect(button(page, 'Play')).toBeVisible();
+
+  const previousRequests = requests;
+  await button(page, 'No video').press('Enter');
+  const restored = await expectAudioOnly(page);
+  await expect(restored).toHaveJSProperty('paused', true);
+  await expect.poll(() => restored.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeCloseTo(position, 1);
+  expect(requests).toBe(previousRequests);
 });
 
 test('TV quiz retains speed, position and rejected answers after a failed selection and retry', async ({ page }) => {
@@ -257,10 +271,13 @@ test('TV quiz retains speed, position and rejected answers after a failed select
   await expect(button(page, 'rain')).toBeDisabled();
   await page.evaluate(() => window.tvMedia?.('pause'));
 
+  await button(page, 'No video').press('Enter');
+  await expect(embed(page)).toHaveCount(0);
+  await expect(button(page, 'rain')).toBeDisabled();
   const invalid = await openPicker(page);
   await invalid.setFiles(damaged);
   await expect(page.getByRole('alert')).toContainText('playable audio');
-  await expect(embed(page)).toBeAttached();
+  await expect(embed(page)).toHaveCount(0);
   const retry = await openPicker(page);
   await retry.setFiles(recording);
   const audio = await expectAudioOnly(page);

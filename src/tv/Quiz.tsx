@@ -3,6 +3,7 @@ import { generateMultipleChoiceQuestion } from '../features/exercises/exerciseGe
 import { normalizeText } from '../features/transcripts/subtitleParser';
 import type { PracticeCue } from '../features/exercises/mergeShortCues';
 import type { Answer, PracticeMode, Round } from './round';
+import { preferredTargets, wordKey } from './targets';
 
 interface QuizProps {
   index: number;
@@ -24,10 +25,12 @@ export function Quiz({ index, cues, mode, round, retryWord, available, onAnswer 
   const panel = useRef<HTMLElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const gap = useRef<HTMLElement>(null);
-  const question = useMemo(() => generateMultipleChoiceQuestion(
-    retryWord === undefined ? cue : { ...cue, preferredIndices: [retryWord] },
-    cues, retryWord === undefined ? difficulty : 'beginner', seed + cue.startMs * 155),
-    [cue, cues, difficulty, seed, retryWord]);
+  const question = useMemo(() => {
+    const questionSeed = seed + cue.startMs * 155;
+    const preferredIndices = retryWord === undefined ? preferredTargets(cue, round, questionSeed) : [retryWord];
+    return generateMultipleChoiceQuestion({ ...cue, preferredIndices }, cues,
+      retryWord === undefined ? difficulty : 'beginner', questionSeed);
+  }, [cue, cues, difficulty, seed, round, retryWord]);
   const item = retryWord === undefined ? question?.items[blank]
     : question?.items.find(candidate => candidate.wordIndex === retryWord);
 
@@ -45,12 +48,14 @@ export function Quiz({ index, cues, mode, round, retryWord, available, onAnswer 
   }, [blank, rejected, available, solved, mode]);
   if (!question || !item) return null;
 
+  const hidden = new Set(solved ? [] : question.items.slice(drill ? 0 : blank).map(item => wordKey(item.targetWord)));
+
   function answer(choice: string) {
     const value = choice.trim();
     if (!available || solved || !item || !question || !value || rejected.includes(value)) return;
     const correct = normalizeText(value) === normalizeText(item.targetWord);
     onAnswer({ value, target: item.targetWord, wordIndex: item.wordIndex,
-      correct, last: !!drill || blank + 1 === question.items.length });
+      targets: Array.from(question.targetIndices), correct, last: !!drill || blank + 1 === question.items.length });
     if (correct) {
       setTyped('');
       setHint(false);
@@ -63,9 +68,10 @@ export function Quiz({ index, cues, mode, round, retryWord, available, onAnswer 
       {cue.sourceCount > 1 && ' · ' + cue.sourceCount + ' lines'}
       {' · Blank ' + (blank + 1) + '/' + question.items.length}</span>}
     <h2 dir="auto" className={cue.text.length > 85 ? 'long' : ''}>
-      {cue.text.trim().split(/\s+/).map((word, i) => <span key={i}>
+      {question.words.map((word, i) => <span key={i}>
         {i === item.wordIndex ? <strong ref={gap}>{solved ? word : (hint ? item.targetWord[0] : '') + '____'}</strong>
-          : !drill && i > item.wordIndex && question.targetIndices.has(i) ? '____' : word}{' '}
+          : !drill && i > item.wordIndex && question.targetIndices.has(i) ? '____'
+          : hidden.has(wordKey(word)) ? '…' : word}{' '}
       </span>)}
     </h2>
     <span role="status" className="eyebrow">

@@ -24,6 +24,7 @@ test('correcting a CSV keeps the selected recording, language and original lesso
   await page.getByRole('button', { name: 'Import Subtitles' }).click();
   const language = page.getByLabel('Target language');
   await language.selectOption('es');
+  await page.getByLabel('Lesson name (optional)').fill('Puerto');
   await page.evaluate(() => { window.tvPlayer.duration = 19; });
   await file.setInputFiles(csv('new.csv', '0,3,Hola\ninvalid,-3,No\n300,3,Fin'));
   const alert = page.getByRole('alert');
@@ -39,6 +40,9 @@ test('correcting a CSV keeps the selected recording, language and original lesso
   expect(await page.evaluate(() => window.tvPlayer.time)).toBe(18.75);
   await page.reload();
   await expect(page.getByRole('button', { name: /^Open .*\.csv/ })).toHaveCount(2);
+  await expect(page.getByRole('button', { name: /Open Puerto, new.csv/ })).toBeVisible();
+  await expect(page.getByText('Spanish', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Attempt /)).toHaveCount(0);
   await page.getByRole('button', { name: /Open original\.csv/ }).click();
   await expect(page.getByText('Original line')).toBeVisible();
 });

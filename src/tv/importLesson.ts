@@ -6,12 +6,12 @@ import type { SubtitleTrack, VideoProject } from '../types/transcript';
 
 const upload = z.object({
   filename: z.string().max(255), text: z.string().max(1024 * 1024),
-  title: z.string().max(100), url: z.string().max(4096),
+  language: z.string().trim().max(64).optional(), title: z.string().max(100), url: z.string().max(4096),
 });
 
 export function importLesson(data: string): VideoProject {
-  const { filename, text, title, url } = upload.parse(JSON.parse(data));
-  let name = title || filename.replace(/\.[^.]+$/, '');
+  const { filename, text, title, language, url } = upload.parse(JSON.parse(data));
+  let name = title.trim() || filename.replace(/\.[^.]+$/, '');
   let videoId: string;
   let tracks: SubtitleTrack[];
   if (/\.json$/i.test(filename)) {
@@ -25,7 +25,7 @@ export function importLesson(data: string): VideoProject {
     videoId = video.videoId;
     const format = filename.split('.').pop()?.toLowerCase();
     if (format !== 'csv' && format !== 'srt' && format !== 'vtt') throw new Error('Choose a CSV, SRT, VTT or JSON file.');
-    tracks = [{ id: 'track', filename, format, languageName: '', languageCode: '',
+    tracks = [{ id: 'track', filename, format, languageName: language ?? '', languageCode: '',
       cues: parseSubtitleFile(text, filename) }];
   }
   if (!YOUTUBE_ID_REGEX.test(videoId)) throw new Error('Invalid YouTube video ID.');

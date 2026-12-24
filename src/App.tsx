@@ -623,7 +623,7 @@ export function App() {
                 className="block w-full max-w-3xl mx-auto rounded-2xl border border-indigo-500/60 bg-indigo-950/70 p-4 text-left hover:bg-indigo-900 focus-visible:ring-2 focus-visible:ring-indigo-300">
                 <span className="block text-sm font-bold text-indigo-300">Continue</span>
                 <span className="block text-xl font-bold wrap-anywhere">{identity.title}</span>
-                <span className="block text-sm text-slate-300 wrap-anywhere">{identity.language} · {identity.detail}</span>
+                <span className="block text-sm text-slate-300 wrap-anywhere">{[identity.language, library.attempts.get(resume.id), identity.detail].filter(Boolean).join(' · ')}</span>
                 <span className="block mt-2 font-semibold">{library.statuses.get(resume.id)?.text}</span>
               </button>
             )}
@@ -639,6 +639,7 @@ export function App() {
             {/* Recent Projects Section */}
             <RecentProjectsList
               projects={view === 'home' ? library?.projects ?? [] : []}
+              attempts={library?.attempts}
               statuses={library?.statuses}
               onSelectProject={handleSelectRecentProject}
               onNewAttempt={async selected => {
@@ -696,7 +697,7 @@ export function App() {
             <SubtitleImportPanel
               youtubeUrl={pendingVideo.youtubeUrl}
               getRecordingDurationMs={() => playerDurationMs(previewPlayerRef.current) ?? pendingVideo.durationMs}
-              onTrackImported={track => createProject(pendingVideo, track)}
+              onTrackImported={(track, title) => createProject({ ...pendingVideo, title: title || pendingVideo.title }, track)}
               onCancel={() => window.history.back()}
             />
 

@@ -1,3 +1,4 @@
+import { LineSeek } from '../features/video/lineSeek';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLearningStore } from '../stores/useLearningStore';
 import { PLAYBACK_SPEEDS, type PlayerState, type VideoPlayerAdapter } from '../types/player';
@@ -6,6 +7,7 @@ import type { SubtitleCue } from '../types/transcript';
 export function usePlayback(cue: SubtitleCue, practice: boolean, repeat: boolean, inactive: boolean,
   savedSpeed?: number, follow?: SubtitleCue) {
   const { currentTimeMs, setCurrentTimeMs, playerState, setPlayerState } = useLearningStore();
+  const [lineSeek] = useState(() => new LineSeek());
   const player = useRef<VideoPlayerAdapter | null>(null);
   const pendingPlay = useRef(practice && !inactive);
   const position = useRef(practice ? cue.startMs : currentTimeMs);
@@ -21,6 +23,7 @@ export function usePlayback(cue: SubtitleCue, practice: boolean, repeat: boolean
   const continuous = !!follow && follow.startMs > cue.startMs && (!duration || follow.startMs < duration);
 
   const ready = useCallback((adapter: VideoPlayerAdapter) => {
+    lineSeek.cancel();
     player.current = adapter;
     if (position.current > 0) adapter.seekTo(position.current / 1000);
     setCurrentTimeMs(position.current);
@@ -36,9 +39,10 @@ export function usePlayback(cue: SubtitleCue, practice: boolean, repeat: boolean
       pendingPlay.current = false;
       adapter.play();
     } else adapter.pause();
-  }, [setCurrentTimeMs, setPlayerState, speed]);
+  }, [lineSeek, setCurrentTimeMs, setPlayerState, speed]);
 
   const state = useCallback((status: PlayerState) => {
+    if (status !== 'playing' && status !== 'buffering') lineSeek.cancel();
     if (status === 'error' || status === 'loading') {
       // Retry the current question from its start, including after a natural transition.
       if (practice) position.current = cue.startMs;
@@ -50,27 +54,40 @@ export function usePlayback(cue: SubtitleCue, practice: boolean, repeat: boolean
     if (status === 'playing') setStarted(true);
     if (status === 'ended') setFinished(true);
     setPlayerState(status);
-  }, [practice, cue.startMs, setPlayerState]);
+  }, [lineSeek, practice, cue.startMs, setPlayerState]);
 
   useEffect(() => {
     if (!inactive) return;
+    lineSeek.cancel();
     player.current = null;
     pendingPlay.current = false;
     setStarted(false);
     setPlayerState('paused');
-  }, [inactive, setPlayerState]);
+  }, [lineSeek, inactive, setPlayerState]);
+
+  useEffect(() => {
+    lineSeek.keepCue(cue.id);
+  }, [lineSeek, cue.id]);
 
   useEffect(() => {
     const adapter = player.current;
     if (inactive || playerState !== 'playing' || !adapter) return;
     const timer = setInterval(() => {
       const now = Math.round(adapter.getCurrentTime() * 1000);
+      const seek = lineSeek.check(adapter, now);
+      if (seek === 'waiting') return;
+      if (seek === 'failed') {
+        clearInterval(timer);
+        adapter.pause();
+        setFinished(practice);
+        return;
+      }
       const length = Math.round(adapter.getDuration() * 1000);
       if (length > 0) setDuration(length);
       const end = length > 0 ? Math.min(cue.endMs, length) : cue.endMs;
       if ((repeat || (practice && !continuous)) && now >= Math.max(cue.startMs, end - 30)) {
         if (repeat) {
-          adapter.seekTo(cue.startMs / 1000);
+          lineSeek.seek(adapter, cue.id, cue.startMs);
           setCurrentTimeMs(cue.startMs);
         } else {
           adapter.pause();
@@ -80,14 +97,15 @@ export function usePlayback(cue: SubtitleCue, practice: boolean, repeat: boolean
       } else setCurrentTimeMs(now);
     }, practice || repeat ? 45 : 90);
     return () => clearInterval(timer);
-  }, [inactive, playerState, practice, repeat, continuous, cue, setCurrentTimeMs]);
+  }, [lineSeek, inactive, playerState, practice, repeat, continuous, cue, setCurrentTimeMs]);
 
   const pause = useCallback(() => {
+    lineSeek.cancel();
     const wasPlaying = playing || pendingPlay.current;
     pendingPlay.current = false;
     player.current?.pause();
     return wasPlaying;
-  }, [playing]);
+  }, [lineSeek, playing]);
 
   const play = useCallback(() => {
     if (player.current) player.current.play();
@@ -117,20 +135,20 @@ export function usePlayback(cue: SubtitleCue, practice: boolean, repeat: boolean
   }
 
   const start = useCallback((line: SubtitleCue, autoplay = true) => {
+    const adapter = player.current;
+    if (adapter && !lineSeek.seek(adapter, line.id, line.startMs)) return;
     position.current = line.startMs;
     setCurrentTimeMs(line.startMs);
     setStarted(false);
     setFinished(false);
-    const adapter = player.current;
     pendingPlay.current = autoplay && !adapter;
     if (!adapter) return;
-    adapter.seekTo(line.startMs / 1000);
     if (autoplay) {
       // A seek within a playing recording does not fire a new play event.
       if (useLearningStore.getState().playerState === 'playing') setStarted(true);
       adapter.play();
     }
-  }, [setCurrentTimeMs]);
+  }, [lineSeek, setCurrentTimeMs]);
 
   function toggle(first: SubtitleCue) {
     if (playing || pendingPlay.current) pause();
@@ -143,6 +161,6 @@ export function usePlayback(cue: SubtitleCue, practice: boolean, repeat: boolean
     player.current?.setPlaybackRate(next);
     setSpeed(next);
   }
-  return { state, ready, start, toggle, pause, play, playing, started, finished, duration, speed,
+  return { cancelSeek: () => lineSeek.cancel(), state, ready, start, toggle, pause, play, playing, started, finished, duration, speed,
     canSlow: speed > speeds[0], changeSpeed, continuous, resumeAfterClip, getCurrentTimeMs, switchSource };
 }

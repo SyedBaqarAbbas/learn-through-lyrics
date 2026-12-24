@@ -5,6 +5,7 @@ declare global {
   interface Window {
     tvPlayer: YTPlayer & {
       time: number;
+      seekDelay: number;
       duration: number;
       rate: number;
       calls: (string | number)[];
@@ -22,6 +23,7 @@ export async function mockTvPlayer(page: Page, autoReady = true) {
     const PlayerState = { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 };
     class Player implements YTPlayer {
       time = 0;
+      seekDelay = 0;
       duration = 180;
       rate = 1;
       state = PlayerState.UNSTARTED;
@@ -41,7 +43,11 @@ export async function mockTvPlayer(page: Page, autoReady = true) {
       playVideo() { this.calls.push('play'); this.signal(PlayerState.PLAYING); }
       pauseVideo() { this.calls.push('pause'); this.signal(PlayerState.PAUSED); }
       stopVideo() { this.signal(PlayerState.ENDED); }
-      seekTo(seconds: number) { this.calls.push(seconds); this.time = seconds; }
+      seekTo(seconds: number) {
+        this.calls.push(seconds);
+        if (this.seekDelay) setTimeout(() => { this.time = seconds; }, this.seekDelay);
+        else this.time = seconds;
+      }
       getCurrentTime() { return this.time; }
       getDuration() { return this.duration; }
       setPlaybackRate(rate: number) { this.rate = rate; }
@@ -74,4 +80,13 @@ export async function openTvLesson(page: Page, text = 'Start,Duration,Text\n0,6,
   await page.getByRole('button', { name: 'Add lesson' }).click();
   await page.getByRole('button', { name: 'Save and open' }).click();
   await expect(page.getByRole('button', { name: 'Quiz', exact: true })).toBeVisible();
+}
+
+// Freeze between polls to check command order at the instant of the click.
+export async function delaySeek(page: Page) {
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+  await page.evaluate(() => {
+    window.tvPlayer.calls.length = 0;
+    window.tvPlayer.seekDelay = 300;
+  });
 }

@@ -291,3 +291,38 @@ it('reports text recognition for a perfect single-option question', async () => 
   expect(screen.getByText('First try').nextElementSibling).toHaveTextContent('1');
   expect(screen.queryByText(/listen|flawless/i)).toBeNull();
 });
+
+it.each([0, 300])('replays a short quiz line with a %i ms clock delay', async delay => {
+  await renderLesson(17800);
+  act(() => media.onReady?.(player));
+  fireEvent.click(screen.getByRole('button', { name: /multiple choice/i }));
+  vi.useFakeTimers();
+  try {
+    player.getCurrentTime.mockReturnValue(18);
+    act(() => media.onStateChange?.('playing'));
+    act(() => vi.advanceTimersByTime(100));
+    expect(player.pause).toHaveBeenCalledOnce();
+    act(() => media.onStateChange?.('paused'));
+    act(() => media.onStateChange?.('buffering'));
+    vi.clearAllMocks();
+    if (!delay) player.seekTo.mockImplementationOnce(() => player.getCurrentTime.mockReturnValue(17.55));
+    const replay = screen.getByRole('button', { name: /Replay Line/ });
+    fireEvent.click(replay);
+    fireEvent.click(replay);
+    expect(player.seekTo).toHaveBeenCalledExactlyOnceWith(17.55);
+    expect(player.play).toHaveBeenCalledOnce();
+    expect(player.seekTo.mock.invocationCallOrder[0]).toBeLessThan(player.play.mock.invocationCallOrder[0]);
+    act(() => media.onStateChange?.('playing'));
+    if (delay) {
+      act(() => vi.advanceTimersByTime(delay));
+      player.getCurrentTime.mockReturnValue(17.55);
+      act(() => vi.advanceTimersByTime(100));
+    }
+    expect(player.pause).not.toHaveBeenCalled();
+    player.getCurrentTime.mockReturnValue(18);
+    act(() => vi.advanceTimersByTime(100));
+    expect(player.pause).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
+});

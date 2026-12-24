@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mockTvPlayer } from './tvPlayer';
+import { delaySeek, mockTvPlayer } from './tvPlayer';
 
 async function lesson(page: Page, csv = '0,6,rain falls\n6,6,clouds gather\n12,6,winds blow', autoReady = true) {
   await mockTvPlayer(page, autoReady);
@@ -419,3 +419,26 @@ for (const mode of ['Multiple Choice', 'Typing']) {
     await expect(prompt).toHaveText('Verde ____ verde ____');
   });
 }
+
+test('buffering replay seeks once immediately and stops at the new short line end', async ({ page }) => {
+  await page.clock.install();
+  await lesson(page, '1,0.2,rain\n1.2,2,clouds');
+  await quiz(page);
+  await page.getByRole('button', { name: 'Play first line' }).click();
+  await at(page, 1.2);
+  await expect.poll(() => state(page)).toBe(2);
+  await delaySeek(page);
+  await page.evaluate(() => window.tvPlayer.signal(3));
+  const replay = page.getByRole('button', { name: /Replay Line/ });
+  await replay.click();
+  await replay.click();
+  const calls = () => page.evaluate(() => window.tvPlayer.calls);
+  expect(await calls()).toEqual([0.75, 'play']);
+  await page.clock.runFor(400);
+  expect(await calls()).toEqual([0.75, 'play']);
+  expect(await page.evaluate(() => window.tvPlayer.time)).toBe(0.75);
+  await at(page, 1.2);
+  await page.clock.runFor(100);
+  expect(await calls()).toEqual([0.75, 'play', 'pause']);
+  await expect(page.getByText('Question 1 of 2', { exact: true })).toBeVisible();
+});

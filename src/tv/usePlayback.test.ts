@@ -68,3 +68,66 @@ it('keeps answers available at an automatic stop and replays the same line on Pl
   expect(audio.play).toHaveBeenCalledOnce();
   unmount();
 });
+
+it.each([false, true])('waits for a backward clock update before enforcing a short boundary (loop %s)', loop => {
+  vi.useFakeTimers();
+  const short = { ...cue, endMs: 4200 };
+  const { result, unmount } = renderHook(() => usePlayback(short, !loop, loop, false));
+  let time = 4.2;
+  const video = { ...adapter(time), getCurrentTime: () => time };
+  act(() => result.current.ready(video));
+  video.seekTo.mockClear();
+  video.pause.mockClear();
+  act(() => result.current.state('playing'));
+  if (!loop) act(() => result.current.start(short));
+  act(() => vi.advanceTimersByTime(300));
+  expect(video.seekTo).toHaveBeenCalledExactlyOnceWith(4);
+  expect(video.pause).not.toHaveBeenCalled();
+  time = 4;
+  act(() => vi.advanceTimersByTime(45));
+  time = 4.2;
+  act(() => vi.advanceTimersByTime(45));
+  expect(video.pause).toHaveBeenCalledTimes(loop ? 0 : 1);
+  expect(video.seekTo).toHaveBeenCalledTimes(loop ? 2 : 1);
+  unmount();
+});
+
+it('stops a stuck loop and allows a fresh replay after the deadline', () => {
+  vi.useFakeTimers();
+  const { result, unmount } = renderHook(() => usePlayback(cue, false, true, false));
+  const video = adapter(10);
+  act(() => result.current.ready(video));
+  video.seekTo.mockClear();
+  video.pause.mockClear();
+  act(() => result.current.state('playing'));
+  // The adapter has not yet reported PAUSED, even after the recovery deadline.
+  act(() => vi.advanceTimersByTime(2500));
+  expect(video.seekTo).toHaveBeenCalledExactlyOnceWith(4);
+  expect(video.pause).toHaveBeenCalledOnce();
+  act(() => result.current.state('paused'));
+  act(() => result.current.start(cue));
+  expect(video.seekTo).toHaveBeenCalledTimes(2);
+  unmount();
+});
+
+it('accepts the first real end after an immediate replay and cancels a delayed replay on pause', () => {
+  vi.useFakeTimers();
+  const short = { ...cue, endMs: 4100 };
+  const { result, unmount } = renderHook(() => usePlayback(short, true, false, false));
+  let time = 4.1;
+  const video = { ...adapter(time), getCurrentTime: () => time };
+  act(() => result.current.ready(video));
+  video.seekTo.mockImplementationOnce(() => { time = 4; });
+  act(() => result.current.start(short));
+  act(() => result.current.state('playing'));
+  time = 4.1;
+  act(() => vi.advanceTimersByTime(45));
+  expect(video.pause).toHaveBeenCalledOnce();
+  act(() => result.current.state('paused'));
+  video.seekTo.mockClear();
+  act(() => result.current.start(short));
+  act(() => result.current.pause());
+  act(() => result.current.start(short));
+  expect(video.seekTo).toHaveBeenCalledTimes(2);
+  unmount();
+});

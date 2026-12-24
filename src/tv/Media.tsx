@@ -7,7 +7,7 @@ interface Props {
   videoId: string;
   ready: (adapter: VideoPlayerAdapter) => void;
   state: (state: PlayerState) => void;
-  textAction?: string;
+  onPracticeText?: () => void;
   onTextOnly?: () => void;
 }
 
@@ -39,7 +39,8 @@ function Recording({ ready, state }: Pick<Props, 'ready' | 'state'>) {
     onEnded={() => state('ended')} onError={() => state('error')} />;
 }
 
-export function Media({ videoId, ready, state, onTextOnly, textAction }: Props) {
+export function Media({ videoId, ready, state, onTextOnly, onPracticeText }: Props) {
+  const textAction = onTextOnly ? 'Text only' : 'Practice text';
   const [failure, setFailure] = useState('');
   const retry = useRef<HTMLButtonElement>(null);
   const status = useRef<'loading' | 'ready' | 'error'>('loading');
@@ -80,7 +81,7 @@ export function Media({ videoId, ready, state, onTextOnly, textAction }: Props) 
         state('loading');
         setFailure('');
       }}>Retry</button>
-      {onTextOnly && <button onClick={onTextOnly}>{textAction}</button>}
+      {(onTextOnly || onPracticeText) && <button onClick={onTextOnly ?? onPracticeText}>{textAction}</button>}
     </div>
   </div>;
   if (!videoId) return <div className="coast">

@@ -146,13 +146,13 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   }
 
   function practiceWithoutAudio() {
-    const target = practice ? mode : 'multiple-choice';
+    const target = 'multiple-choice';
     setRepeat(false);
     setRounds(previous => ({
       ...previous,
       [target]: { ...previous[target], textOnly: true },
     }));
-    if (!practice) setMode(target);
+    setMode(target);
   }
 
   function togglePlayback() {
@@ -229,9 +229,9 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
     <div className={'stage ' + mode}>
       <div className="screen">{textOnly
         ? <div className="failure"><h2>Text only</h2><p>This round continues without audio.</p></div>
-        : <Media videoId={project!.youtubeVideoId} ready={playback.ready} state={playback.state}
-          textAction={practice ? 'Text only' : 'Practice text'}
-          onTextOnly={questions.length ? practiceWithoutAudio : undefined}/>}</div>
+        : <Media onPracticeText={!practice && questions.length ? practiceWithoutAudio : undefined}
+          videoId={project!.youtubeVideoId} ready={playback.ready} state={playback.state}
+          onTextOnly={practice ? () => updateRound({ ...round, textOnly: true }) : undefined}/>}</div>
       {practice ?
         <Quiz key={mode + ':' + cue.id + ':' + round.difficulty} mode={mode}
           index={index} cues={questions} round={round} available={textOnly || started}

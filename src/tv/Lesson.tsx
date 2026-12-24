@@ -1,3 +1,4 @@
+import { starter } from './starter';
 import { prepareQuizCues } from '../features/exercises/exerciseGenerator';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Pause, Play, Repeat1, ListRestart, RotateCcw, SkipBack, SkipForward, Minus, Gauge, Headphones, Film } from 'lucide-react';
@@ -327,7 +328,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
             : { ...round, textOnly: true }) : undefined}/>}</div>
       {practice && !replay ?
         <Quiz key={mode + ':' + cue.id + ':' + currentLevel + ':' + drill?.index + ':' + restartCount} mode={mode}
-          index={index} cues={prompts} round={round} available={textOnly || started}
+          isStarter={project!.id === starter.id} index={index} cues={prompts} round={round} available={textOnly || started}
           retryWord={review?.wordIndex} dialogOpen={!!pending}
           onAssist={() => updateRound({ ...round, assisted: true })}
           onReveal={() => updateRound(revealAnswer(round))}

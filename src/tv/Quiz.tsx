@@ -1,3 +1,4 @@
+import { StarterClue } from '../features/exercises/StarterClue';
 import { scoringRule } from '../features/exercises/scoring';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { generateMultipleChoiceQuestion } from '../features/exercises/exerciseGenerator';
@@ -7,6 +8,7 @@ import { revealStatus, type Answer, type PracticeMode, type Round } from './roun
 import { preferredTargets, wordKey } from './targets';
 
 interface QuizProps {
+  isStarter?: boolean;
   index: number;
   cues: (SubtitleCue & { sourceCount?: number })[];
   mode: PracticeMode;
@@ -19,7 +21,7 @@ interface QuizProps {
   onAnswer: (answer: Answer) => void;
 }
 
-export function Quiz({ index, cues, mode, round, retryWord, available, dialogOpen, onAssist, onReveal, onAnswer }: QuizProps) {
+export function Quiz({ isStarter, index, cues, mode, round, retryWord, available, dialogOpen, onAssist, onReveal, onAnswer }: QuizProps) {
   const cue = cues[index];
   const { blank, seed } = round;
   const difficulty = round.questionDifficulty ?? round.difficulty;
@@ -141,6 +143,8 @@ export function Quiz({ index, cues, mode, round, retryWord, available, dialogOpe
         if (!drill && !round.assisted) onAssist?.();
       }}>Letters</button>
     </form>}
+    {isStarter && mode === 'multiple-choice' && !disabled && rejected.length > 0 &&
+      <StarterClue line={index} wordIndex={item.wordIndex} />}
     {!drill && <small className="scoring-rule">{scoringRule}</small>}
   </section>;
 }

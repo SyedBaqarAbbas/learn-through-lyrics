@@ -30,6 +30,12 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 667 
     await expect(lesson).toContainText('Question 1 of 2');
     await lesson.getByRole('button', { name: 'train' }).press('Enter');
     await expect(lesson).toContainText('Question 2 of 2');
+    const sea = lesson.getByRole('button', { name: 'sea' });
+    await sea.press('Enter');
+    await lesson.getByRole('button', { name: 'Show clue' }).press('Enter');
+    await expect(lesson.getByRole('note')).toBeInViewport();
+    await expect(lesson).toContainText('The ____ was pink above the trees.');
+    await expect(sea).toBeDisabled();
     await lesson.getByRole('button', { name: 'sky' }).press('Enter');
     await expect(lesson.getByText('Starter complete!')).toBeInViewport();
     await lesson.getByRole('button', { name: 'Choose a song' }).press('Enter');

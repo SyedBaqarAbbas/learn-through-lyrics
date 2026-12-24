@@ -1,5 +1,5 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import { expect, test, vi } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { mergeShortCues } from './features/exercises/mergeShortCues';
 import { App } from './App';
 import { TvApp } from './tv/main';
@@ -52,18 +52,25 @@ test('empty Home keeps web search and the focused TV starter', async () => {
   expect(screen.getByText('The Last Train')).toBeVisible();
 });
 
-async function openStarter() {
+afterEach(() => { vi.unstubAllGlobals(); });
+
+async function starterHome() {
   vi.mocked(getAllProjects).mockResolvedValue([]);
   vi.mocked(saveProgress).mockClear();
-  const { container } = render(<App/>);
+  const { container, unmount } = render(<App/>);
   const start = await screen.findByRole('button', { name: /Try a starter lesson/ });
   // jsdom lacks the native modal methods.
   const dialog = container.querySelector('dialog')!;
   dialog.showModal = () => { dialog.open = true; };
   dialog.close = () => { dialog.open = false; fireEvent(dialog, new Event('close')); };
+  return { start, dialog, unmount };
+}
+
+async function openStarter() {
+  const { start, dialog, unmount } = await starterHome();
   fireEvent.click(start);
   expect(screen.getByText('We caught the last ____ to the sea.')).toBeVisible();
-  return { start, dialog };
+  return { start, dialog, unmount };
 }
 
 function missFirstAnswer(dialog: HTMLDialogElement) {
@@ -90,6 +97,49 @@ test('a vocabulary clue keeps the starter question open for another guess', asyn
   expect(screen.getByText('Starter complete!')).toBeVisible();
   expect(screen.queryByText(/look up/i)).toBeNull();
   expect(saveProgress).not.toHaveBeenCalled();
+});
+
+test('Home preserves starter mistakes through extra practice and review until a perfect replay', async () => {
+  const storage = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+  });
+  const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+  const first = await openStarter();
+  click('train');
+  click('sea');
+  click('sky');
+  expect(screen.getByText('1 of 2 correct on the first try · 1 corrected')).toBeVisible();
+  click(/Continue English practice/);
+  click('bag');
+  click('map');
+  click('Choose a song');
+  first.unmount();
+
+  const reopened = await starterHome();
+  expect(reopened.start).toHaveTextContent('Starter complete · 1 missed word');
+  click('Review missed words');
+  expect(screen.getByText(/Question 1 of 1/)).toBeVisible();
+  expect(screen.getByText('The ____ was pink above the trees.')).toBeVisible();
+  click('sea');
+  click('Show clue');
+  expect(screen.getByRole('note')).toHaveTextContent(/look up/i);
+  expect(screen.getByRole('button', { name: 'sea' })).toBeDisabled();
+  click('sky');
+  expect(screen.getByText('Review complete!')).toBeVisible();
+  click('Choose a song');
+  reopened.unmount();
+
+  const reviewed = await starterHome();
+  expect(reviewed.start).toHaveTextContent('Starter complete · 1 missed word · Reviewed');
+  fireEvent.click(reviewed.start);
+  click('train');
+  click('sky');
+  expect(screen.getByText('2 of 2 correct on the first try · 0 corrected')).toBeVisible();
+  click('Choose a song');
+  expect(reviewed.start).toHaveTextContent('Starter complete · 0 missed words');
+  expect(screen.queryByRole('button', { name: 'Review missed words' })).toBeNull();
 });
 
 test.each([false, true])('continue beginner English practice after starter (corrected answer: %s)', async correctMistake => {

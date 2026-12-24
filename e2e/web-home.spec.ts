@@ -18,6 +18,34 @@ async function checkHome(page: Page) {
   await expect(page.getByText('Direct Profile Takedown Contact')).toBeHidden();
 }
 
+test('Starter review survives reload and opens only the missed question', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Try a starter lesson/ }).click();
+  const lesson = page.getByRole('dialog', { name: 'The Last Train' });
+  const choose = (name: string) => lesson.getByRole('button', { name, exact: true }).click();
+  await choose('train');
+  await choose('sea');
+  await choose('sky');
+  await expect(lesson).toContainText('1 of 2 correct on the first try · 1 corrected');
+  await lesson.getByRole('button', { name: /Continue English practice/ }).click();
+  await choose('bag');
+  await choose('map');
+  await choose('Choose a song');
+  await page.reload();
+
+  const starter = page.getByRole('button', { name: /Starter complete · 1 missed word/ });
+  await expect(starter).toBeVisible();
+  const review = page.getByRole('button', { name: 'Review missed words' });
+  await review.press('Enter');
+  await expect(lesson).toContainText('Question 1 of 1');
+  await choose('sky');
+  await expect(lesson).toContainText('Review complete!');
+  await choose('Choose a song');
+  await expect(review).toBeFocused();
+  await page.reload();
+  await expect(starter).toContainText('Reviewed');
+});
+
 for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 667 }]) {
   test(`Keyboard starter returns to song search at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);

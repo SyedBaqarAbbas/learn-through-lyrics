@@ -330,6 +330,9 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
         <Quiz key={mode + ':' + cue.id + ':' + currentLevel + ':' + drill?.index + ':' + restartCount} mode={mode}
           isStarter={project!.id === starter.id} index={index} cues={prompts} round={round} available={textOnly || started}
           retryWord={review?.wordIndex} dialogOpen={!!pending}
+          onEdit={(draft, hinted) => updateRound(drill
+            ? { ...round, drill: { ...drill, draft, hinted } }
+            : { ...round, activeId: cue.id, draft, hinted })}
           onAssist={() => updateRound({ ...round, assisted: true })}
           onReveal={() => updateRound(revealAnswer(round))}
           onAnswer={answer => updateRound(drill ? submitDrill(round, answer) : submit(round, questions, index, answer))}/>

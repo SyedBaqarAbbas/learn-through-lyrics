@@ -10,3 +10,9 @@ export const track = {
     { id: 'b', index: 1, text: 'The second line', normalizedText: 'the second line', startMs: 6000, endMs: 11000 },
   ],
 };
+
+export const briefing = {
+  videoId: 'report00001', title: 'Weather briefing', artist: 'Forecast desk', byline: 'Forecast desk', duration: 65,
+};
+export const briefings = [briefing, briefing, { ...briefing, videoId: 'report00002' },
+  { ...briefing, videoId: 'report00003', detail: 'Evening edition' }];

@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronRight, LoaderCircle, Search } from 'lucide-react';
-import { subtitleTrackSchema, type SubtitleTrack } from '../../types/transcript';
+import { subtitleTrackSchema, type SubtitleTrack, type VideoProject } from '../../types/transcript';
 import { extractYouTubeVideoId } from '../video/youtubeUrl';
 import { searchQuery, type MusicResult, type SearchKind } from './api';
+import { retryLabels, type RecordingChecks } from './useRecordingChecks';
 import { searchResults, type SearchResult } from './searchResults';
 
 const initialCount = 8;
-type ResultRow = SearchResult & { synced?: boolean };
 
 interface MusicSearchProps {
+  checks: RecordingChecks;
+  projects: VideoProject[];
   apiUrl: string;
   autoFocus: boolean;
   onLinkChange: (url: string) => void;
@@ -34,12 +36,15 @@ export function SearchInstead({ onClick }: { onClick: () => void }) {
   );
 }
 
-export function MusicSearch({ apiUrl, autoFocus, onLinkChange, onImportLink, onSelect }: MusicSearchProps) {
+export function MusicSearch({ checks, projects, apiUrl, autoFocus, onLinkChange, onImportLink, onSelect }: MusicSearchProps) {
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<SearchKind>('songs');
-  const [results, setResults] = useState<ResultRow[]>([]);
+  const [results, setResults] = useState<SearchResult[]>([]);
   const [expanded, setExpanded] = useState(false);
   const remaining = results.length - initialCount;
+  const savedIds = new Set(projects.map(project => project.youtubeVideoId));
+  const hiddenReady = results.slice(initialCount).filter(item =>
+    savedIds.has(item.videoId) || checks.outcomes.get(item.videoId) === 'matched').length;
   const [searching, setSearching] = useState(false);
   const [message, setMessage] = useState('');
   const [selection, setSelection] = useState<{ id: string; error?: string } | null>(null);
@@ -114,12 +119,14 @@ export function MusicSearch({ apiUrl, autoFocus, onLinkChange, onImportLink, onS
     try {
       track = subtitleTrackSchema.nullable().parse(await load('lyrics', params, signal));
     } catch {
-      if (!signal.aborted) setSelection({ id, error: 'Couldn’t reach the lyrics service. Select the track to retry.' });
+      if (signal.aborted) return;
+      checks.remember(id, 'unavailable');
+      setSelection({ id, error: 'Couldn’t reach the lyrics service. Select the track to retry.' });
       return;
     }
     if (signal.aborted) return;
     const matched = track && track.cues.length >= 2 ? track : null;
-    setResults(rows => rows.map(row => row.videoId === id ? { ...row, synced: !!matched } : row));
+    checks.remember(id, matched ? 'matched' : 'missing');
     if (!matched) {
       setSelection({ id, error: 'No synced lyrics matched this recording. Try another version or add your own subtitles.' });
       return;
@@ -211,22 +218,25 @@ export function MusicSearch({ apiUrl, autoFocus, onLinkChange, onImportLink, onS
           {(expanded ? results : results.slice(0, initialCount)).map((item, index) => {
             const selected = selection?.id === item.videoId;
             const loading = selected && !selection.error;
+            const outcome = checks.outcomes.get(item.videoId);
+            const saved = savedIds.has(item.videoId);
             const time = `${Math.floor(item.duration / 60)}:${String(item.duration % 60).padStart(2, '0')}`;
             return (
               <li key={item.videoId}>
-                <button type="button" autoFocus={index === initialCount} disabled={loading} onClick={() => select(item)}
-                  className="flex items-center gap-3 w-full p-3 text-left cursor-pointer hover:bg-slate-800 focus-visible:outline-offset-[-3px] disabled:bg-indigo-500/10">
+                <button type="button" autoFocus={index === initialCount} aria-disabled={loading} onClick={() => { if (!loading) select(item); }}
+                  className="flex items-center gap-3 w-full p-3 text-left cursor-pointer hover:bg-slate-800 focus-visible:outline-offset-[-3px] aria-disabled:bg-indigo-500/10">
                   <img src={`https://i.ytimg.com/vi/${item.videoId}/mqdefault.jpg`} alt=""
                     className={`h-12 rounded-lg bg-slate-800 object-cover shrink-0 ${kind === 'songs' ? 'w-12' : 'w-20'}`} />
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm font-semibold text-slate-100 line-clamp-2 break-words">{item.title}</span>
-                    <span className="block text-sm text-slate-300 mt-1 break-words">{item.byline}</span>
+                    <span className="block text-sm text-slate-300 mt-1 break-words">{item.byline}{item.description && ` · ${item.description}`}</span>
                     <span className="flex flex-wrap gap-x-2 text-xs font-medium">
                       {item.artistMatch && <span className="text-indigo-300">Artist match</span>}
                       {item.version && <span className="capitalize text-amber-200">{item.version}</span>}
                       {loading ? <span role="status" className="text-indigo-300">Finding synced lyrics…</span>
-                        : item.synced === true ? <span className="text-emerald-300">Synced lyrics found</span>
-                        : item.synced === false && <span className="text-slate-400">No synced match</span>}
+                        : outcome === 'matched' ? <span className="text-emerald-300">Synced lyrics found</span>
+                        : outcome && <span className="text-amber-200">{retryLabels[outcome]}</span>}
+                      {saved && <span className="text-emerald-300">In library</span>}
                     </span>
                   </span>
                   <span className="text-xs text-slate-400 tabular-nums">{time}</span>
@@ -250,6 +260,7 @@ export function MusicSearch({ apiUrl, autoFocus, onLinkChange, onImportLink, onS
         <button type="button" className="w-full py-2 text-sm font-semibold text-indigo-300 hover:underline cursor-pointer"
           onClick={() => setExpanded(true)}>
           Show {remaining} more {remaining === 1 ? 'recording' : 'recordings'}
+          {hiddenReady > 0 && ` · ${hiddenReady} saved or matched`}
         </button>
       )}
     </div>

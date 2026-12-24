@@ -58,11 +58,13 @@ export function parseMusicResults(raw: unknown, limit = 8): MusicResult[] {
       // A collaboration has multiple artist runs before the first bullet. LRCLIB
       // often credits just the lead artist. Keep the complete credit for display.
       const [minutes, seconds] = time.split(':').map(Number);
+      const credits = details.map(run => run.text).join('').split(' • ');
       const item = resultSchema.safeParse({
         videoId: row.playlistItemData.videoId,
         title: columns[0]?.map(run => run.text).join(''),
         artist: details[0]?.text,
-        byline: details.map(run => run.text).join('').split(' • ')[0],
+        byline: credits[0],
+        detail: credits.slice(1, -1).join(' • ') || undefined,
         duration: minutes * 60 + seconds,
       });
       if (item.success) results.set(item.data.videoId, item.data);

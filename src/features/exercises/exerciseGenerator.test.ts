@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeText } from '../transcripts/subtitleParser';
-import { cleanTargetWord, generateMultipleChoiceQuestion, prepareQuizCues } from './exerciseGenerator';
+import { cleanTargetWord, generateMultipleChoiceQuestion, prepareQuizCues, retryOptions } from './exerciseGenerator';
 
 function exercise(text: string) {
   const cue = { id: 'test', index: 0, startMs: 0, endMs: 6000, text, normalizedText: normalizeText(text) };
@@ -118,4 +118,12 @@ describe('web quiz opening', () => {
     expect(cues).toHaveLength(3);
     expect(generateMultipleChoiceQuestion(cues[0], cues, 'intermediate')?.targetWord).toBe('Ay');
   });
+});
+
+it('moves a two-choice retry only when it would repeat the original position', () => {
+  const item = { options: ['north', 'south'], correctOptionIndex: 1 };
+  expect(retryOptions(item, 0)).toEqual(['north', 'south']);
+  expect(retryOptions(item, 1)).toEqual(['south', 'north']);
+  expect(item.options).toEqual(['north', 'south']);
+  expect(retryOptions({ options: ['north'], correctOptionIndex: 0 })).toEqual(['north']);
 });

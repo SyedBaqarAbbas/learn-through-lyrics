@@ -46,15 +46,23 @@ header img { width: 3.6vw }
 .project span { font-weight: 400; opacity: .85 }
 .dialog { justify-content: center; align-items: center; text-align: center }
 .lesson { gap: 2vh }
-.lesson h1 { font-size: 1.24rem; padding: 0 .7vw }
+.lesson-title { min-width: 0; flex: 1; padding: 0 .7vw }
+.lesson h1 { font-size: 1.24rem }
 .mode-note { text-align: center; font-size: .85rem }
-.lesson header .mode-note { max-width: 21vw }
+.lesson header .mode-note { text-align: left }
 .lesson header button { padding: .5em .9em }
 .stage { display: flex; flex: 1; align-items: center; gap: 3vw; min-height: 0 }
 .stage section { flex: 1; min-width: 0 }
 .screen { width: 46vw; aspect-ratio: 16/9; overflow: hidden; border-radius: 1.5vw; background: #090916 }
 .coast { background: url('./coast.svg') center / cover }
 .coast,.embed,.embed > div,.embed iframe,.failure { width: 100%; height: 100%; border: 0 }
+.local-audio {
+  display: grid; height: 100%; place-content: center; justify-items: center; gap: 1.4vw; padding: 2vw;
+  background: linear-gradient(#10112499, #101124f2), url('./coast.svg') center / cover;
+}
+.local-audio p { color: white; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+#source-note { font-size: .85rem; max-width: 55vw }
+#source-note[role=alert] { color: #ffc4c4 }
 .embed { position: relative }
 .embed p,.failure { position: absolute; inset: 0; display: grid; place-content: center; padding: 2vw; text-align: center; background: #15162d }
 .failure { position: static }

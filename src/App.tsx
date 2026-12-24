@@ -311,10 +311,13 @@ export function App() {
   const pendingIndex = useMemo(() => quizCues.findIndex(cue => !completedCueIds.has(cue.id)),
     [quizCues, completedCueIds]);
   const pendingCue = quizCues[pendingIndex];
+  // Next Line moves the lock explicitly, even if playback crosses a cue boundary.
+  const waitingForNext = mode === 'multiple-choice' && !textOnly && pendingIndex > 0
+    && exerciseLockedCueId === quizCues[pendingIndex - 1].id;
   // Question one is available as soon as the subtitles are, even during an intro or network wait.
-  const showPending = pendingCue && (pendingIndex === 0 || textOnly ||
+  const showPending = pendingCue && !waitingForNext && (pendingIndex === 0 || textOnly ||
     currentTimeMs >= pendingCue.startMs || exerciseLockedCueId === pendingCue.id);
-  // Keep the solved sentence visible until the next lyric actually starts.
+  // Typing follows the clock while Multiple Choice waits for navigation.
   const currentQuestion = showPending ? pendingCue
     : quizCues[pendingIndex < 0 ? quizCues.length - 1 : pendingIndex - 1] ?? null;
   const transcriptIndex = exercise && currentQuestion && (textOnly || activeCueIndex < 0) ? currentQuestion.index
@@ -330,11 +333,13 @@ export function App() {
   }, [view, pendingIndex, quizCues, currentDifficulty, exerciseSeed, activeTrack?.languageCode]);
   const canAdvance = !!(pendingCue && currentQuestion && completedCueIds.has(currentQuestion.id));
 
+  // Keep playback and the question lock on the same line during feedback.
+  const exerciseCue = mode === 'multiple-choice' && canAdvance ? currentQuestion : pendingCue;
   useEffect(() => {
-    if (exercise && showPending && exerciseLockedCueId !== pendingCue.id) {
-      setExerciseLockedCueId(pendingCue.id);
+    if (exercise && exerciseCue && exerciseCue === currentQuestion && exerciseLockedCueId !== exerciseCue.id) {
+      setExerciseLockedCueId(exerciseCue.id);
     }
-  }, [exercise, showPending, exerciseLockedCueId, pendingCue, setExerciseLockedCueId]);
+  }, [exercise, exerciseCue, currentQuestion, exerciseLockedCueId, setExerciseLockedCueId]);
 
   const typingInput = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
@@ -380,11 +385,11 @@ export function App() {
       const player = playerAdapterRef.current;
       if (!player) return;
       const timeMs = Math.round(player.getCurrentTime() * 1000);
-      const stopCue = pendingCue ?? reviewTarget.current;
+      const stopCue = exerciseCue ?? reviewTarget.current;
       if (exercise && stopCue) {
         const stopMs = Math.max(stopCue.startMs, stopCue.endMs - 50);
         if (timeMs >= stopMs) {
-          if (!pendingCue && performance.now() < repeatSeekDeadline.current) return;
+          if (!exerciseCue && performance.now() < repeatSeekDeadline.current) return;
           // Clamp before publishing the clock so the transcript cannot flash
           // the next lyric while YouTube acknowledges the pause.
           setCurrentTimeMs(stopMs);
@@ -416,7 +421,7 @@ export function App() {
     }, 100);
 
     return () => clearInterval(interval);
-  }, [view, playerState, exercise, pendingCue, repeatMode, changeRepeat, setCurrentTimeMs, setRepeatMode]);
+  }, [view, playerState, exercise, exerciseCue, repeatMode, changeRepeat, setCurrentTimeMs, setRepeatMode]);
 
   // Save every answer or pause, plus a periodic checkpoint during playback.
   // Reading the clock directly as an effect dependency would write at 10 Hz.
@@ -568,16 +573,11 @@ export function App() {
     const next = quizCues[pendingIndex + 1];
     if (!isCorrect || !next) return;
     if (silent) setCurrentTimeMs(next.startMs);
-    if (textOnly) return;
-    // A learner can answer before the recording is ready. Typing moves ahead
-    // immediately and Multiple Choice keeps its explicit Next Line action.
-    if (!hasPlayed && playerState !== 'playing') {
-      if (mode === 'typing') setExerciseLockedCueId(next.id);
-      return;
-    }
-    // A correct early answer leaves uninterrupted playback alone. A late
-    // answer releases the automatic pause after the feedback has been shown.
-    if (playerState !== 'playing') {
+    if (textOnly || mode !== 'typing' || playerState === 'playing') return;
+    // Typing can continue before playback starts without starting the recording.
+    if (!hasPlayed) {
+      setExerciseLockedCueId(next.id);
+    } else {
       window.clearTimeout(resumeTimer.current);
       resumeTimer.current = window.setTimeout(() => {
         playerAdapterRef.current?.play();

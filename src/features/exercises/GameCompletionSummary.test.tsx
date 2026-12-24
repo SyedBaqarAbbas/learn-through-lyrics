@@ -1,6 +1,7 @@
 import { captureProgress, openLesson } from '../persistence/webProgress';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { TranscriptView } from '../transcripts/TranscriptView';
 import { GameCompletionSummary } from './GameCompletionSummary';
 import { useLearningStore } from '../../stores/useLearningStore';
 
@@ -124,7 +125,7 @@ describe('GameCompletionSummary Component', () => {
     expect(screen.getByText(expected, { normalizer: text => text })).toBeVisible();
   });
 
-  it('replays and resumes distinct misses without changing saved results', () => {
+  it.each(['multiple-choice', 'typing'] as const)('conceals and resumes distinct %s misses without changing saved results', mode => {
     const cues = ['rain falls', 'sun shines', 'clouds gather'].map((text, index) => ({
       id: String(index), index, text, normalizedText: text, startMs: index * 6000, endMs: index * 6000 + 6000,
     }));
@@ -134,7 +135,7 @@ describe('GameCompletionSummary Component', () => {
     };
     openLesson(project);
     useLearningStore.setState({
-      mode: 'multiple-choice', score: 22, totalAttempts: 7, correctAnswers: 3,
+      mode, score: 22, totalAttempts: 7, correctAnswers: 3,
       outcomes: { firstTry: 1, retry: 2, assisted: 0, revealed: 0 },
       completedCueIds: new Set(cues.map(cue => cue.id)),
     });
@@ -144,13 +145,20 @@ describe('GameCompletionSummary Component', () => {
     const original = structuredClone(captureProgress());
     openLesson(project, original);
     const replay = vi.fn();
-    const summary = <GameCompletionSummary totalCues={3} allCues={cues} onReplayPhrase={replay} onRestartGame={vi.fn()} />;
+    const summary = (
+      <>
+        <GameCompletionSummary totalCues={3} allCues={cues} onReplayPhrase={replay} onRestartGame={vi.fn()} />
+        <TranscriptView cues={cues} activeCueIndex={0} mode={mode}
+          completedCueIds={useLearningStore.getState().completedCueIds} onSeekToCue={vi.fn()} />
+      </>
+    );
     const view = render(summary);
     for (const [word, index] of [['rain', 0], ['gather', 2]] as const) {
       fireEvent.click(screen.getByRole('button', { name: 'Replay phrase for ' + word }));
       expect(replay).toHaveBeenLastCalledWith(cues[index]);
     }
     fireEvent.click(screen.getByText('Retry missed words'));
+    expect(view.container).not.toHaveTextContent(/rain/i);
     function answer(value: string) {
       fireEvent.change(screen.getByLabelText('Type missing word'), { target: { value } });
       fireEvent.click(screen.getByText('Check answer'));
@@ -158,12 +166,15 @@ describe('GameCompletionSummary Component', () => {
     answer('wrong');
     expect(screen.getByText('Try again.')).toBeVisible();
     expect(screen.getByText('____ falls')).toBeVisible();
+    expect(view.container).not.toHaveTextContent(/rain/i);
     answer('Rain');
+    expect(view.container).not.toHaveTextContent(/gather/i);
     expect(screen.getByText('clouds ____')).toBeVisible();
     answer('wrong again');
     view.unmount();
     openLesson(project, structuredClone(captureProgress()));
     const resumed = render(summary);
+    expect(resumed.container).not.toHaveTextContent(/gather/i);
     expect(screen.getByText('Missed word 2 of 2')).toBeVisible();
     expect(screen.getByText('clouds ____')).toBeVisible();
     fireEvent.click(screen.getByText('Back to results'));
@@ -176,6 +187,7 @@ describe('GameCompletionSummary Component', () => {
     answer('gather');
     expect(screen.getByText('Review complete!')).toBeVisible();
     expect(screen.getByText('Missed in the quiz (2)')).toBeVisible();
+    expect(screen.getByText('clouds gather')).toBeVisible();
     resumed.unmount();
     openLesson(project, structuredClone(captureProgress()));
     render(summary);

@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { mergeShortCues, findMergedCueIndex } from './mergeShortCues';
+import { mergeShortCues } from './mergeShortCues';
 import type { SubtitleCue } from '../../types/transcript';
 
 function makeCue(id: string, index: number, startMs: number, endMs: number, text: string): SubtitleCue {
   return { id, index, startMs, endMs, text, normalizedText: text.toLowerCase() };
 }
 
-describe('mergeShortCues', () => {
+describe('legacy progress groups', () => {
   it('returns empty array for empty input', () => {
     expect(mergeShortCues([])).toEqual([]);
   });
@@ -34,6 +34,15 @@ describe('mergeShortCues', () => {
     expect(merged[0].endMs).toBe(8000);
     expect(merged[0].text).toBe('Short Long enough');
     expect(merged[0].index).toBe(0); // Uses first cue's index
+  });
+
+  it('keeps the original IDs when the old composite ID is ambiguous', () => {
+    const [group] = mergeShortCues([
+      makeCue('one+two', 0, 0, 900, 'First'),
+      makeCue('three', 1, 900, 2000, 'Second'),
+    ]);
+    expect(group.id).toBe('one+two+three');
+    expect(group.sourceIds).toEqual(['one+two', 'three']);
   });
 
   it('merges multiple consecutive short cues', () => {
@@ -107,39 +116,5 @@ describe('mergeShortCues', () => {
     expect(merged).toHaveLength(2);
     expect(merged[0].text).toBe('Long');
     expect(merged[1].text).toBe('Short last');
-  });
-});
-
-describe('findMergedCueIndex', () => {
-  const cues = [
-    makeCue('a', 0, 0, 5000, 'First'),
-    makeCue('b', 1, 5000, 10000, 'Second'),
-    makeCue('c', 2, 10000, 15000, 'Third'),
-  ];
-
-  it('finds the correct cue for a time within range', () => {
-    expect(findMergedCueIndex(cues, 2500)).toBe(0);
-    expect(findMergedCueIndex(cues, 7500)).toBe(1);
-    expect(findMergedCueIndex(cues, 12500)).toBe(2);
-  });
-
-  it('returns -1 for time before first cue', () => {
-    const gappedCues = [makeCue('a', 0, 1000, 5000, 'First')];
-    expect(findMergedCueIndex(gappedCues, 500)).toBe(-1);
-  });
-
-  it('handles boundary values', () => {
-    expect(findMergedCueIndex(cues, 0)).toBe(0);     // start of first
-    expect(findMergedCueIndex(cues, 5000)).toBe(0);   // endMs of first overlaps startMs of second
-    expect(findMergedCueIndex(cues, 5001)).toBe(1);   // clearly in second
-    expect(findMergedCueIndex(cues, 15000)).toBe(2);  // end of last
-  });
-
-  it('returns nearest preceding cue in a gap', () => {
-    const gappedCues = [
-      makeCue('a', 0, 0, 3000, 'First'),
-      makeCue('b', 1, 5000, 10000, 'Second'),
-    ];
-    expect(findMergedCueIndex(gappedCues, 4000)).toBe(0); // In gap, nearest preceding
   });
 });

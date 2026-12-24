@@ -128,8 +128,13 @@ it('continues saved answers from Watch without waiting for the clock', async () 
   act(() => media.onError?.('Offline'));
   fireEvent.click(screen.getByRole('button', { name: 'Practice text' }));
   expect(screen.getByText('Question 2 of 3')).toBeVisible();
+  expect(screen.getByText('2 / 3')).toBeVisible();
+  expect(screen.getByText(/read the sentence.*context/i)).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /^\d\s*rain$/i }));
+  expect(screen.getByText(/reread the words/i, { selector: 'span' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: /^\d\s*clouds$/i }));
   expect(screen.getByText('Question 3 of 3')).toBeVisible();
+  expect(screen.getByText('3 / 3')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: /typing/i }));
   expect(screen.getByRole('button', { name: /replay audio/i })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Retry recording' }));

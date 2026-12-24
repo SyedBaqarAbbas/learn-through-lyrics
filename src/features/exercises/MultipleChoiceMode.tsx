@@ -10,6 +10,8 @@ import { QuizStart } from './QuizStart';
 import { QuizScore } from './QuizScore';
 import { GameCompletionSummary } from './GameCompletionSummary';
 
+const readingRetry = 'Incorrect option! Reread the words around the blank and try another choice.';
+
 interface MultipleChoiceModeProps {
   firstPlay?: boolean;
   currentCue: SubtitleCue | null;
@@ -94,7 +96,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
     } else {
       useLearningStore.getState().recordMistake(activeItem.targetWord, currentCue.text, chosen);
       setPartialAnswer({ ...partial, cueId: currentCue.id, activeBlankIndex, disabledOptions: [...disabledOptions, index] });
-      setAnnouncement('Incorrect option! Try another choice.');
+      setAnnouncement(textOnly ? readingRetry : 'Incorrect option! Try another choice.');
       onAnswerSubmit(false);
     }
   };
@@ -142,7 +144,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
   }
 
   const { words, separators } = question;
-  const activeWordIndex = calculateActiveWordIndex(currentCue, currentTimeMs, words.length);
+  const activeWordIndex = textOnly ? -1 : calculateActiveWordIndex(currentCue, currentTimeMs, words.length);
 
   return (
     <div className="w-full space-y-3">
@@ -231,13 +233,15 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
         {disabledOptions.size > 0 && !isAnswered && (
           <p className="text-xs text-red-400 bg-red-950/40 px-3 py-1 rounded-full border border-red-500/20 flex items-center gap-1.5">
             <AlertCircleIcon className="w-3.5 h-3.5" />
-            <span>Incorrect option! Try another choice or listen to the line again.</span>
+            <span>{textOnly ? readingRetry : 'Incorrect option! Try another choice or listen to the line again.'}</span>
           </p>
         )}
 
         {!isAnswered && disabledOptions.size === 0 && (
           <p className="text-xs text-indigo-300/80 bg-indigo-950/40 px-3 py-1 rounded-full border border-indigo-500/20">
-            Listen as many times as you need, then pick an option below.
+            {textOnly
+              ? 'Read the sentence and use the context to choose what fits the blank.'
+              : 'Listen as many times as you need, then pick an option below.'}
           </p>
         )}
       </div>
@@ -283,7 +287,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
             disabled={textOnly}
             onClick={onReplayLine}
             className="disabled:opacity-50 disabled:cursor-not-allowed px-5 py-3 bg-indigo-600/90 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition shadow-lg cursor-pointer"
-            title="Listen to this line again"
+            title={textOnly ? undefined : 'Listen to this line again'}
           >
             <RotateCcwIcon className="w-4 h-4" />
             <span>Replay Line (R)</span>

@@ -20,11 +20,6 @@ export function usePlayback(cue: SubtitleCue, practice: boolean, repeat: boolean
   // end of the recording cannot be reached just by letting the player run.
   const continuous = !!follow && follow.startMs > cue.startMs && (!duration || follow.startMs < duration);
 
-  useEffect(() => {
-    // A natural transition changes the retry position without issuing a seek.
-    if (practice) position.current = cue.startMs;
-  }, [practice, cue.startMs]);
-
   const ready = useCallback((adapter: VideoPlayerAdapter) => {
     player.current = adapter;
     if (position.current > 0) adapter.seekTo(position.current / 1000);
@@ -45,6 +40,8 @@ export function usePlayback(cue: SubtitleCue, practice: boolean, repeat: boolean
 
   const state = useCallback((status: PlayerState) => {
     if (status === 'error' || status === 'loading') {
+      // Retry the current question from its start, including after a natural transition.
+      if (practice) position.current = cue.startMs;
       player.current = null;
       pendingPlay.current = status === 'loading' && practice;
       setStarted(false);
@@ -53,7 +50,7 @@ export function usePlayback(cue: SubtitleCue, practice: boolean, repeat: boolean
     if (status === 'playing') setStarted(true);
     if (status === 'ended') setFinished(true);
     setPlayerState(status);
-  }, [practice, setPlayerState]);
+  }, [practice, cue.startMs, setPlayerState]);
 
   useEffect(() => {
     if (!inactive) return;
@@ -86,14 +83,37 @@ export function usePlayback(cue: SubtitleCue, practice: boolean, repeat: boolean
   }, [inactive, playerState, practice, repeat, continuous, cue, setCurrentTimeMs]);
 
   const pause = useCallback(() => {
+    const wasPlaying = playing || pendingPlay.current;
     pendingPlay.current = false;
     player.current?.pause();
+    return wasPlaying;
+  }, [playing]);
+
+  const play = useCallback(() => {
+    if (player.current) player.current.play();
+    else pendingPlay.current = true;
   }, []);
 
   const resumeAfterClip = useCallback(() => {
     setFinished(false);
-    player.current?.play();
-  }, []);
+    play();
+  }, [play]);
+
+  function getCurrentTimeMs() {
+    if (!player.current) return playerState === 'error' && !practice ? currentTimeMs : position.current;
+    const time = player.current.getCurrentTime();
+    return Number.isFinite(time) ? Math.round(time * 1000) : currentTimeMs;
+  }
+
+  function switchSource(resume?: boolean) {
+    // A source change keeps the current question open, even after a clip has stopped.
+    position.current = getCurrentTimeMs();
+    const wasPlaying = pause();
+    player.current = null;
+    pendingPlay.current = resume ?? wasPlaying;
+    setCurrentTimeMs(position.current);
+    setPlayerState('loading');
+  }
 
   const start = useCallback((line: SubtitleCue, autoplay = true) => {
     position.current = line.startMs;
@@ -115,13 +135,13 @@ export function usePlayback(cue: SubtitleCue, practice: boolean, repeat: boolean
     if (playing || pendingPlay.current) pause();
     else if (practice && (finished || playerState === 'ended' || currentTimeMs < cue.startMs)) start(cue);
     else if (playerState === 'ended') start(first);
-    else if (player.current) player.current.play();
-    else pendingPlay.current = true;
+    else play();
   }
   function changeSpeed(direction: -1 | 1) {
     const next = speeds[(speeds.indexOf(speed) + direction + speeds.length) % speeds.length];
     player.current?.setPlaybackRate(next);
     setSpeed(next);
   }
-  return { state, ready, start, toggle, pause, playing, started, finished, duration, speed, canSlow: speed > speeds[0], changeSpeed, continuous, resumeAfterClip };
+  return { state, ready, start, toggle, pause, play, playing, started, finished, duration, speed,
+    canSlow: speed > speeds[0], changeSpeed, continuous, resumeAfterClip, getCurrentTimeMs, switchSource };
 }

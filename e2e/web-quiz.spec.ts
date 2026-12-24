@@ -159,6 +159,7 @@ test('Watch and Karaoke retain normal playback and navigation after leaving a qu
   await page.getByRole('button', { name: 'karaoke', exact: true }).click();
   await at(page, 8);
   await expect(page.getByTitle('Next Subtitle', { exact: true })).toBeEnabled();
+  await expect(page.getByText('2 / 3', { exact: true }).locator('..').filter({ hasText: 'Playback line' })).toBeVisible();
   await expect(page.getByText('2 / 3')).toBeVisible();
   expect(await state(page)).toBe(1);
   await page.getByRole('button', { name: 'watch', exact: true }).click();
@@ -216,6 +217,9 @@ test('a single-question replay starts unsolved', async ({ page }) => {
   await lesson(page, '0,6,sun');
   await quiz(page);
   await option(page, 'sun').click();
+  await expect(page.getByText('Multiple Choice · Word recognition')).toBeVisible();
+  await expect(page.getByText(/1 of 1 answers correct/)).toBeVisible();
+  await expect(page.getByText(/listening|master listener/i)).toHaveCount(0);
   await page.getByRole('button', { name: /play again/i }).click();
   await page.getByRole('button', { name: 'Confirm & Restart' }).click();
   await expect(option(page, 'sun')).toBeEnabled();
@@ -293,6 +297,19 @@ test('phone replay returns from the review to the prompt and the score counts in
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
+test('one short text-only question reports recognition without listening claims', async ({ page }) => {
+  await lesson(page, '0,6,sun');
+  await page.evaluate(() => window.tvPlayer.fail(100));
+  await page.getByRole('button', { name: 'Practice text' }).click();
+  await expect(page.getByRole('button', { name: /replay/i })).toHaveCount(0);
+  await option(page, 'sun').click();
+  await expect(page.getByText('All submissions correct')).toBeVisible();
+  await expect(page.getByText('Multiple Choice · Word recognition').locator('..')).toContainText('Text only');
+  await expect(page.getByText(/1 of 1 answers correct/)).toBeVisible();
+  await expect(page.getByText('100%', { exact: true })).toBeVisible();
+  await expect(page.getByText(/listening|master listener/i)).toHaveCount(0);
+});
+
 test('narrow text-only questions give reading clues after each mistake', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await lesson(page, '0,6,It rains\n6,6,It snows\n12,6,It freezes');
@@ -315,6 +332,13 @@ test('narrow text-only questions give reading clues after each mistake', async (
     await correct.click();
   }
   await expect(page.getByText('Question 3 of 3', { exact: true })).toBeVisible();
+  await option(page, 'freezes').click();
+  await expect(page.getByText(/3 of 5 answers correct/)).toBeVisible();
+  await expect(page.getByText('Multiple Choice · Word recognition').locator('..')).toContainText('Text only');
+  await expect(page.getByText(/listening|master listener/i)).toHaveCount(0);
+  await expect(page.getByText('60%', { exact: true })).toBeVisible();
+  await expect(page.getByText('Retry without a hint').locator('..').locator('dd')).toHaveText('2');
+  await expect(page.getByRole('button', { name: /replay/i })).toHaveCount(0);
 });
 
 test.describe('phone quiz navigation', () => {
@@ -346,6 +370,19 @@ test.describe('phone quiz navigation', () => {
     await option(page, 'sun').tap();
     await expect(page.getByText('Words to Revise (0)')).toBeVisible();
   });
+});
+
+test('preloads word blanks in a short mixed-script lesson without a matching tag', async ({ page }) => {
+  await lesson(page, '0,0.3,今天，明天！\n0.3,1,Next 今天', false);
+  await quiz(page);
+  await expect(page.getByText('Question 1 of 2', { exact: true })).toBeVisible();
+  const sentence = page.locator('p').filter({ hasText: /^(____，明天！|今天，____！)$/ });
+  await expect(sentence).toBeVisible();
+  const answer = (await sentence.textContent())!.startsWith('____') ? '今天' : '明天';
+  await expect(option(page, answer)).toBeEnabled();
+  await page.getByRole('button', { name: /^typing$/i }).click();
+  await expect(page.getByRole('textbox', { name: 'Type missing word' })).toBeEnabled();
+  await expect(sentence).toBeVisible();
 });
 
 for (const mode of ['Multiple Choice', 'Typing']) {

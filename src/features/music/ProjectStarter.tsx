@@ -26,7 +26,7 @@ export function ProjectStarter({ library, onResume, onImport, onCreate }: Projec
 
   return (
     <>
-      <p className="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto">
+      <p className={`${searching && library?.projects.length ? "max-sm:sr-only" : ""} text-base sm:text-lg text-slate-300 max-w-2xl mx-auto`}>
         {searching
           ? 'Find a song and fill in the missing words. Songs with synced lyrics need no file.'
           : 'Paste a YouTube link. On the next screen, you’ll need to upload a CSV, SRT or VTT subtitle file.'}

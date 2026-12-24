@@ -148,14 +148,17 @@ test('720p remote opens meanings only in review and Back keeps the selected card
   }
 
   const review = page.getByRole('region', { name: 'Missed words' });
-  await expect(review.getByRole('button', { name: /^Replay phrase for quartz/ })).toBeFocused();
+  const quartz = review.getByRole('button', { name: /^Replay phrase for quartz/ });
+  await expect(quartz).toBeFocused();
+  await page.context().setOffline(true);
+  await expect(quartz).toHaveAccessibleDescription('Meaning unavailable');
+  await expect(review.getByText('Meaning unavailable')).toBeInViewport({ ratio: 1 });
+  await expect(button(page, 'Meaning of quartz')).toHaveCount(0);
   await page.keyboard.press('ArrowRight');
-  await expect(button(page, 'Meaning of quartz')).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.getByText('Meaning unavailable in the offline glossary.')).toBeInViewport({ ratio: 1 });
-  await page.keyboard.press('Escape');
-  await expect(button(page, 'Meaning of quartz')).toBeFocused();
+  await expect(quartz).toBeFocused();
   await page.keyboard.press('ArrowDown');
+  await expect(button(page, 'Replay phrase for hello, question 2')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
   const hello = button(page, 'Meaning of hello');
   await expect(hello).toBeFocused();
   await page.keyboard.press('Enter');

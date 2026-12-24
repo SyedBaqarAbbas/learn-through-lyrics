@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type FileChooser, type Page } from '@playwright/test';
 import { mockTvPlayer } from './tvPlayer';
 
 const option = (page: Page, word: string) => page.getByRole('button', { name: new RegExp('^[1-4] ' + word + '$') });
@@ -87,38 +87,80 @@ test('a saved project download restores a partially solved question in a fresh b
   }
 });
 
-test('invalid backups leave a saved quiz intact and allow an immediate retry on Home', async ({ page }) => {
-  const rejection = await partialQuiz(page);
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Download Project' }).click(),
-  ]);
-  const backup = JSON.parse(await readFile(await download.path(), 'utf8'));
-  await page.getByRole('button', { name: 'Home' }).click();
-  const restore = (text: string) => page.getByLabel('Restore Backup (.json)').setInputFiles({
-    name: 'lesson.json', mimeType: 'application/json', buffer: Buffer.from(text),
-  });
-  const original = page.getByRole('button', { name: `Open ${backup.project.tracks[0].filename}` });
-  const changed = { ...backup.project, title: 'Another lesson' };
-  for (const text of ['{}', '{', JSON.stringify({ ...backup, project: changed, version: 2 })]) {
-    const warning = page.waitForEvent('dialog').then(async dialog => {
+for (const width of [1280, 375]) {
+  test(`invalid backups leave a saved quiz intact and allow an immediate retry on Home at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    // Keep interception active across retries, before any keyboard activation.
+    const choosers: FileChooser[] = [];
+    page.on('filechooser', chooser => choosers.push(chooser));
+    const dialogs: string[] = [];
+    page.on('dialog', async dialog => {
+      dialogs.push(dialog.message());
       await dialog.dismiss();
-      return dialog.message();
     });
-    await restore(text);
-    const message = await warning;
-    expect(message).toContain('Download Project');
-    expect(message).toContain('.json');
-    expect(message).not.toMatch(/invalid_value|exportedAt|undefined|Zod|invalid_type/);
-    await expect(original).toBeVisible();
-  }
+    const rejection = await partialQuiz(page);
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download Project' }).click(),
+    ]);
+    const backup = JSON.parse(await readFile(await download.path(), 'utf8'));
+    await page.getByRole('button', { name: 'Home' }).click();
+    const restore = (text: string) => page.getByLabel('Restore Backup (.json)').setInputFiles({
+      name: 'lesson.json', mimeType: 'application/json', buffer: Buffer.from(text),
+    });
+    const original = page.getByRole('button', { name: `Open ${backup.project.tracks[0].filename}` });
+    const changed = { ...backup.project, title: 'Another lesson' };
+    const warning = page.getByRole('contentinfo').getByRole('alert');
+    const retry = page.getByRole('button', { name: 'Choose another file' });
+    const chooseAgain = async (text: string) => {
+      await expect(retry).toBeFocused();
+      const previousRetry = await retry.elementHandle();
+      await page.keyboard.press('Enter');
+      await expect.poll(() => choosers.length).toBe(1);
+      const [chooser] = choosers.splice(0);
+      expect(await chooser.element().getAttribute('aria-label')).toBe('Restore Backup (.json)');
+      await chooser.setFiles({ name: 'lesson.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+      // Identical errors must not pass the next focus check against the old button.
+      await previousRetry.waitForElementState('hidden');
+    };
 
-  await restore(JSON.stringify({ ...backup, project: { ...changed, id: 'another' } }));
-  await expect(page.getByRole('heading', { name: changed.title })).toBeVisible();
-  await page.reload();
-  await original.click();
-  await expectPartial(page, rejection);
-});
+    const failures = [
+      ['{', 'invalid JSON'],
+      ['{}', 'could not recognize'],
+      ['{}', 'could not recognize'],
+      [JSON.stringify({ ...backup, project: changed, version: 2 }), 'backup version'],
+    ];
+    for (const [index, [text, reason]] of failures.entries()) {
+      if (index === 0) await restore(text);
+      else await chooseAgain(text);
+      await expect(warning).toContainText(reason);
+      await expect(warning).toContainText('Your saved progress is unchanged');
+      await expect(retry).toBeFocused();
+      await expect(retry).toBeInViewport({ ratio: 1 });
+      await expect(warning).toBeInViewport({ ratio: 1 });
+      await expect(page.getByLabel('Restore Backup (.json)')).toHaveValue('');
+      const message = await warning.innerText();
+      expect(message).toContain('Download Project');
+      expect(message).toContain('.json');
+      expect(message).not.toMatch(/invalid_value|exportedAt|undefined|Zod|invalid_type/);
+      await expect(original).toBeVisible();
+    }
+
+    await chooseAgain(JSON.stringify(backup));
+    const comparison = page.getByRole('dialog');
+    await expect(comparison.getByRole('button', { name: 'Keep both' })).toBeFocused();
+    await expect(page.locator('#backup-error')).toHaveCount(0);
+    await comparison.getByRole('button', { name: 'Cancel' }).click();
+    await expect(original).toBeVisible();
+    expect(dialogs).toEqual([]);
+
+    await restore(JSON.stringify({ ...backup, project: { ...changed, id: 'another' } }));
+    await expect(page.getByRole('heading', { name: changed.title })).toBeVisible();
+    await page.reload();
+    await original.click();
+    await expectPartial(page, rejection);
+  });
+}
 
 test('restart is cancellable, then clears saved answers, score and review history', async ({ page }) => {
   const rejection = await partialQuiz(page);

@@ -135,7 +135,7 @@ input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
   display: flex; align-items: center; gap: .65em;
 }
 .result, .review-title { justify-content: space-between }
-.result { position: relative; background: linear-gradient(110deg,#302a4c,#21253d); padding: 2vw 2.2vw; border-radius: 1.4vw }
+.result { position: relative; background: linear-gradient(110deg,#302a4c,#21253d); padding: 1vw 2.2vw; border-radius: 1.4vw }
 .result h2 { font-size: 1.8rem; line-height: 1.2; margin-top: .35em; letter-spacing: -.035em }
 .result p { margin: .3em 0 0; color: var(--muted); font-size: .94rem }
 .result dl { margin: 0; gap: 0 }
@@ -155,11 +155,10 @@ input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
   gap: 2vw; padding: 1.25vw 1.8vw; min-height: 50%; overflow-wrap: anywhere;
 }
 .review article > button { padding-inline: .4em }
-.review-meaning {
-  position: absolute; inset: 0; display: grid; align-content: center; gap: .4em;
-  background: #224346; border-radius: inherit; font-size: 1.25rem; text-align: center;
-}
-.review-meaning strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.review-meaning { display: flex; align-items: center; gap: .75em; min-width: 0; color: var(--mint) }
+.review-meaning strong { max-width: 20vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.review-meaning span { color: inherit; font-size: 1.08rem }
+.review article > span { color: var(--muted); text-align: center }
 .review article:only-child { min-height: 100% }
 .review article:only-child h4 { font-size: 1.55rem }
 .review article:only-child p { font-size: 1.26rem }

@@ -75,14 +75,14 @@ export function handleRemote(event: KeyboardEvent) {
     resume.focus();
     return;
   }
-  const center = (node: HTMLElement) => {
+  const center = (node: Element) => {
     const box = node.getBoundingClientRect();
     return box.left + box.width / 2;
   };
   // Keep the route up to the lesson controls anchored at the right edge
-  // of the review actions, even when Replay moves left to fit Meaning.
+  // of the review actions, even when the Meaning column is just an unavailable label.
   const leavingReview = article && key === 'ArrowUp' && next[0].closest('header');
-  const x = center(leavingReview ? row[row.length - 1] : active);
+  const x = center(leavingReview ? article.lastElementChild! : active);
   const distance = (node: HTMLElement) => Math.abs(center(node) - x);
   next.reduce((best, node) => distance(node) < distance(best) ? node : best).focus();
 }

@@ -4,7 +4,7 @@ import { mockTvPlayer, openTvLesson } from './tvPlayer';
 test.use({ viewport: { width: 960, height: 540 } });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
-test('retry two missed words, resume the second and retain the original six-question result', async ({ page }) => {
+async function finishStarter(page: Page, misses: Record<string, number>) {
   await page.goto('/tv.html');
   await button(page, 'Open lesson').click();
   await button(page, 'Quiz').click();
@@ -15,12 +15,37 @@ test('retry two missed words, resume the second and retain the original six-ques
   const words = ['train', 'pink', 'put', 'spread', 'mile', 'slowly'];
   for (const [i, word] of words.entries()) {
     await expect(prompt).toContainText('Question ' + (i + 1) + '/6');
-    if (i === 0) await wrong(word).click();
-    if (i === 0 || i === 4) await wrong(word).click();
+    for (let attempt = 0; attempt < (misses[word] ?? 0); attempt++) await wrong(word).click();
     await button(page, word).click();
     await jump([4.42, 8.39, 12.4, 16.36, 20.36, 22.06][i]);
   }
+  return { audio, jump, prompt, wrong };
+}
 
+test('offline starter meaning keeps the score visible and Back returns to put', async ({ page }) => {
+  await finishStarter(page, { put: 1 });
+  const score = page.locator('.result dd');
+  const totals = ['58', '86%', '6 / 6', '1'];
+  await expect(score).toHaveText(totals);
+  await page.context().setOffline(true);
+  await button(page, 'Replay phrase for put, question 3').focus();
+  await page.keyboard.press('ArrowRight');
+  const meaning = button(page, 'Meaning of put');
+  await expect(meaning).toBeFocused();
+  await page.keyboard.press('Enter');
+  const definition = page.getByText('Placed the bag beside the door.');
+  await expect(definition).toBeInViewport({ ratio: 1 });
+  await expect(score).toHaveText(totals);
+  await expect(score.first()).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
+  await expect(definition).toHaveCount(0);
+  await expect(meaning).toBeFocused();
+  await expect(score).toHaveText(totals);
+  await expect(page.locator('.review s')).toHaveCount(1);
+});
+
+test('retry two missed words, resume the second and retain the original six-question result', async ({ page }) => {
+  const { audio, jump, prompt, wrong } = await finishStarter(page, { train: 2, mile: 1 });
   const score = page.locator('.result dd');
   const guesses = page.locator('.review s');
   const retry = button(page, 'Retry 2 missed words');
@@ -99,7 +124,15 @@ test('a text-only Type drill targets just the missed blanks of one Expert questi
   }
   for (const word of ['alpha', 'wrong', 'beta', 'gamma', 'wrong', 'delta']) await answer(word);
   await expect(page.locator('.result dd')).toHaveText(['10', '67%', '1 / 1', '2']);
-  await button(page, 'Retry 2 missed words').click();
+  await expect(page.locator('.summary')).toContainText('4 of 6 submissions correct');
+  await expect(page.locator('.summary')).not.toContainText(/first try|listening|replay phrase/i);
+  const retry = button(page, 'Retry 2 missed words');
+  await retry.focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('.review article').last().getByText('Meaning unavailable')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(retry).toBeFocused();
+  await retry.click();
   const prompt = page.locator('.exercise h2');
   await expect(prompt).toHaveText('alpha ____ gamma delta');
   await answer('wrong');

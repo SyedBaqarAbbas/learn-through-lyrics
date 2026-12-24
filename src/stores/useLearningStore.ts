@@ -82,6 +82,7 @@ interface LearningStore {
   correctAnswers: number;
   submissionMode: SubmissionMode | null;
   outcomes: BlankOutcomes;
+  autoSegment: boolean;
   preferUnique: boolean;
   exerciseSeed: number;
   mistakes: MistakeRecord[];
@@ -133,6 +134,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
   correctAnswers: 0,
   submissionMode: null,
   outcomes: emptyOutcomes,
+  autoSegment: true,
   preferUnique: true,
   exerciseSeed: LEGACY_EXERCISE_SEED,
   mistakes: [],
@@ -143,6 +145,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
     const defaultTrackId = project?.tracks[0]?.id || null;
     set({
       project,
+      autoSegment: true,
       preferUnique: true,
       exerciseSeed,
       activeTrackId: defaultTrackId,
@@ -295,6 +298,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
 
   resetProgress: () => {
     set({
+      autoSegment: true,
       preferUnique: true,
       exerciseSeed: freshExerciseSeed(),
       completedCueIds: new Set<string>(),

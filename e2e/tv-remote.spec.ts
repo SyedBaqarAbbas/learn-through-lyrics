@@ -79,6 +79,8 @@ test('Type keeps the prompt and answer together when the TV keyboard resizes the
   await expect(page.getByRole('status')).toHaveText('Correct!');
   await page.setViewportSize(tv);
   await finishClip(page);
+  await expect(page.locator('.summary')).toContainText('first try');
+  await expect(page.locator('.summary')).not.toContainText(/assisted|listening/i);
   await expect(page.locator('.summary dd')).toHaveText(['20', '100%', '2 / 2', '0']);
 });
 
@@ -105,6 +107,97 @@ test('Type offers assisted remote spelling at 720p and labels the result', async
   await expect(page.getByRole('status')).toHaveText('Correct!');
   await finishClip(page);
   await expect(page.locator('.summary')).toContainText('Assisted');
+  await expect(page.locator('.summary')).not.toContainText(/first try|flawless|perfect|listening/i);
+  await expect(page.locator('.summary dd')).toHaveText(['10', '100%', '1 / 1', '0']);
   await expect(page.locator('.summary')).toContainText('1 of 1 submissions correct');
   await expect(button('Quiz')).toBeEnabled();
+});
+
+test('a silent letter hint counts as help even with no rejected answers', async ({ page }) => {
+  await mockTvPlayer(page);
+  await openTvLesson(page, 'Start,Duration,Text\n0,6,parcel');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Type').click();
+  await button('No video').click();
+  await expect(button('Replay')).toHaveCount(0);
+  await button('Hint').click();
+  const input = page.getByPlaceholder('Missing word');
+  await input.fill('parcel');
+  await input.press('Enter');
+  await expect(page.locator('.summary dd')).toHaveText(['10', '100%', '1 / 1', '0']);
+  await expect(page.locator('.summary')).toContainText('Assisted · Text only');
+  await expect(page.locator('.summary')).not.toContainText(/first try|flawless|perfect|listening/i);
+});
+
+test('Type keeps Letters on the next short line and during missed-word practice', async ({ page }) => {
+  await mockTvPlayer(page);
+  await openTvLesson(page, 'Start,Duration,Text\n0,6,red\n6,6,blue');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const input = page.getByPlaceholder('Missing word');
+  const bank = page.locator('.letter-bank');
+  async function press(...keys: string[]) {
+    for (const key of keys) await page.keyboard.press(key);
+  }
+  async function letters() {
+    await expect(input).toBeFocused();
+    await press('ArrowRight', 'ArrowRight', 'ArrowRight', 'Enter');
+  }
+  async function miss() {
+    await input.fill('gray');
+    await press('Enter');
+    await expect(page.getByRole('status')).toHaveText('Try again');
+    await input.fill('');
+    await letters();
+  }
+  async function check(word: string) {
+    await expect(bank.locator('b')).toHaveText(word);
+    // Down lands on the nearest action. Move to the left edge first.
+    await press('ArrowDown', 'ArrowLeft', 'ArrowLeft', 'ArrowRight');
+    await expect(button('Check')).toBeFocused();
+    await press('Enter');
+    await expect(page.getByRole('status')).toHaveText('Correct!');
+  }
+
+  await button('Type').click();
+  await page.evaluate(() => window.tvPlayer.fail(150));
+  await button('Text only').click();
+  for (const retry of [false, true]) {
+    if (retry) {
+      const action = button('Retry 2 missed words');
+      await action.focus();
+      await press('Enter');
+      await letters();
+    } else {
+      await miss();
+    }
+    await expect(button('d')).toBeFocused();
+    await press('ArrowLeft', 'Enter', 'ArrowLeft', 'Enter', 'ArrowLeft', 'Enter');
+    await check('red');
+    await expect(button('b')).toBeFocused();
+    await expect(bank.locator('.letters button')).toHaveText(['b', 'e', 'l', 'u']);
+    await expect(bank.locator('b')).toHaveText('____');
+    if (!retry) {
+      await press('ArrowUp', 'ArrowLeft', 'Enter');
+      await expect(page.locator('.choices button:focus')).toHaveCount(1);
+      await press('ArrowUp', 'ArrowRight', 'Enter');
+      await expect(button('b')).toBeFocused();
+      await press('Escape');
+      await expect(input).toBeFocused();
+      await expect(button('Hint')).toBeEnabled();
+      await miss();
+    }
+    await press('Enter', 'ArrowRight', 'ArrowRight', 'Enter', 'ArrowRight', 'Enter', 'ArrowRight', 'ArrowRight', 'Enter');
+    if (retry) {
+      await press('ArrowDown', 'ArrowRight', 'ArrowRight');
+      await expect(button('Keyboard')).toBeFocused();
+      await press('Enter');
+      await expect(input).toBeFocused();
+      await expect(input).toHaveValue('blue');
+      await press('Enter');
+    } else {
+      await check('blue');
+    }
+    await expect(button('Retry 2 missed words')).toBeVisible();
+  }
+  await expect(page.getByText('Practiced 2 of 2')).toBeVisible();
 });

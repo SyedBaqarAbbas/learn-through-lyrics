@@ -103,16 +103,21 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   const activeItem = question?.items[activeBlankIndex];
   const characters = splitCharacters(activeItem?.targetWord ?? '');
   const canHint = !recall || characters.length > 1;
-  const showHint = canHint && !isAnswered && difficulty !== 'expert' && ((!recall && difficulty === 'beginner') || attempts > 0);
+  const beginnerHint = !recall && !isAnswered && difficulty === 'beginner';
+  const showHint = (beginnerHint && partial?.hinted) ||
+    (canHint && !isAnswered && difficulty !== 'expert' && attempts > 0);
 
-  // A beginner can see a hint and switch modes before submitting anything.
   useEffect(() => {
-    if (!showHint || !currentCue || !activeItem || partial?.hinted) return;
-    useLearningStore.getState().setPartialAnswer({
-      ...(partial ?? { cueId: currentCue.id, activeBlankIndex, disabledOptions: [] }),
-      hinted: true, clue: 'automatic',
-    });
-  }, [showHint, currentCue, activeItem, activeBlankIndex, partial]);
+    if (!currentCue || !activeItem) return;
+    if (beginnerHint && !partial) {
+      // Keep the current question open across mode switches without counting help.
+      useLearningStore.getState().setPartialAnswer({
+        cueId: currentCue.id, activeBlankIndex, disabledOptions: [],
+      });
+    } else if (showHint && partial && !partial.hinted) {
+      useLearningStore.getState().setPartialAnswer({ ...partial, hinted: true, clue: 'automatic' });
+    }
+  }, [beginnerHint, showHint, currentCue, activeItem, activeBlankIndex, partial]);
 
   useEffect(() => {
     if (focusedMobileMode()) return;
@@ -365,6 +370,21 @@ export const TypingMode: React.FC<TypingModeProps> = ({
               >
                 Next question
                 <ArrowRightIcon className="w-4 h-4" />
+              </button>
+            )}
+            {beginnerHint && !showHint && (
+              <button
+                type="button"
+                onClick={() => {
+                  useLearningStore.getState().setPartialAnswer({
+                    ...(partial ?? { cueId: currentCue.id, activeBlankIndex, disabledOptions: [] }),
+                    hinted: true, clue: 'requested',
+                  });
+                  inputRef.current?.focus();
+                }}
+                className="text-sm text-indigo-300 hover:text-indigo-200 underline cursor-pointer"
+              >
+                Show spelling hint (counts as help)
               </button>
             )}
             {!isAnswered && partial && hintLetter && spellingMiss && !spellingMiss.shown && (

@@ -156,11 +156,11 @@ describe('Project Persistence & JSON Export/Import', () => {
   });
 
   it.each([
-    // Unversioned choices included the skipped intro "Oh" at 0 and "gather" at 1.
-    { quizVersion: undefined, disabledOptions: [0, 1] },
+    // Unversioned choices included the opening "Oh" at 0 and "gather" at 1.
+    { quizVersion: undefined, disabledOptions: [0, 1], rejected: ['Oh', 'gather'] },
     // Version 2 skipped the intro but padded the question to four choices.
-    { quizVersion: 2, disabledOptions: [3] },
-  ])('moves rejected choices with their words from quiz version $quizVersion', ({ quizVersion, disabledOptions }) => {
+    { quizVersion: 2, disabledOptions: [3], rejected: ['gather'] },
+  ])('moves rejected choices with their words from quiz version $quizVersion', ({ quizVersion, disabledOptions, rejected }) => {
     const project = projectWithLyrics('Oh oh oh', 'rain clouds gather');
 
     openLesson(project, {
@@ -172,10 +172,108 @@ describe('Project Persistence & JSON Export/Import', () => {
     const { partialAnswer, exerciseSeed } = useLearningStore.getState();
     expect(partialAnswer).toMatchObject({ cueId: 'c2', activeBlankIndex: 1 });
     const cues = prepareQuizCues(project.tracks[0].cues, project.title, 'en');
-    const active = generateMultipleChoiceQuestion(cues[0], cues, 'expert', exerciseSeed, 'en')!.items[1];
+    const active = generateMultipleChoiceQuestion(cues[1], cues, 'expert', exerciseSeed, 'en')!.items[1];
     expect(active.targetWord).toBe('clouds');
-    expect(active.options).toHaveLength(3);
-    expect(partialAnswer!.disabledOptions.map(index => active.options[index])).toEqual(['gather']);
+    expect(active.options).toHaveLength(4);
+    expect(partialAnswer!.disabledOptions.map(index => active.options[index])).toEqual(rejected);
+  });
+
+  function shortLines() {
+    const project = projectWithLyrics('rain falls', 'clouds gather', 'wind blows', 'sun shines');
+    project.tracks[0].cues.forEach((cue, i) => {
+      cue.startMs = i * 3000;
+      cue.endMs = cue.startMs + 3000;
+    });
+    return project;
+  }
+
+  it.each([undefined, 2, 3])('translates grouped progress without changing its score or guesses (v%s)', quizVersion => {
+    const project = shortLines();
+    const attempt = {
+      projectId: project.id, mode: 'typing', difficulty: 'expert', quizVersion, currentTimeMs: 9200,
+      activeCueIndex: 3, updatedAt: '', score: 8, totalAttempts: 8, correctAnswers: 7,
+      completedCueIds: ['c1+c2'], exerciseLockedCueId: 'c3+c4',
+      partialAnswer: { cueId: 'c3+c4', activeBlankIndex: 3, disabledOptions: [], draft: 'shi', hinted: true },
+      mistakes: [{ targetWord: 'rain', cueText: 'rain falls clouds gather', incorrectOptions: ['wind'] }],
+    };
+    const backup = importProjectFromJson(exportProjectToJson(project, attempt));
+    expect(webExercise(project, backup.progress!)?.text).toBe('Typing · Question 4 of 4 · Blank 2 · 1 to review');
+    openLesson(project, backup.progress);
+    const migrated = captureProgress()!;
+    expect(migrated).toMatchObject({
+      quizVersion: 4, completedCueIds: ['c1', 'c2', 'c3'], exerciseLockedCueId: 'c4',
+      score: 8, totalAttempts: 8, correctAnswers: 7, currentTimeMs: 9200,
+      mistakes: [{ ...attempt.mistakes[0], cueText: 'rain falls' }],
+      partialAnswer: { cueId: 'c4', activeBlankIndex: 1, draft: 'shi', hinted: true },
+    });
+    openLesson(project, migrated);
+    expect(captureProgress()).toEqual({ ...migrated, updatedAt: expect.any(String) });
+    useLearningStore.getState().resetProgress();
+    expect(webExercise(project, captureProgress()!)?.text).toContain('Question 1 of 4');
+  });
+
+  it('preserves finished grouped attempts and their review even with custom line IDs', () => {
+    const project = shortLines();
+    project.tracks[0].cues[0].id = 'a+b';
+    const saved = {
+      projectId: project.id, mode: 'typing', difficulty: 'beginner', quizVersion: 3, currentTimeMs: 11900,
+      activeCueIndex: 3, updatedAt: '', score: 18, totalAttempts: 3, correctAnswers: 2,
+      completedCueIds: ['a+b+c2', 'c3+c4'], review: { completed: 1, active: false },
+      mistakes: [{ targetWord: 'rain', cueText: 'rain falls clouds gather', incorrectOptions: ['wind'] }],
+    };
+    expect(webExercise(project, saved)?.text).toBe('Typing · Complete · 4 of 4 · 0 to review');
+    openLesson(project, saved);
+    expect(captureProgress()).toMatchObject({
+      completedCueIds: ['a+b', 'c2', 'c3', 'c4'], review: saved.review, score: 18,
+    });
+  });
+
+  it('recovers a uniquely identified old group even if its source IDs repeat', () => {
+    const project = shortLines();
+    project.tracks[0].cues[1].id = 'c1';
+    openLesson(project, {
+      projectId: project.id, mode: 'typing', difficulty: 'beginner', quizVersion: 3, currentTimeMs: 6100,
+      activeCueIndex: 2, updatedAt: '', score: 10, totalAttempts: 1, correctAnswers: 1, completedCueIds: ['c1+c1'],
+    });
+    expect(captureProgress()).toMatchObject({
+      completedCueIds: ['c1', 'question-1'], exerciseLockedCueId: 'c3', score: 10,
+    });
+  });
+
+  it('locates missed words for replay without guessing when two lines share the same word', () => {
+    const project = shortLines();
+    project.tracks[0].cues[1].text = 'Rain stops.';
+    const saved = {
+      projectId: project.id, mode: 'typing', difficulty: 'expert', quizVersion: 3, currentTimeMs: 11900,
+      activeCueIndex: 3, updatedAt: '', score: 68, totalAttempts: 10, correctAnswers: 8,
+      completedCueIds: ['c1+c2', 'c3+c4'], review: { completed: 1, active: true },
+      mistakes: [
+        { targetWord: 'rain', cueText: 'rain falls Rain stops.', incorrectOptions: ['wind'] },
+        { targetWord: 'stops', cueText: 'rain falls Rain stops.', incorrectOptions: ['starts', 'stopped'] },
+      ],
+    };
+    openLesson(project, saved);
+    expect(captureProgress()).toMatchObject({
+      mistakes: [saved.mistakes[0], { ...saved.mistakes[1], cueText: 'Rain stops.' }],
+      score: saved.score, review: saved.review,
+    });
+  });
+
+  it('only skips a legacy intro for a previous attempt and never for a fresh quiz', () => {
+    const project = projectWithLyrics('Oh', 'rain clouds gather', 'sun shines');
+    const saved = {
+      projectId: project.id, mode: 'typing', difficulty: 'intermediate', quizVersion: 3, currentTimeMs: 11900,
+      activeCueIndex: 1, updatedAt: '', score: 10, totalAttempts: 1, correctAnswers: 1, completedCueIds: ['c2'],
+    };
+    openLesson(project, saved);
+    expect(captureProgress()).toMatchObject({ completedCueIds: ['c1', 'c2'], score: 10 });
+    const fresh = { ...saved, score: 0, totalAttempts: 0, correctAnswers: 0, completedCueIds: [] };
+    openLesson(project, fresh);
+    expect(captureProgress()).toMatchObject({ completedCueIds: [], score: 0 });
+    openLesson(project, { ...fresh, exerciseLockedCueId: 'c2' });
+    expect(captureProgress()).toMatchObject({ completedCueIds: ['c1'], exerciseLockedCueId: 'c2', score: 0 });
+    useLearningStore.getState().resetProgress();
+    expect(webExercise(project, captureProgress()!)?.text).toContain('Question 1 of 3');
   });
 
   it('restores old saves without carrying obsolete cue IDs or invalid blanks forward', () => {

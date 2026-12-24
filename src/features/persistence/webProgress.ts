@@ -1,27 +1,150 @@
-import { useLearningStore, type DifficultyLevel } from '../../stores/useLearningStore';
+import { useLearningStore } from '../../stores/useLearningStore';
 import type { SubtitleCue, VideoProject } from '../../types/transcript';
-import { generateMultipleChoiceQuestion, prepareQuizCues } from '../exercises/exerciseGenerator';
-import { mergeShortCues } from '../exercises/mergeShortCues';
+import {
+  cleanTargetWord, generateMultipleChoiceQuestion, legacyWebQuestions, prepareQuizCues, quizWords,
+} from '../exercises/exerciseGenerator';
+import { mergeShortCues, type PracticeCue } from '../exercises/mergeShortCues';
+import { practiceText } from '../transcripts/subtitleParser';
 import { exerciseStatus } from './home';
 import { progressSchema, type SavedProjectProgress } from './db';
 
-function exercisePosition(project: VideoProject, progress: ReturnType<typeof progressSchema.parse>) {
-  const { completedCueIds, partialAnswer, difficulty } = progress;
-  const cues = prepareQuizCues(project.tracks[0]?.cues ?? [], project.title, project.tracks[0]?.languageCode);
+// Version 4 stores one original caption per question. The project file format
+// itself is unchanged. Older attempts are translated in memory on first use.
+export const QUIZ_VERSION = 4;
+type Progress = ReturnType<typeof progressSchema.parse>;
+
+function questions(project: VideoProject) {
+  const track = project.tracks[0];
+  return prepareQuizCues(track?.cues ?? [], project.title, track?.languageCode);
+}
+
+function translateBlank(
+  saved: Progress, previous: PracticeCue[], lines: SubtitleCue[], completed: Set<string>, language?: string,
+) {
+  const partial = saved.partialAnswer;
+  if (!partial) return null;
+  const group = previous.find(cue => cue.id === partial.cueId);
+  if (!group) return null;
+  const seed = useLearningStore.getState().exerciseSeed;
+  const difficulty = saved.questionDifficulty ?? saved.difficulty;
+  const old = generateMultipleChoiceQuestion(group, previous, difficulty, seed,
+    saved.quizVersion ? language : undefined, saved.quizVersion === 3 ? 'current' : 'legacy');
+  if (!old?.items[partial.activeBlankIndex]) return null;
+
+  // Resume a draft only if the old and new targets agree up to that blank.
+  // An expert question may already have solved one or more complete lines.
+  let blank = 0;
+  let offset = 0;
+  let index = lines.findIndex(line => !completed.has(line.id));
+  for (const id of group.sourceIds) {
+    const line = lines[index++];
+    if (!line || line.id !== id) return null;
+    const current = generateMultipleChoiceQuestion(line, lines, difficulty, seed, language);
+    if (!current) return null;
+    for (const [i, item] of current.items.entries()) {
+      const prior = old.items[blank];
+      if (prior.wordIndex !== offset + item.wordIndex || prior.targetWord !== item.targetWord) return null;
+      if (blank === partial.activeBlankIndex) {
+        // The same word can be in a different slot after changing vocabulary.
+        const disabledOptions = partial.disabledOptions.map(slot => item.options.indexOf(prior.options[slot]))
+          .filter(slot => slot >= 0 && slot !== item.correctOptionIndex);
+        return { ...partial, cueId: id, activeBlankIndex: i, disabledOptions };
+      }
+      blank++;
+    }
+    offset += current.words.length;
+    // Fewer blanks on the new line mustn't silently skip an old, unanswered one.
+    if (old.items[blank].wordIndex < offset) return null;
+    completed.add(id);
+  }
+  return null;
+}
+
+function translateMistakes(saved: Progress, groups: PracticeCue[], lines: SubtitleCue[], language?: string) {
+  if (!saved.mistakes?.length) return saved.mistakes;
+  // Old records identify the question by text and the answer by word. Keep the
+  // original prompt if that word occurs in more than one possible source line.
+  const byId = new Map(lines.map(line => [line.id, line]));
+  const byText = new Map<string, PracticeCue | null>();
+  for (const group of groups) byText.set(group.text, byText.has(group.text) ? null : group);
+  return saved.mistakes.map(mistake => {
+    const group = byText.get(mistake.cueText);
+    if (!group) return mistake;
+    const answer = cleanTargetWord(mistake.targetWord).toLowerCase();
+    const matches = group.sourceIds.map(id => byId.get(id)).filter(line => line &&
+      quizWords(line.text, language).some(word => cleanTargetWord(word).toLowerCase() === answer));
+    return matches.length === 1 ? { ...mistake, cueText: matches[0]!.text } : mistake;
+  });
+}
+
+function translateLegacy(project: VideoProject, saved: Progress, lines: SubtitleCue[]) {
+  const { quizVersion, exerciseLockedCueId: lock } = saved;
+  const track = project.tracks[0];
+  const raw = track?.cues ?? [];
+  const groups = mergeShortCues(raw);
+  // Imported IDs can repeat, be blank, or contain literal plus signs. Use
+  // position to recover replacement IDs, and ignore only ambiguous old groups.
+  const byId = new Map<string, PracticeCue | null>();
+  for (const group of groups) byId.set(group.id, byId.has(group.id) ? null : group);
+  if (raw.some(c => !c.id) || new Set(raw.map(c => c.id)).size !== raw.length) {
+    let source = 0;
+    let line = 0;
+    for (const group of groups) {
+      group.sourceIds = group.sourceIds.flatMap(() => practiceText(raw[source++].text) ? [lines[line++].id] : []);
+    }
+  }
+  const previous = quizVersion ? legacyWebQuestions(groups, project.title, track?.languageCode) : groups;
+  const solved = new Set(saved.completedCueIds);
+  const completed = new Set<string>();
+  const existing = new Set(lines.map(c => c.id));
+  // Older quizzes sometimes started after an intro. Keep their original
+  // position without awarding new points. Fresh attempts include every line.
+  const started = previous.some(group => byId.get(group.id) &&
+    (solved.has(group.id) || lock === group.id || saved.partialAnswer?.cueId === group.id));
+  for (const [i, group] of groups.entries()) {
+    if ((solved.has(group.id) && byId.get(group.id)) || (started && i < groups.length - previous.length)) {
+      for (const id of group.sourceIds) if (existing.has(id)) completed.add(id);
+    }
+  }
+  const mistakes = translateMistakes(saved, previous, lines, track?.languageCode);
+  const partialAnswer = saved.partialAnswer && byId.get(saved.partialAnswer.cueId)
+    ? translateBlank(saved, previous, lines, completed, track?.languageCode) : null;
+  const locked = lock && byId.get(lock)?.sourceIds.find(id => existing.has(id) && !completed.has(id));
+  const valid = solved.size === saved.completedCueIds.length && saved.completedCueIds.every(id => byId.get(id))
+    && (!saved.partialAnswer || !!partialAnswer) && (!lock || solved.has(lock) || !!locked);
+  return { valid, progress: { ...saved, quizVersion: QUIZ_VERSION, completedCueIds: [...completed],
+    mistakes, partialAnswer, exerciseLockedCueId: locked || null } };
+}
+
+// TV only offers to import an attempt when its exact position is recoverable.
+export function migrateWebProgress(project: VideoProject, saved: Progress): Progress | null {
+  if (saved.quizVersion === QUIZ_VERSION) return saved;
+  if (saved.quizVersion !== 2 && saved.quizVersion !== 3) return null;
+  const { valid, progress } = translateLegacy(project, saved, questions(project));
+  return valid ? progress : null;
+}
+
+export function exercisePosition(project: VideoProject, saved: Progress) {
+  const cues = questions(project);
+  const legacy = saved.quizVersion === undefined || saved.quizVersion === 2 || saved.quizVersion === 3;
+  const progress = legacy ? translateLegacy(project, saved, cues).progress : saved;
+  const { completedCueIds, partialAnswer, difficulty, exerciseLockedCueId } = progress;
   const ids = new Set(cues.map(cue => cue.id));
   const completed = new Set(completedCueIds.filter(id => ids.has(id)));
   const index = cues.findIndex(cue => !completed.has(cue.id));
   const pending = cues[index];
-  const questionDifficulty = pending && (progress.exerciseLockedCueId === pending.id || partialAnswer?.cueId === pending.id)
+  const questionDifficulty = pending && (exerciseLockedCueId === pending.id || partialAnswer?.cueId === pending.id)
     ? progress.questionDifficulty ?? null : null;
-  // Match the merged question and blank, independent of the playback clock.
-  // A stale backup should never leave the learner on a nonexistent blank.
-  const partial = restorePartialAnswer(progress, project, cues, pending, questionDifficulty ?? difficulty);
+  const partial = progress.quizVersion === QUIZ_VERSION && pending && partialAnswer?.cueId === pending.id
+    && generateMultipleChoiceQuestion(pending, cues, questionDifficulty ?? difficulty,
+      useLearningStore.getState().exerciseSeed, project.tracks[0]?.languageCode)?.items[partialAnswer.activeBlankIndex]
+    ? partialAnswer : null;
 
   // Ignore a stale review if the quiz changed or the saved cursor no longer fits.
-  const misses = progress.mistakes?.length ?? 0;
+  const mistakes = progress.mistakes ?? [];
+  const misses = mistakes.length;
   const review = !pending && progress.review && progress.review.completed <= misses ? progress.review : null;
-  return { completed, pending, partial, questionDifficulty, index, total: cues.length, review, misses };
+  return { completed, pending, partial, questionDifficulty, exerciseLockedCueId, index, total: cues.length, review, misses, mistakes };
 }
 
 export function webExercise(project: VideoProject, saved: SavedProjectProgress) {
@@ -31,45 +154,6 @@ export function webExercise(project: VideoProject, saved: SavedProjectProgress) 
   const { index, total, partial, review, misses } = exercisePosition(project, progress.data);
   return exerciseStatus(saved.mode === 'multiple-choice' ? 'Multiple Choice' : 'Typing',
     index, total, partial?.activeBlankIndex ?? 0, misses - (review?.completed ?? 0));
-}
-
-// Unversioned saves used every merged cue and sampled all words equally.
-// Version 2 still padded short Latin-script lessons to four choices.
-export const QUIZ_VERSION = 3;
-
-function restorePartialAnswer(
-  progress: ReturnType<typeof progressSchema.parse>,
-  project: VideoProject,
-  cues: SubtitleCue[],
-  pending: SubtitleCue | undefined,
-  difficulty: DifficultyLevel,
-) {
-  const { partialAnswer, quizVersion } = progress;
-  if (!pending || partialAnswer?.cueId !== pending.id) return null;
-
-  const { activeBlankIndex, disabledOptions } = partialAnswer;
-  const seed = useLearningStore.getState().exerciseSeed;
-  const items = generateMultipleChoiceQuestion(pending, cues, difficulty, seed, project.tracks[0]?.languageCode)?.items;
-  if (!items?.[activeBlankIndex]) return null;
-  if (quizVersion === QUIZ_VERSION) return partialAnswer;
-  if (quizVersion !== undefined && quizVersion !== 2) return null;
-
-  // A matching cue ID doesn't imply that the learner solved the same words.
-  const legacyCues = quizVersion === 2 ? cues : mergeShortCues(project.tracks[0]?.cues ?? []);
-  const legacyCue = legacyCues.find(cue => cue.id === pending.id);
-  const previous = legacyCue && generateMultipleChoiceQuestion(
-    legacyCue, legacyCues, difficulty, seed, quizVersion === 2 ? project.tracks[0]?.languageCode : undefined, 'legacy',
-  )?.items;
-  if (!previous?.[activeBlankIndex]) return null;
-  for (let i = 0; i <= activeBlankIndex; i++) {
-    if (previous[i].wordIndex !== items[i].wordIndex || previous[i].targetWord !== items[i].targetWord) return null;
-  }
-
-  // Skipping an intro or removing filler can change the distractors even if the blanks match.
-  const active = items[activeBlankIndex];
-  const rejected = disabledOptions.map(index => active.options.indexOf(previous[activeBlankIndex].options[index]))
-    .filter(index => index >= 0 && index !== active.correctOptionIndex);
-  return { ...partialAnswer, disabledOptions: rejected };
 }
 
 export function captureProgress(): SavedProjectProgress | undefined {
@@ -110,9 +194,9 @@ export function openLesson(project: VideoProject, saved?: SavedProjectProgress) 
     return;
   }
 
-  const { mode, difficulty, currentTimeMs, score, totalAttempts, correctAnswers, mistakes,
-    exerciseLockedCueId } = progress.data;
-  const { completed, pending, index, partial, questionDifficulty, review } = exercisePosition(project, progress.data);
+  const { mode, difficulty, currentTimeMs, score, totalAttempts, correctAnswers } = progress.data;
+  const { completed, pending, index, partial, questionDifficulty, review, mistakes, exerciseLockedCueId } =
+    exercisePosition(project, progress.data);
   // A save during correct feedback can still point at the solved line.
   // Resume Typing at the advertised question without moving the playback clock.
   const resumeTyping = mode === 'typing' && index > 0;
@@ -121,12 +205,11 @@ export function openLesson(project: VideoProject, saved?: SavedProjectProgress) 
     mode, difficulty, questionDifficulty, score, totalAttempts, correctAnswers,
     playbackSpeed: progress.data.playbackSpeed ?? 1,
     completedCueIds: completed,
-    mistakes: mistakes ?? [],
-    review,
+    mistakes, review,
     outcomes: progress.data.outcomes ?? useLearningStore.getState().outcomes,
     partialAnswer: partial && !progress.data.outcomes ? { ...partial, unknownHistory: true } : partial,
     exerciseLockedCueId: pending && (resumeTyping || partial || exerciseLockedCueId === pending.id) ? pending.id : null,
   });
-  // The original subtitle index can differ from the merged quiz index.
+  // Playback still includes non-practice captions.
   store.setCurrentTimeMs(currentTimeMs);
 }

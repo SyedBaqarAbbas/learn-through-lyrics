@@ -18,6 +18,7 @@ import type { ReviewTarget, Round, TvProgress } from './round';
 import { RestartDialog } from './RestartDialog';
 import { Media } from './Media';
 import { Quiz } from './Quiz';
+import { tvQuestion } from './targets';
 import { QuizSummary } from './QuizSummary';
 
 const modes = { watch: 'Watch', karaoke: 'Karaoke', 'multiple-choice': 'Quiz', typing: 'Type' };
@@ -51,6 +52,13 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   const currentLevel = round.questionDifficulty ?? round.difficulty;
   const lastQuestion = round.completedCueIds.length + 1 === questions.length;
   const number = useMemo(() => questionIndex(round, questions), [round, questions]);
+  // Warm up the vocabulary and first choices in Watch. A fresh Quiz and
+  // Type round share these until the learner makes their first attempt.
+  const fresh = number === 0 && !round.targets && !round.blank && !round.rejected.length
+    && !round.previousTarget && round.webLanguage === undefined;
+  const firstQuestion = useMemo(() => fresh
+    ? tvQuestion(questions[0], questions, newRound(currentLevel, round.seed)) ?? undefined
+    : undefined, [fresh, questions, currentLevel, round.seed]);
   const complete = practice && number < 0;
   const targets = useMemo(() => complete ? reviewTargets(round.mistakes, questions, round.webLanguage) : [],
     [complete, round.mistakes, questions, round.webLanguage]);
@@ -332,7 +340,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
       {practice && !replay ?
         <Quiz key={mode + ':' + cue.id + ':' + currentLevel + ':' + drill?.index + ':' + restartCount} mode={mode}
           isStarter={project!.id === starter.id} index={index} cues={prompts} round={round} available={textOnly || started || preloaded}
-          retryWord={review?.wordIndex} dialogOpen={!!pending}
+          preparedQuestion={firstQuestion} retryWord={review?.wordIndex} dialogOpen={!!pending}
           onEdit={(draft, hinted) => updateRound(drill
             ? { ...round, drill: { ...drill, draft, hinted } }
             : { ...round, activeId: cue.id, draft, hinted })}

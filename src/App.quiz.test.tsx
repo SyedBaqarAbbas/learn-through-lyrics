@@ -273,7 +273,7 @@ it.each(['reload', 'backup'])('resumes Typing during correct feedback after each
     });
   }
   expect(screen.getByRole('heading', { name: 'How you solved 4 blanks' })).toBeVisible();
-  expect(screen.getAllByText(/Assisted by automatic spelling clue/)).toHaveLength(4);
+  expect(screen.getAllByText(/Unaided on first try/)).toHaveLength(4);
 });
 
 it('offers Next question after each immediate switch to Typing while playback is paused', async () => {
@@ -515,6 +515,33 @@ it('resumes a typed review after finishing mixed practice in Multiple Choice', a
   expect(screen.getByText('Review complete!')).toBeVisible();
 });
 
+it('distinguishes independent and requested-hint first submissions in offline Beginner Typing', async () => {
+  await renderLesson(0, ['bench', 'hammer']);
+  const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+  const input = () => screen.getByRole('textbox', { name: 'Type missing word' });
+  const type = (value: string) => fireEvent.change(input(), { target: { value } });
+  click('No video');
+  click(/^typing$/i);
+  expect(screen.queryByText(/Starts with|5 characters/)).toBeNull();
+  type('bench');
+  click('Submit');
+
+  type('ha');
+  expect(screen.queryByText(/Starts with|6 characters/)).toBeNull();
+  click(/Show spelling hint/i);
+  expect(screen.getByText(/Starts with/)).toHaveTextContent('Starts with h (6 characters)');
+  expect(input()).toHaveValue('ha');
+  expect(input()).toHaveFocus();
+  type('hammer');
+  click('Submit');
+
+  expect(screen.getByText('First try').nextElementSibling).toHaveTextContent('1');
+  expect(screen.getByText('With a hint or preview').nextElementSibling).toHaveTextContent('1');
+  expect(screen.getByText(/Unaided on first try/)).toHaveTextContent('Question 1 · Blank 1');
+  expect(screen.getByText(/Assisted by requested spelling hint/)).toHaveTextContent('Question 2 · Blank 1');
+  expect(useLearningStore.getState().totalAttempts).toBe(2);
+});
+
 it('explains each offline mixed-mode answer before and after missed-word review', async () => {
   await renderLesson(0, ['rain', 'clouds', 'sunshine', 'wind']);
   act(() => media.onError?.('Offline'));
@@ -524,13 +551,16 @@ it('explains each offline mixed-mode answer before and after missed-word review'
   click(/^\d\s*clouds$/i);
   click(/^\d\s*rain$/i);
   click(/^typing$/i);
+  click(/Show spelling hint/i);
   expect(screen.getByText(/Seeing this clue counts as help/)).toBeVisible();
   type('clouds');
   click('Submit');
+  click(/Show spelling hint/i);
   click(/Preview line/i);
   click('Back to Typing');
   type('sunshine');
   click('Submit');
+  click(/Show spelling hint/i);
   click(/^multiple choice$/i);
   click(/^\d\s*wind$/i);
 
@@ -541,9 +571,9 @@ it('explains each offline mixed-mode answer before and after missed-word review'
     const list = screen.getByRole('list', { name: 'Answers by question' });
     expect(Array.from(list.children, row => row.textContent)).toEqual([
       'Question 1 · Blank 1 — Retry without help',
-      'Question 2 · Blank 1 — Assisted by automatic spelling clue',
-      'Question 3 · Blank 1 — Assisted by automatic spelling clue, line preview',
-      'Question 4 · Blank 1 — Assisted by automatic spelling clue',
+      'Question 2 · Blank 1 — Assisted by requested spelling hint',
+      'Question 3 · Blank 1 — Assisted by requested spelling hint, line preview',
+      'Question 4 · Blank 1 — Assisted by requested spelling hint',
     ]);
   }
   checkResults();

@@ -491,6 +491,8 @@ for (const silent of [false, true]) {
       await page.getByRole('button', { name: 'Practice text' }).click();
       await expect(page.getByRole('button', { name: /replay/i })).toHaveCount(0);
     }
+    await expect(page.getByText(/Starts with/)).toHaveCount(0);
+    await page.getByRole('button', { name: /Show spelling hint/i }).click();
     await expect(page.getByText(/Starts with/)).toBeVisible();
     await typeAnswer(page, 'parcel');
     const practice = page.getByText('Assisted typing', { exact: true });

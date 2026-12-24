@@ -19,9 +19,11 @@ Choose **Open lesson** under **The Last Train**, then press OK on **Play**. This
 
 Each correct blank earns 10 points and each wrong guess costs 2. The score never displays below zero. Accuracy is the percentage of correct guesses across all attempts. For example, solving four blanks with one wrong guess gives 38 points and 80% accuracy.
 
-At the end of Quiz or Type, **Words to revise** shows each missed word, its question number, the original line and your guesses. Repeated choruses have separate entries. Use Up and Down to scroll the review.
+At the end of Quiz or Type, **Words to revise** shows each missed word, its question number, the original line and your guesses. Use Up and Down to choose a phrase, then press OK on **Replay phrase**. Back returns to the same entry. Repeated choruses have separate entries.
 
-Reopening a lesson restores the current blank or the finished review. **Practice again** starts a new round with newly selected blanks and shuffled choices. The lyrics stay in song order. The other mode keeps its own progress.
+Choose **Retry** to practice just the missed words. Multiple guesses at one blank count as one word. A correct answer advances to the next missed word, leaving the original score and guesses intact. Press Back to leave and choose **Continue** from the library to resume the drill. You can also choose **Back to results** during the drill and **Resume** from the review.
+
+**Practice again** starts a full round with newly selected blanks and shuffled choices. The lyrics stay in song order. The other mode keeps its own progress.
 
 Version 1.2 retains earlier saved scores. Older versions counted completed questions and did not save partially solved blanks. Version 1.0 also lacked individual mistakes. If the old shared score was last saved in Watch or Karaoke, it appears under Quiz.
 

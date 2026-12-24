@@ -61,14 +61,15 @@ export interface ReviewTarget {
   wordIndex: number;
 }
 
-export function reviewTargets(round: Round, cues: SubtitleCue[]): ReviewTarget[] {
+export function reviewTargets(mistakes: Miss[], cues: SubtitleCue[]): ReviewTarget[] {
+  if (!mistakes.length) return [];
   const byId = new Map(cues.map((cue, i) => [cue.id, i]));
   // Older saves only identified the line by its text. Don't guess which
   // occurrence to play if the same line or word appeared more than once.
   const byText = new Map<string, number>();
   cues.forEach((cue, i) => byText.set(cue.text, byText.has(cue.text) ? -1 : i));
   const targets: ReviewTarget[] = [];
-  round.mistakes.forEach(({ cueId, cueText, wordIndex, targetWord }, mistakeIndex) => {
+  mistakes.forEach(({ cueId, cueText, wordIndex, targetWord }, mistakeIndex) => {
     const index = cueId ? byId.get(cueId) : byText.get(cueText);
     if (index === undefined || cues[index]?.text !== cueText) return;
     const words = cueText.split(/\s+/).map(cleanTargetWord);

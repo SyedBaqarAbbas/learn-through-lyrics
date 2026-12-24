@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDownUp, BookOpen, Check, CircleCheck, Play, RotateCcw, Trophy, X } from 'lucide-react';
+import { ArrowDownUp, BookOpen, Check, CircleCheck, ListChecks, Play, RotateCcw, Trophy, X } from 'lucide-react';
 import { quizResult } from '../features/exercises/quizResult';
 import { points, type ReviewTarget, type Round } from './round';
 
@@ -8,13 +8,16 @@ interface Props {
   round: Round;
   targets: ReviewTarget[];
   replay: (target: ReviewTarget) => void;
+  retry: () => void;
   focusIndex?: number;
   restart: () => void;
   exit: () => void;
 }
 
-export function QuizSummary({ questions, round, targets, replay, focusIndex, restart, exit }: Props) {
-  const { totalAttempts, correctAnswers, mistakes, textOnly } = round;
+export function QuizSummary({ questions, round, targets, replay, retry, focusIndex, restart, exit }: Props) {
+  const { totalAttempts, correctAnswers, mistakes, textOnly, drill } = round;
+  const resume = drill && drill.index < targets.length;
+  const count = resume ? targets.length - drill.index : targets.length;
   const { accuracy, title, rating, wrongAnswers } = quizResult(correctAnswers, totalAttempts, mistakes.length);
   const heading = textOnly ? (rating === 'perfect' ? 'Perfect score!' : 'Practice complete') : title;
   const review = useRef<HTMLDivElement>(null);
@@ -47,29 +50,30 @@ export function QuizSummary({ questions, round, targets, replay, focusIndex, res
     </div>
     <div className="review-title">
       <h3><BookOpen/> Words to revise{mistakes.length > 0 && ` (${mistakes.length})`}</h3>
+      {drill && <span><Check/> Practiced {drill.index} of {drill.total}</span>}
       {scrollable && <span><ArrowDownUp/> Scroll</span>}
     </div>
     {mistakes.length ? <div ref={review} role="region" aria-label="Missed words" className="review">
-        {mistakes.map(({ targetWord, cueText, incorrectOptions, question }, i) => {
-          const target = byMistake.get(i);
-          return <article key={i} data-row onFocus={e => e.currentTarget.scrollIntoView({ block: 'nearest' })}>
-            <div>
-              <h4><Check aria-label="Correct word"/><bdi>{targetWord}</bdi></h4>
-              <p dir="auto">{cueText}</p>
-              {question && <small>Question {question}</small>}
+      {mistakes.map(({ targetWord, cueText, incorrectOptions, question }, i) => {
+        const target = byMistake.get(i);
+        return <article key={i} data-row onFocus={e => e.currentTarget.scrollIntoView({ block: 'nearest' })}>
+          <div>
+            <h4><Check aria-label="Correct word"/><bdi>{targetWord}</bdi></h4>
+            <p dir="auto">{cueText}</p>
+            {question && <small>Question {question}</small>}
+          </div>
+          <div>
+            <span>{incorrectOptions.length} incorrect {incorrectOptions.length === 1 ? 'answer' : 'answers'}</span>
+            <div className="guesses">
+              {incorrectOptions.map(option => <s key={option}><X/><bdi>{option}</bdi></s>)}
             </div>
-            <div>
-              <span>{incorrectOptions.length} incorrect {incorrectOptions.length === 1 ? 'answer' : 'answers'}</span>
-              <div className="guesses">
-                {incorrectOptions.map(option => <s key={option}><X/><bdi>{option}</bdi></s>)}
-              </div>
-            </div>
-            {target ? <button onClick={() => replay(target)}
-              aria-label={'Replay phrase for ' + targetWord + (question ? ', question ' + question : '')}>
-              <Play/> Replay phrase
-            </button> : <span tabIndex={-1} data-scroll>Replay unavailable</span>}
-          </article>;
-        })}
+          </div>
+          {target ? <button onClick={() => replay(target)}
+            aria-label={'Replay phrase for ' + targetWord + (question ? ', question ' + question : '')}>
+            <Play/> Replay phrase
+          </button> : <span tabIndex={-1} data-scroll>Replay unavailable</span>}
+        </article>;
+      })}
     </div> : rating === 'perfect' ? <div className="review-message">
       <CircleCheck/>
       <h3>{textOnly ? 'Flawless practice!' : 'Flawless listening!'}</h3>
@@ -79,7 +83,12 @@ export function QuizSummary({ questions, round, targets, replay, focusIndex, res
       <p>Play again to see each missed word, the full line and your answers.</p>
     </div>}
     <div className="result-actions" data-row>
-      <button ref={again} data-resume onClick={restart}><RotateCcw/> Practice again</button>
+      {count > 0 && <button ref={again} data-resume onClick={retry}>
+        <ListChecks/> {resume ? 'Resume' : 'Retry'} {count} missed {count === 1 ? 'word' : 'words'}
+      </button>}
+      <button ref={count ? undefined : again} onClick={restart}>
+        <RotateCcw/> Practice again · {questions === 1 ? '1 question' : 'All ' + questions + ' questions'}
+      </button>
       <button onClick={exit}>Done</button>
     </div>
   </section>;

@@ -62,7 +62,7 @@ describe('TV quiz rounds', () => {
       round = submit(round, lines, 0, attempt);
     }
     const result = finishQuestion(round, lines);
-    expect(reviewTargets(result, lines).map(t => t.wordIndex)).toEqual([4, 7]);
+    expect(reviewTargets(result.mistakes, lines).map(t => t.wordIndex)).toEqual([4, 7]);
     expect(points(result)).toBe(14);
     const retry = submitDrill(beginDrill(result, 2), miss);
     expect(submitDrill(retry, miss)).toBe(retry);
@@ -85,7 +85,7 @@ describe('TV quiz rounds', () => {
       { ...old, cueId: 'repeat', wordIndex: 4 }, old, { ...old, cueText: 'another line' },
       { ...old, targetWord: 'pink', cueText: lines[2].text },
     ] };
-    expect(reviewTargets(round, lines)).toEqual([
+    expect(reviewTargets(round.mistakes, lines)).toEqual([
       { mistakeIndex: 0, questionIndex: 1, wordIndex: 4 },
       { mistakeIndex: 3, questionIndex: 2, wordIndex: 3 },
     ]);

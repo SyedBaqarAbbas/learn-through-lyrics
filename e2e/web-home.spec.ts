@@ -166,3 +166,48 @@ test('a perfect starter followed by a bag correction offers review immediately a
   await page.getByRole('button', { name: 'Review again' }).click();
   await expect(bag).toBeVisible();
 });
+
+test('offline keyboard answers confirm in context through practice and review', async ({ page }) => {
+  await page.route('https://**', route => route.abort());
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.goto('/');
+  const start = page.getByRole('button', { name: /Try a starter lesson/ });
+  await expect(start).toBeVisible();
+  await page.context().setOffline(true);
+  await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'));
+  const lesson = page.getByRole('dialog');
+  const button = (name: string) => lesson.getByRole('button', { name, exact: true });
+  const feedback = lesson.locator('[aria-live="polite"]');
+  const confirm = async (word: string, sentence: string, corrected = false) => {
+    await button(word).press('Enter');
+    await expect(feedback).toContainText(corrected ? 'Corrected!' : 'Correct!');
+    await expect(feedback).toContainText(sentence);
+    await expect(button(word)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await page.clock.fastForward(1000);
+  };
+
+  await start.press('Enter');
+  await button('train').press('Enter');
+  await expect(feedback).toContainText('Correct!');
+  await page.keyboard.press('Escape');
+  await expect(start).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.clock.fastForward(1000);
+  await expect(feedback).toContainText('We caught the last ____ to the sea.');
+  await confirm('train', 'We caught the last train to the sea.');
+  await expect(lesson.getByRole('button').first()).toBeFocused();
+  await button('sea').press('Enter');
+  await confirm('sky', 'The sky was pink above the trees.', true);
+  await expect(lesson).toContainText('1 of 2 correct on the first try · 1 corrected');
+  await expect(lesson.getByRole('button', { name: /Continue English practice/ })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await confirm('bag', 'I put my bag beside the door.');
+  await confirm('map', 'You spread a map across the floor.');
+  await button('Review missed words (1)').press('Enter');
+  await button('sea').press('Enter');
+  await confirm('sky', 'The sky was pink above the trees.', true);
+  await expect(lesson).toContainText('Review complete!');
+  await expect(button('Review again')).toBeFocused();
+});

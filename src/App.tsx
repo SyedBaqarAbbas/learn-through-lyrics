@@ -392,6 +392,15 @@ export function App() {
     }
   }, [currentQuestion?.id, quizComplete, isFocusMode, mode, view, roundNumber]);
 
+  // Position the mode row first, then let TypingMode keep the gap and answer in view.
+  const focusTypingOnEntry = useRef(false);
+  useLayoutEffect(() => {
+    if (mode === 'typing' && focusTypingOnEntry.current) {
+      typingInput.current?.focus({ preventScroll: true });
+    }
+    focusTypingOnEntry.current = false;
+  }, [mode]);
+
   // Capture the selected line before a clock tick can move the transcript on.
   const repeatTarget = useRef<SubtitleCue | null>(null);
   const reviewTarget = useRef<SubtitleCue | null>(null);
@@ -877,7 +886,14 @@ export function App() {
                 {(['watch', 'karaoke', 'multiple-choice', 'typing'] as LearningMode[]).map((m) => (
                   <button
                     key={m}
-                    onClick={() => changeMode(m)}
+                    onClick={event => {
+                      // Keyboard and assistive activations have no pointer click count.
+                      if (m === 'typing' && event.detail === 0 && window.innerWidth < 1024) {
+                        if (mode === m) typingInput.current?.focus();
+                        else focusTypingOnEntry.current = true;
+                      }
+                      changeMode(m);
+                    }}
                     data-mode={m}
                     aria-pressed={mode === m}
                     className={`scroll-mt-24 max-sm:px-1 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-300 ${

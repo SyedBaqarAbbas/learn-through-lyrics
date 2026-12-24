@@ -110,7 +110,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
     if (!showHint || !currentCue || !activeItem || partial?.hinted) return;
     useLearningStore.getState().setPartialAnswer({
       ...(partial ?? { cueId: currentCue.id, activeBlankIndex, disabledOptions: [] }),
-      hinted: true,
+      hinted: true, clue: 'automatic',
     });
   }, [showHint, currentCue, activeItem, activeBlankIndex, partial]);
 
@@ -348,7 +348,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
                   <span className="text-amber-300 wrap-anywhere">
                     {revealed
                       ? <>Type <strong>{targetWord}</strong> to continue.</>
-                      : <>Starts with <strong>{characters[0]}</strong> ({characters.length} {characters.length === 1 ? 'character' : 'characters'})</>}
+                      : <>Starts with <strong>{characters[0]}</strong> ({characters.length} {characters.length === 1 ? 'character' : 'characters'}). Seeing this clue counts as help for this blank, even if you switch modes.</>}
                   </span>
                 )}
               </>
@@ -372,7 +372,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
                 type="button"
                 onClick={() => {
                   useLearningStore.getState().setPartialAnswer({
-                    ...partial, hinted: true, spellingMiss: { ...spellingMiss, shown: true },
+                    ...partial, hinted: true, clue: 'requested', spellingMiss: { ...spellingMiss, shown: true },
                   });
                   inputRef.current?.focus();
                   inputRef.current?.select();

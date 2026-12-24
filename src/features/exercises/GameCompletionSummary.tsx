@@ -52,7 +52,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
   onRestartGame,
   onSwitchMode,
 }) => {
-  const { score, correctAnswers, totalAttempts, submissionMode, mistakes, outcomes, review, setReview } = useLearningStore();
+  const { score, correctAnswers, totalAttempts, submissionMode, mistakes, outcomes, solvedBlanks, review, setReview } = useLearningStore();
   const reviewed = review?.completed ?? 0;
   const remaining = mistakes.length - reviewed;
   const reviewComplete = reviewed > 0 && remaining === 0;
@@ -129,7 +129,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
 
   // Keep the remaining words visible first in the scrollable results list.
   const displayMistakes = reviewed && remaining ? [...mistakes.slice(reviewed), ...mistakes.slice(0, reviewed)] : mistakes;
-  const unknown = correctAnswers - Object.values(outcomes).reduce((sum, count) => sum + count, 0);
+  const missingDetails = correctAnswers - solvedBlanks.length;
   const { accuracy, rating, wrongAnswers, title: ratingTitle } = quizResult(correctAnswers, totalAttempts, mistakes.length);
   const assisted = outcomes.assisted > 0 || outcomes.revealed > 0;
   const practice = submissionMode === 'mixed' ? 'Mixed practice · Multiple Choice and Typing'
@@ -235,7 +235,31 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
           <div><dt>With a hint or preview</dt><dd>{outcomes.assisted}</dd></div>
           <div><dt>After reveal</dt><dd>{outcomes.revealed}</dd></div>
         </dl>
-        {unknown > 0 && <p className="text-sm text-slate-400">History unavailable for {unknown} from an older save.</p>}
+        {missingDetails > 0 && (
+          <p className="text-sm text-slate-400">
+            An older save has no question details for {missingDetails} {missingDetails === 1 ? 'blank' : 'blanks'}.
+          </p>
+        )}
+        {solvedBlanks.length > 0 && (
+          <ol aria-label="Answers by question" className="max-h-60 overflow-y-auto text-left text-sm text-slate-300 divide-y divide-slate-800">
+            {solvedBlanks.map(({ question, blank, outcome, clue, previewed }) => {
+              const sources = [
+                clue === 'automatic' && 'automatic spelling clue',
+                clue === 'requested' && 'requested spelling hint',
+                previewed && 'line preview',
+                outcome === 'revealed' && 'answer reveal',
+              ].filter(Boolean);
+              const description = outcome === 'firstTry' ? 'Unaided on first try'
+                : outcome === 'retry' ? 'Retry without help'
+                : sources.length ? `Assisted by ${sources.join(', ')}` : 'Assisted';
+              return (
+                <li key={`${question}-${blank}`} className="py-2">
+                  <strong>Question {question} · Blank {blank}</strong> — {description}
+                </li>
+              );
+            })}
+          </ol>
+        )}
         <ScoringNote />
       </section>
 

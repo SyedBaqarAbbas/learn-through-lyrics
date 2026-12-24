@@ -42,6 +42,7 @@ export interface PartialAnswer {
   typingAttempts?: number;
   spellingMiss?: { count: number; index: number; shown: boolean };
   hinted?: boolean;
+  clue?: 'automatic' | 'requested';
   previewed?: boolean;
   revealed?: boolean;
   unknownHistory?: boolean;
@@ -50,11 +51,32 @@ export interface PartialAnswer {
 const emptyOutcomes = { firstTry: 0, retry: 0, assisted: 0, revealed: 0 };
 export type BlankOutcomes = typeof emptyOutcomes;
 
-function countSolvedBlank({ outcomes, partialAnswer: partial }: LearningStore) {
-  if (partial?.unknownHistory && !partial.revealed) return outcomes;
+export interface SolvedBlank {
+  question: number;
+  blank: number;
+  outcome: keyof BlankOutcomes;
+  clue?: PartialAnswer['clue'];
+  previewed?: boolean;
+}
+
+function countSolvedBlank(state: LearningStore) {
+  const { outcomes, partialAnswer: partial, solvedBlanks } = state;
+  if (partial?.unknownHistory && !partial.revealed) return {};
   const retried = partial?.typingAttempts || partial?.disabledOptions.length;
   const key = partial?.revealed ? 'revealed' : (partial?.hinted || partial?.previewed) ? 'assisted' : retried ? 'retry' : 'firstTry';
-  return { ...outcomes, [key]: outcomes[key] + 1 };
+  // Older saves only recorded hinted. Expert was the only mode with a requested hint.
+  const difficulty = state.questionDifficulty ?? state.difficulty;
+  const result: SolvedBlank = {
+    question: state.completedCueIds.size + 1,
+    blank: (partial?.activeBlankIndex ?? 0) + 1,
+    outcome: key,
+    clue: partial?.clue ?? (partial?.hinted ? (difficulty === 'expert' ? 'requested' : 'automatic') : undefined),
+    previewed: partial?.previewed,
+  };
+  return {
+    outcomes: { ...outcomes, [key]: outcomes[key] + 1 },
+    solvedBlanks: [...solvedBlanks, result],
+  };
 }
 
 interface LearningStore {
@@ -83,6 +105,7 @@ interface LearningStore {
   correctAnswers: number;
   submissionMode: SubmissionMode | null;
   outcomes: BlankOutcomes;
+  solvedBlanks: SolvedBlank[];
   autoSegment: boolean;
   preferUnique: boolean;
   singleGapStart: boolean;
@@ -136,6 +159,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
   correctAnswers: 0,
   submissionMode: null,
   outcomes: emptyOutcomes,
+  solvedBlanks: [],
   autoSegment: true,
   preferUnique: true,
   singleGapStart: true,
@@ -165,6 +189,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
       correctAnswers: 0,
       submissionMode: null,
       outcomes: emptyOutcomes,
+      solvedBlanks: [],
       mistakes: [],
       review: null,
       partialAnswer: null,
@@ -242,7 +267,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
   // awarded only when recordAnswer handles the final blank of a question.
   recordCorrectBlank: (method) => set(state => ({
     submissionMode: submissionHistory(state, method),
-    outcomes: countSolvedBlank(state),
+    ...countSolvedBlank(state),
     correctAnswers: state.correctAnswers + 1,
     totalAttempts: state.totalAttempts + 1,
   })),
@@ -265,7 +290,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
       submissionMode: submissionHistory(get(), method),
       totalAttempts: newAttempts,
       correctAnswers: newCorrect,
-      outcomes: isCorrect ? countSolvedBlank(get()) : get().outcomes,
+      ...(isCorrect ? countSolvedBlank(get()) : {}),
       score: newScore,
     });
   },
@@ -312,6 +337,7 @@ export const useLearningStore = create<LearningStore>((set, get) => ({
       correctAnswers: 0,
       submissionMode: null,
       outcomes: emptyOutcomes,
+      solvedBlanks: [],
       activeCueIndex: (get().getActiveTrack()?.cues[0]?.startMs ?? 0) > 0 ? -1 : 0,
       exerciseLockedCueId: null,
       questionDifficulty: null,

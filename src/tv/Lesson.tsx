@@ -48,8 +48,8 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   const round = rounds[practice ? mode : 'multiple-choice'];
   // A resumed web round keeps the original word selection and segmentation.
   const prompts = useMemo(() => round.webLanguage === undefined ? questions
-    : prepareQuizCues(track.cues, project!.title, round.webLanguage, round.preferUnique ?? false),
-    [round.webLanguage, round.preferUnique, questions, track, project]);
+    : prepareQuizCues(track.cues, project!.title, round.webLanguage, round.preferUnique ?? false, round.singleGapStart),
+    [round.webLanguage, round.preferUnique, round.singleGapStart, questions, track, project]);
   const currentLevel = round.questionDifficulty ?? round.difficulty;
   const lastQuestion = round.completedCueIds.length + 1 === questions.length;
   const number = useMemo(() => questionIndex(round, questions), [round, questions]);

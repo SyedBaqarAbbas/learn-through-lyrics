@@ -28,6 +28,7 @@ export interface Round {
   seed: number;
   webLanguage?: string;
   preferUnique?: boolean;
+  singleGapStart?: boolean;
   draft?: string;
   hinted?: boolean;
   activeId?: string;

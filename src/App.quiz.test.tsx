@@ -86,6 +86,18 @@ it.each(['multiple choice', 'typing'])('preloads %s and accepts an answer before
   expect(useLearningStore.getState().score).toBe(10);
 });
 
+it('preloads one shared Beginner gap even when ten percent would hide two words', async () => {
+  const line = 'Please return all borrowed equipment to the front office before leaving campus for the long weekend after your final class';
+  await renderLesson(12000, [line, 'Thanks']);
+  for (const mode of ['multiple choice', 'typing']) {
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(mode, 'i') }));
+    expect(screen.getByRole('combobox', { name: 'Next question difficulty' })).toHaveValue('beginner');
+    expect(screen.getByText('Question 1 of 2')).toBeVisible();
+    expect(screen.getByText('____')).toBeVisible();
+    expect(screen.getByText(/loading video/i)).toBeVisible();
+  }
+});
+
 it('distinguishes loading, a playing intro and an unavailable video', async () => {
   await renderLesson();
   fireEvent.click(screen.getByRole('button', { name: /multiple choice/i }));

@@ -97,6 +97,7 @@ export function App() {
     correctAnswers,
     exerciseSeed,
     preferUnique,
+    singleGapStart,
     exerciseLockedCueId,
     setProject,
     setMode,
@@ -305,7 +306,8 @@ export function App() {
   const nextCue = silent && !cueState.currentCue ? activeTrack?.cues[1] ?? null : cueState.nextCue;
   const previousCue = cueState.previousCue;
   const exercise = mode === 'multiple-choice' || mode === 'typing';
-  const quizCues = useMemo(() => prepareQuizCues(activeTrack?.cues ?? [], project?.title, activeTrack?.languageCode, preferUnique), [activeTrack, project?.title, preferUnique]);
+  const quizCues = useMemo(() => prepareQuizCues(activeTrack?.cues ?? [], project?.title, activeTrack?.languageCode,
+    preferUnique, singleGapStart), [activeTrack, project?.title, preferUnique, singleGapStart]);
 
   // Only a completed answer can move the stop point. Clock jumps, replay
   // lead-in and switching out of Watch must never replace an open question.
@@ -878,7 +880,9 @@ export function App() {
                       <option value="expert">Expert (100%)</option>
                     </select>
                     <span id="blank-percentage" className="text-slate-400">
-                      Percent of words hidden per question (rounded down, minimum one).
+                      {singleGapStart && difficulty === 'beginner'
+                        ? 'One blank to start, then 10% of words (minimum one).'
+                        : 'Percent of words hidden per question (rounded down, minimum one).'}
                     </span>
                   </div>
                 )}

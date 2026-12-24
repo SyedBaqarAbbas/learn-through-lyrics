@@ -1,4 +1,4 @@
-import { useLearningStore } from '../../stores/useLearningStore';
+import { DEFAULT_WEB_DIFFICULTY, useLearningStore } from '../../stores/useLearningStore';
 import type { SubtitleCue, VideoProject } from '../../types/transcript';
 import {
   cleanTargetWord, generateMultipleChoiceQuestion, legacyWebQuestions, LEGACY_EXERCISE_SEED, prepareQuizCues, quizWords,
@@ -15,7 +15,8 @@ type Progress = ReturnType<typeof progressSchema.parse>;
 
 function questions(project: VideoProject, saved: Progress) {
   const track = project.tracks[0];
-  return prepareQuizCues(track?.cues ?? [], project.title, track?.languageCode, saved.preferUnique ?? !saved.partialAnswer);
+  return prepareQuizCues(track?.cues ?? [], project.title, track?.languageCode,
+    saved.preferUnique ?? !saved.partialAnswer, saved.singleGapStart);
 }
 
 function translateBlank(
@@ -184,6 +185,7 @@ export function captureProgress(): SavedProjectProgress | undefined {
     review: state.review,
     quizVersion: QUIZ_VERSION,
     preferUnique: state.preferUnique,
+    singleGapStart: state.singleGapStart,
     exerciseSeed: state.exerciseSeed,
     partialAnswer: state.partialAnswer,
     exerciseLockedCueId: state.exerciseLockedCueId,
@@ -200,7 +202,7 @@ export function openLesson(project: VideoProject, saved?: SavedProjectProgress) 
     store.setProject(project);
     store.setPlaybackSpeed(1);
     store.setMode('watch');
-    store.setDifficulty('intermediate');
+    store.setDifficulty(DEFAULT_WEB_DIFFICULTY);
     return;
   }
 
@@ -216,6 +218,7 @@ export function openLesson(project: VideoProject, saved?: SavedProjectProgress) 
     mode, difficulty, questionDifficulty, score, totalAttempts, correctAnswers,
     // Keep pre-upgrade drafts and disabled option indices on their original targets.
     preferUnique: progress.data.preferUnique ?? !partial,
+    singleGapStart: progress.data.singleGapStart ?? false,
     playbackSpeed: progress.data.playbackSpeed ?? 1,
     completedCueIds: completed,
     mistakes, review,

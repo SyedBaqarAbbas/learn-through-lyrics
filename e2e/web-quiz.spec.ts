@@ -41,10 +41,45 @@ test('entering Multiple Choice while Watch is playing holds the first unanswered
   await expect(page.getByTitle('Next Subtitle', { exact: true })).toBeDisabled();
 });
 
+test('a fresh long caption starts with one gap and remembers an explicit higher level', async ({ page }) => {
+  await page.route('https://**', route => route.abort());
+  const line = 'Visitors should leave their coats beside the front desk before entering today';
+  await lesson(page, `0,6,${line}\n6,1,Welcome`);
+  await quiz(page);
+  const level = page.getByRole('combobox', { name: 'Next question difficulty' });
+  await expect(level).toBeVisible();
+  await expect(level).toHaveValue('beginner');
+  await expect(page.getByText('Question 1 of 2', { exact: true })).toBeVisible();
+  const prompt = page.locator('[data-focus-mode] p:visible').filter({ hasText: '____' });
+  await expect(prompt).toBeVisible();
+  const words = (await prompt.textContent())!.trim().split(/\s+/);
+  expect(words.filter(word => word === '____')).toHaveLength(1);
+  const original = line.split(' ');
+  const answer = original[words.indexOf('____')];
+  words[words.indexOf('____')] = answer;
+  expect(words).toEqual(original);
+  await expect(option(page, answer)).toBeEnabled();
+
+  await level.selectOption('intermediate');
+  await expect(page.getByText(/beginner \(1 blank\)/i)).toBeVisible();
+  await page.getByRole('button', { name: 'Restart quiz' }).click();
+  await page.getByRole('button', { name: 'Confirm & Restart' }).click();
+  await expect(page.getByText('Blank 1 of 3')).toBeVisible();
+  const chosen = await prompt.textContent();
+  await page.getByRole('button', { name: 'Home' }).click();
+  await expect(page.getByRole('button', { name: /^Open weather\.csv/ })).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: /^Open weather\.csv/ }).click();
+  await expect(level).toHaveValue('intermediate');
+  await expect(page.getByText('Blank 1 of 3')).toBeVisible();
+  await expect(prompt).toHaveText(chosen!);
+});
+
 test('two short subtitles stay separate and the first question is ready during player startup', async ({ page }) => {
   await lesson(page, '12,0.2,Oh\n12.2,0.3,rain\n12.5,2,clouds', false);
   await quiz(page);
   await expect(page.getByText('Question 1 of 3', { exact: true })).toBeVisible();
+  await expect(page.getByText(/beginner \(1 blank\)/i)).toBeVisible();
   await expect(option(page, 'Oh')).toBeEnabled();
   await expect(page.getByText('Loading video…')).toBeVisible();
   await page.getByRole('button', { name: /^typing$/i }).click();

@@ -1,13 +1,19 @@
 import { copyFile, cp, mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 
-// Vite has already emptied dist and built with a relative base. Keep the
-// entire bundle together so all of its asset URLs still resolve under /app/.
+const app = 'https://learn-through-lyrics.vercel.app/';
+
+// Keep an export path on the original origin for lessons saved before the move.
 const bundle = await readdir('dist');
 await mkdir('dist/app');
 for (const name of bundle) await rename('dist/' + name, 'dist/app/' + name);
 
+await rename('dist/app/index.html', 'dist/app/backup.html');
+
+const redirect = await readFile('docs/site/redirect.html', 'utf8');
+await writeFile('dist/index.html', redirect.replaceAll('{{target}}', './docs/').replace('{{label}}', 'Explore Learning Through Lyrics'));
+await writeFile('dist/app/index.html', redirect.replaceAll('{{target}}', app).replace('{{label}}', 'Open the app'));
+
 await mkdir('dist/docs');
-await copyFile('docs/site/redirect.html', 'dist/index.html');
 for (const asset of ['site.css', 'sample.js', 'art.svg']) {
   await copyFile('docs/site/' + asset, 'dist/docs/' + asset);
 }
@@ -22,7 +28,7 @@ const guides = [
   {
     id: 'start',
     title: 'Bring a song you love',
-    description: 'Pair a YouTube video with timed subtitles and turn your favorite verse into a lesson.',
+    description: 'Find a song with synced lyrics or add a YouTube video with your own subtitles.',
   },
   {
     id: 'listen',
@@ -64,14 +70,15 @@ async function publish({ id, title, description }, index) {
       </header>
       ${content}
       <nav class="next" aria-label="Continue learning">
-        <a class="button" href="../app/">Open app ↗</a>
+        <a class="button" href="{{app}}">Open app ↗</a>
         <a href="${next ? next.id + '.html' : './#guides'}">${next ? 'Next · ' + next.title : 'All guides'} →</a>
       </nav>
     </article>`;
   await writeFile(`dist/docs/${id}.html`, layout
     .replace('{{title}}', title)
     .replace('{{description}}', description)
-    .replace('{{body}}', body));
+    .replace('{{body}}', body)
+    .replaceAll('{{app}}', app));
 }
 
 await publish({

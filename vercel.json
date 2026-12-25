@@ -1,0 +1,4 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "VITE_MUSIC_API_URL=${VITE_MUSIC_API_URL:-/api/music} npm run build"
+}

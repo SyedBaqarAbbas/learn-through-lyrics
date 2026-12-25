@@ -1,15 +1,26 @@
-# LTL — GitHub Pages Deployment Guide
+# LTL deployment guide
 
-The manual import workflow runs entirely on a static host. Experimental music search uses a separate, optional API.
+The manual import workflow runs entirely on a static host. Vercel can host both the app and the optional music API in one project.
 
-## Deployment Target
-- **Primary Target**: GitHub Pages
-- **URL Format**: `https://USERNAME.github.io/REPOSITORY_NAME/`
+## Vercel
 
-## Base Path Configuration
+1. [Import the GitHub repository](https://vercel.com/new) using the **Vite** preset. Keep the repository root as the root directory and use the default build settings. The output directory is `dist`.
+2. In **Settings → Build and Deployment**, select Node.js **24.x**. In **Settings → Environments → Production → Branch Tracking**, select the branch you want to publish. Choose `dev` to publish this version and every subsequent push to `dev`.
+3. If the first deployment used another branch or Node.js version, open **Deployments → Create Deployment** and select `dev`.
+4. Open the deployment and confirm **Search music** is visible. Requests to `/api/music/search` and `/api/music/lyrics` without query parameters should both return HTTP 400. This checks routing and input validation without contacting the providers.
+
+`vercel.json` defaults `VITE_MUSIC_API_URL` to `/api/music` for Vercel builds. Leave the variable unset unless you want a different API. The functions in `api/music/` reuse the same handler as Vite. The API TypeScript configuration rewrites relative `.ts` imports to match the emitted `.js` files.
+
+Each domain has its own browser storage. Export saved projects before switching domains and restore them on the new site.
+
+## GitHub Pages
+
+The default project URL is `https://USERNAME.github.io/REPOSITORY_NAME/`.
+
+### Base Path Configuration
 Vite is configured with `base: './'` in `vite.config.ts`. This ensures all relative asset URLs and routes load correctly whether deployed at the domain root or inside any repository subpath.
 
-## Automated Deployment (GitHub Actions)
+### Automated Deployment (GitHub Actions)
 The repository includes `.github/workflows/deploy-pages.yml`. When you push to the `main` branch:
 
 1. Dependencies are installed via `npm ci`.
@@ -25,7 +36,7 @@ The repository includes `.github/workflows/deploy-pages.yml`. When you push to t
 3. Under **Source**, select **GitHub Actions**.
 4. Push a commit to the `main` branch to trigger your first automatic build and deployment!
 
-## Custom Domain Configuration (Optional)
+### Custom Domain Configuration (Optional)
 If you wish to configure a custom domain later:
 1. Enter your custom domain in repository **Settings** > **Pages** > **Custom domain**.
 2. Add a `CNAME` record in your DNS provider pointing to `USERNAME.github.io`.

@@ -20,7 +20,7 @@ Run `npm ci` and `npm run dev`, then choose **Search music**. Search for a song 
 
 **Songs** usually match studio timings best. **Videos** searches music videos. The service uses an unofficial YouTube Music search endpoint and looks up timed lyrics on [LRCLIB](https://lrclib.net/docs) for the selected recording. It checks the title, lead artist and duration before opening the workspace. If it cannot find a match, you can import subtitles for the selected video without copying the link.
 
-Static builds keep search off unless you [configure a music API](docs/deployment.md#experimental-music-search). Project data and progress stay in the browser.
+[Deploy to Vercel](docs/deployment.md#vercel) to host the app and music API together. Static hosts such as GitHub Pages keep search off unless you [configure a separate API](docs/deployment.md#experimental-music-search). Project data and progress stay in the browser.
 
 ---
 

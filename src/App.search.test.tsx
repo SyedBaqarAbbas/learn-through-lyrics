@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { briefing, song, track } from '../e2e/musicFixture';
@@ -37,9 +37,11 @@ it('resumes a partial typing quiz from search and keeps attempts and languages s
   fireEvent.change(input, { target: { value: song.title } });
   fireEvent.submit(input.closest('form')!);
   const select = async () => fireEvent.click(await screen.findByText(song.title));
-  const home = async () => {
+  const home = async (expectedLessons: number) => {
     fireEvent.click(screen.getByRole('button', { name: 'Home' }));
     await screen.findByRole('searchbox');
+    // Home shows the search box before the saved lessons finish refreshing.
+    await waitFor(() => expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(expectedLessons));
   };
   await select();
   fireEvent.click(await screen.findByRole('button', { name: 'typing' }));
@@ -49,32 +51,28 @@ it('resumes a partial typing quiz from search and keeps attempts and languages s
     score: 10, totalAttempts: 1, correctAnswers: 1,
   }));
   expect(screen.getByText('Blank 2 of 3')).toBeVisible();
-  await home();
-  expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(1);
+  await home(1);
   await select();
   await screen.findByRole('button', { name: 'typing' });
   expect(screen.getByText('Question 2 of 2')).toBeVisible();
   expect(screen.getByText('Blank 2 of 3')).toBeVisible();
   expect(lookups).toBe(1);
   expect(useLearningStore.getState().score).toBe(10);
-  await home();
-  expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(1);
+  await home(1);
 
   fireEvent.click(screen.getByRole('button', { name: 'New attempt' }));
   fireEvent.click(await screen.findByRole('button', { name: 'typing' }));
   expect(screen.getByText('Question 1 of 2')).toBeVisible();
-  await home();
-  expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(2);
+  await home(2);
   expect(screen.getByText('Attempt 2')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: /Open Test Song.*Attempt 1/ }));
   expect(await screen.findByText('Blank 2 of 3')).toBeVisible();
-  await home();
+  await home(2);
 
   lyrics = { ...track, id: 'lrclib-48', languageCode: 'fr', languageName: 'French' };
   fireEvent.click(screen.getByRole('button', { name: 'Check fresh lyrics' }));
   expect(await screen.findByText('French')).toBeVisible();
-  await home();
-  expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(3);
+  await home(3);
   expect(screen.getByText('French')).toBeVisible();
   expect(screen.getAllByText(/^Attempt /)).toHaveLength(2);
   expect(screen.queryByText('Attempt 3')).toBeNull();

@@ -1,12 +1,12 @@
 # Learning Through Lyrics · Web user guide
 
-[Try a listening sample](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/) · [Open the app](https://syedbaqarabbas.github.io/learn-through-lyrics/app/) · [Set up Android TV](https://github.com/SyedBaqarAbbas/learn-through-lyrics/blob/main/docs/android-tv.md)
+[Try a listening sample](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/) · [Open the app](https://learn-through-lyrics.vercel.app/) · [Set up Android TV](https://github.com/SyedBaqarAbbas/learn-through-lyrics/blob/main/docs/android-tv.md)
 
 If you can sing the chorus but lose the words in the verse, start with the line that trips you up. Replay it slowly, try it without subtitles, then check what you heard.
 
 ## Quick start
 
-- **Have a minute?** [Try the English starter](https://syedbaqarabbas.github.io/learn-through-lyrics/app/#starter). Choose the missing words in two sentences. You can ask for a clue after a wrong guess. The recap explains your corrections. No audio, account or files required.
+- **Have a minute?** [Try the English starter](https://learn-through-lyrics.vercel.app/#starter). Choose the missing words in two sentences. You can ask for a clue after a wrong guess. The recap explains your corrections. No audio, account or files required.
 - **Have a song in mind?** [Bring a song you love](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/start.html). You can use an interview or a scene, too.
 - **Already have a lesson?** Choose **Continue** on Home to resume unfinished practice, or pick a recording under **Recent lessons**.
 
@@ -56,7 +56,7 @@ In the English starter, choose **Review missed words** for another try or **Cont
 
 ## Saved projects
 
-Lessons and progress stay in the browser where you created them. Before clearing site data or switching browsers, devices or sites, back up each lesson you want to keep.
+Lessons and progress stay in the browser you used and are specific to that site. To move lessons previously saved on GitHub Pages, open `https://syedbaqarabbas.github.io/learn-through-lyrics/app/backup.html` in the original browser, download each project and restore it on Vercel. Before clearing site data or switching browsers, devices or sites, back up each lesson you want to keep.
 
 - **Download Project** saves a JSON file with the video link, subtitles and progress. It does not include the recording.
 - **Restore Backup** at the bottom of Home imports that file. If the lesson already exists, choose **Keep both** to preserve both attempts. **Replace local** permanently removes the current local progress.

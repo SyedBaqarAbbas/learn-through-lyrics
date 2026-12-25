@@ -15,7 +15,9 @@ Each domain has its own browser storage. Export saved projects before switching 
 
 ## GitHub Pages
 
-The [project root](https://syedbaqarabbas.github.io/learn-through-lyrics/) redirects in the browser to the [listening sample and guides](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/). Bookmark [the app](https://syedbaqarabbas.github.io/learn-through-lyrics/app/) to go straight to Home. The [starter link](https://syedbaqarabbas.github.io/learn-through-lyrics/app/#starter) opens the English exercise once. Moving the app to `app/` keeps saved lessons on the same origin.
+The [project root](https://syedbaqarabbas.github.io/learn-through-lyrics/) redirects in the browser to the [listening sample and guides](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/). Bookmark [the app](https://learn-through-lyrics.vercel.app/) to go straight to Home. The [starter link](https://learn-through-lyrics.vercel.app/#starter) opens the English exercise once. Old bookmarks to `app/` also redirect to Vercel, including the starter link.
+
+To recover lessons saved on GitHub Pages, open `app/backup.html` under the project root in the original browser. Use **Download Project** for each lesson, then **Restore Backup** on Vercel. Browser storage is separate on the two sites.
 
 ### Build and preview
 
@@ -26,9 +28,9 @@ npm run build:pages
 npm run preview
 ```
 
-Open the preview URL and check that it lands on `docs/`. Choose **Open app** to reach `app/`, then **Docs** to return to the guides. Relative URLs work under a repository subpath or a custom domain.
+Open the preview URL and check that it lands on `docs/`. Choose **Open app** to reach Vercel, then **Docs** to return to the public guides.
 
-The Pages build runs Vite in `pages` mode. [The packaging script](../tools/build-pages.mjs) moves the web bundle into `dist/app/`, renders [the guide templates](site/) into `dist/docs/` and writes the redirect to `dist/index.html`. Each build replaces `dist/`. Local development (`npm run dev`), the standard `npm run build` and Vercel still serve the app at the root.
+The Pages build runs Vite in `pages` mode. [The packaging script](../tools/build-pages.mjs) keeps the old bundle accessible at `dist/app/backup.html`, renders [the guide templates](site/) into `dist/docs/` and writes redirects for the project root and `app/`. The `app` constant in that script sets the destination for all app links in the generated guides. Each build replaces `dist/`. Local development (`npm run dev`), the standard `npm run build` and Vercel still serve the app at the root.
 
 ### Automated deployment
 

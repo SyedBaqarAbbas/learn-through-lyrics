@@ -88,6 +88,26 @@ function missFirstAnswer(dialog: HTMLDialogElement) {
   expect(screen.getByText('Try another word.')).toBeVisible();
 }
 
+test('the guide opens the starter once and keeps the app path on reload', async () => {
+  const previous = location.href;
+  history.replaceState(null, '', '/learn-through-lyrics/app/?lang=en#starter');
+  const show = vi.fn(function (this: HTMLDialogElement) { this.open = true; });
+  const original = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = show;
+  try {
+    vi.mocked(getAllProjects).mockResolvedValue([]);
+    const first = render(<App/>);
+    expect(await screen.findByRole('dialog', { name: 'Starter lesson' })).toBeVisible();
+    expect(location.pathname + location.search + location.hash).toBe('/learn-through-lyrics/app/?lang=en');
+    first.unmount();
+    await starterHome();
+    expect(show).toHaveBeenCalledTimes(1);
+  } finally {
+    HTMLDialogElement.prototype.showModal = original;
+    history.replaceState(null, '', previous);
+  }
+});
+
 test('starter confirms once, cancels on close and confirms the final correction before recap', async () => {
   const { dialog, start } = await openStarter();
   vi.useFakeTimers();

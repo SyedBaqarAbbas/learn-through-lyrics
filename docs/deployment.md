@@ -15,20 +15,24 @@ Each domain has its own browser storage. Export saved projects before switching 
 
 ## GitHub Pages
 
-The default project URL is `https://USERNAME.github.io/REPOSITORY_NAME/`.
+The [project root](https://syedbaqarabbas.github.io/learn-through-lyrics/) redirects in the browser to the [listening sample and guides](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/). Bookmark [the app](https://syedbaqarabbas.github.io/learn-through-lyrics/app/) to go straight to Home. The [starter link](https://syedbaqarabbas.github.io/learn-through-lyrics/app/#starter) opens the English exercise once. Moving the app to `app/` keeps saved lessons on the same origin.
 
-### Base Path Configuration
-Vite is configured with `base: './'` in `vite.config.ts`. This ensures all relative asset URLs and routes load correctly whether deployed at the domain root or inside any repository subpath.
+### Build and preview
 
-### Automated Deployment (GitHub Actions)
-The repository includes `.github/workflows/deploy-pages.yml`. When you push to the `main` branch:
+After `npm ci`, run the following commands from the repository root.
 
-1. Dependencies are installed via `npm ci`.
-2. Code linting runs (`npm run lint`).
-3. TypeScript strict checking runs (`npm run typecheck`).
-4. Unit and component tests run (`npm run test`).
-5. Vite production bundle is created (`npm run build`).
-6. The `dist/` directory is published directly to GitHub Pages.
+```bash
+npm run build:pages
+npm run preview
+```
+
+Open the preview URL and check that it lands on `docs/`. Choose **Open app** to reach `app/`, then **Docs** to return to the guides. Relative URLs work under a repository subpath or a custom domain.
+
+The Pages build runs Vite in `pages` mode. [The packaging script](../tools/build-pages.mjs) moves the web bundle into `dist/app/`, renders [the guide templates](site/) into `dist/docs/` and writes the redirect to `dist/index.html`. Each build replaces `dist/`. Local development (`npm run dev`), the standard `npm run build` and Vercel still serve the app at the root.
+
+### Automated deployment
+
+On a push to `main` or a manual run, the [Pages workflow](../.github/workflows/deploy-pages.yml) installs locked dependencies, runs lint, type checks and tests, then runs `npm run build:pages` and publishes `dist/`.
 
 ### Enabling GitHub Pages in Repository Settings
 1. Navigate to your GitHub repository on GitHub.com.

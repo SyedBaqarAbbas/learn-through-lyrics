@@ -1,0 +1,67 @@
+<section class="hero" aria-labelledby="headline">
+  <div class="pitch">
+    <h1 id="headline">Know the tune.<br><em>Catch the words.</em></h1>
+    <p class="intro">Turn a YouTube song you love into a language lesson. Slow down the verse you always mumble, fill in the gaps, and practice just the words you missed.</p>
+    <div class="actions">
+      <a class="button" href="../app/#starter">Try a starter lesson <span aria-hidden="true">→</span></a>
+      <a class="text-link" href="start.html">Use my own video</a>
+    </div>
+    <p class="note">Two English questions. No account, audio or files needed.</p>
+  </div>
+
+  <section class="sample" aria-label="Sample listening exercise">
+    <div class="scene">
+      <img src="coast.svg" width="960" height="540" alt="A train crossing a bridge on the coast at sunset.">
+      <div class="tag"><span aria-hidden="true"></span> Listening sample · English</div>
+      <audio preload="none" src="train.mp3#t=0,3.8"></audio>
+      <button class="play" type="button" aria-label="Play the line" hidden>
+        <span class="disc">
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+            <path class="triangle" d="M6 4a1 1 0 0 1 1.6-.9l13 8a1 1 0 0 1 0 1.8l-13 8A1 1 0 0 1 6 20Z"/>
+            <path class="pause" d="M5 4h5v16H5zm9 0h5v16h-5z"/>
+          </svg>
+        </span>
+        <span class="wave" aria-hidden="true"></span>
+        <span class="duration">0:04</span>
+      </button>
+    </div>
+    <div class="exercise">
+      <p class="prompt">We <span id="blank" role="img" aria-label="blank">_____</span> the last train to the sea.</p>
+      <div class="choices" role="group" aria-label="Choose the missing word" hidden>
+        <button>called</button>
+        <button>caught</button>
+        <button>kept</button>
+      </div>
+      <p class="feedback" role="status" hidden>Play the line and pick the missing word.</p>
+      <noscript><p>“Caught” means they got on the train in time. <a href="listen.html">See how to practice a line →</a></p></noscript>
+    </div>
+  </section>
+  <script src="sample.js" defer></script>
+</section>
+
+<section id="guides" aria-labelledby="guide-title">
+  <h2 id="guide-title">Practice guides</h2>
+  <div class="cards">{{guides}}</div>
+</section>
+
+<section id="faq" aria-labelledby="faq-title">
+  <h2 id="faq-title">Common questions</h2>
+  <div>
+    <details>
+      <summary>What can I try without a video?</summary>
+      <p>Open the <a href="../app/#starter">English starter lesson</a> and choose the missing word in two sentences. You can use a clue after a wrong guess and see why the answer fits. It works with your sound off.</p>
+    </details>
+    <details>
+      <summary>Can I practice with something other than music?</summary>
+      <p>Yes. Try a scene, interview or talk that plays in an embedded YouTube player. Bring a matching CSV, SRT or VTT subtitle file. <a href="start.html">Set up a video →</a></p>
+    </details>
+    <details>
+      <summary>Where do my lessons go when I close the tab?</summary>
+      <p>Open the app in the same browser and look under <strong>Recent lessons</strong>. Before you clear site data or change devices, <a href="review.html#backup">download a backup</a>. Your lessons don’t sync automatically.</p>
+    </details>
+    <details>
+      <summary>Can I practice on my TV?</summary>
+      <p>Yes. The <a href="https://github.com/SyedBaqarAbbas/learn-through-lyrics/blob/main/docs/android-tv.md">Android TV setup guide</a> covers building and installing the app. Use your remote for the included offline lesson or send a lesson over your home network.</p>
+    </details>
+  </div>
+</section>

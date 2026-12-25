@@ -1,5 +1,5 @@
 import { act, render, screen, fireEvent, within } from '@testing-library/react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { prepareQuizCues } from './features/exercises/exerciseGenerator';
 import { QUIZ_VERSION } from './features/persistence/webProgress';
 import { App } from './App';
@@ -53,6 +53,7 @@ test('empty Home keeps web search and the focused TV starter', async () => {
   expect(screen.getByText('The Last Train')).toBeVisible();
 });
 
+beforeEach(mockStarterStorage);
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 function mockStarterDialog(container: HTMLElement) {
@@ -87,8 +88,27 @@ function missFirstAnswer(dialog: HTMLDialogElement) {
   expect(screen.getByText('Try another word.')).toBeVisible();
 }
 
+test('the guide opens the starter once and keeps the app path on reload', async () => {
+  const previous = location.href;
+  history.replaceState(null, '', '/learn-through-lyrics/app/?lang=en#starter');
+  const show = vi.fn(function (this: HTMLDialogElement) { this.open = true; });
+  const original = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = show;
+  try {
+    vi.mocked(getAllProjects).mockResolvedValue([]);
+    const first = render(<App/>);
+    expect(await screen.findByRole('dialog', { name: 'Starter lesson' })).toBeVisible();
+    expect(location.pathname + location.search + location.hash).toBe('/learn-through-lyrics/app/?lang=en');
+    first.unmount();
+    await starterHome();
+    expect(show).toHaveBeenCalledTimes(1);
+  } finally {
+    HTMLDialogElement.prototype.showModal = original;
+    history.replaceState(null, '', previous);
+  }
+});
+
 test('starter confirms once, cancels on close and confirms the final correction before recap', async () => {
-  mockStarterStorage();
   const { dialog, start } = await openStarter();
   vi.useFakeTimers();
   const lesson = within(dialog);
@@ -190,7 +210,6 @@ function mockStarterStorage() {
 }
 
 test('Home reload keeps starter review alongside a completed Typing lesson', async () => {
-  mockStarterStorage();
   const first = await openStarter();
   const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
   answerStarter('train');
@@ -224,7 +243,6 @@ test('Home reload keeps starter review alongside a completed Typing lesson', asy
 });
 
 test('saved review and Home continue into unused English sets until only repeats remain', async () => {
-  mockStarterStorage();
   const more = /Continue English practice · 2 more questions/;
   const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
   const first = await openStarter();
@@ -269,7 +287,6 @@ test('saved review and Home continue into unused English sets until only repeats
 });
 
 test('Home preserves starter mistakes through extra practice and review until a perfect replay', async () => {
-  mockStarterStorage();
   const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
   const first = await openStarter();
   answerStarter('train');
@@ -320,7 +337,6 @@ test('Home preserves starter mistakes through extra practice and review until a 
 });
 
 test.each([false, true])('continue beginner English practice after starter (corrected answer: %s)', async correctMistake => {
-  mockStarterStorage();
   const { start, dialog } = await openStarter();
   if (correctMistake) missFirstAnswer(dialog);
   answerStarter('train');
@@ -343,7 +359,6 @@ test.each([false, true])('continue beginner English practice after starter (corr
 });
 
 test('a practice-only correction survives a perfect starter replay and clears on review', async () => {
-  mockStarterStorage();
   const first = await openStarter();
   const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
   answerStarter('train');
@@ -377,7 +392,6 @@ test('a practice-only correction survives a perfect starter replay and clears on
 });
 
 test('cleared starter mistakes stay distinct from the latest English pair', async () => {
-  mockStarterStorage();
   const { dialog } = await openStarter();
   const lesson = within(dialog);
   const click = (name: string | RegExp) => fireEvent.click(lesson.getByRole('button', { name }));
@@ -408,7 +422,6 @@ test('cleared starter mistakes stay distinct from the latest English pair', asyn
 });
 
 test('the final English pair keeps the short line separate and supports clues and replay', async () => {
-  mockStarterStorage();
   const { dialog, start } = await openStarter();
   const lesson = within(dialog);
   const click = (name: string | RegExp) => fireEvent.click(lesson.getByRole('button', { name }));
@@ -439,7 +452,6 @@ test('the final English pair keeps the short line separate and supports clues an
 });
 
 test('review combines corrections from both sets once in lesson order', async () => {
-  mockStarterStorage();
   const { dialog } = await openStarter();
   const click = (name: string | RegExp) => fireEvent.click(within(dialog).getByRole('button', { name }));
   answerStarter('train');
@@ -463,7 +475,6 @@ test('review combines corrections from both sets once in lesson order', async ()
 });
 
 test.each([false, true])('older starter saves retain review status (reviewed: %s)', async reviewed => {
-  mockStarterStorage();
   localStorage.setItem('web.starter-train.v1', JSON.stringify({
     missed: [starter.tracks[0].cues[1].id], reviewed,
   }));

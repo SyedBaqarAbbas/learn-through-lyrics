@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { delaySeek, finishClip, mockTvPlayer, openTvLesson } from './tvPlayer';
+import { delaySeek, enableNoVideo, finishClip, mockTvPlayer, openTvLesson } from './tvPlayer';
 
 test.use({ viewport: { width: 960, height: 540 } });
 
@@ -28,7 +28,20 @@ test('the first short line accepts guesses before the player loads and advances 
   await expect(page.locator('.summary')).toBeVisible();
 });
 
+test('No video is unavailable and remote navigation skips it', async ({ page }) => {
+  await mockTvPlayer(page);
+  await openTvLesson(page);
+  const control = page.getByRole('button', { name: 'No video' });
+  await expect(control).toBeDisabled();
+  await expect(control).toHaveAccessibleDescription('Coming soon');
+  await control.hover();
+  await expect(page.getByRole('tooltip', { name: 'Coming soon' })).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: 'Library' }).press('ArrowRight');
+  await expect(page.getByRole('button', { name: 'Watch', exact: true })).toBeFocused();
+});
+
 test('TV can practice silently and switch back to the same line without opening a picker', async ({ page }) => {
+  await enableNoVideo(page);
   await mockTvPlayer(page);
   await openTvLesson(page);
   const button = (name: string) => page.getByRole('button', { name, exact: true });

@@ -1,4 +1,5 @@
 import { starter } from './starter';
+import { noVideoEnabled } from '../config/features';
 import { practiceLines, prepareQuizCues } from '../features/exercises/exerciseGenerator';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Pause, Play, Repeat1, ListRestart, RotateCcw, SkipBack, SkipForward, Minus, Gauge, VideoOff, Film } from 'lucide-react';
@@ -8,6 +9,7 @@ import { saveProgress } from '../features/persistence/db';
 import type { SubtitleCue } from '../types/transcript';
 import { WordHighlighter } from '../features/transcripts/WordHighlighter';
 import { PlaybackBars } from '../features/video/PlaybackBars';
+import { VideoSourceButton } from '../features/video/VideoSourceButton';
 import { AudioPlayer } from '../features/video/AudioPlayer';
 import { useLessonAudio } from '../features/video/lessonAudio';
 import { usePlayback } from './usePlayback';
@@ -323,14 +325,16 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   }
 
   const canSwitch = !!project!.youtubeVideoId && !summary && !textOnly;
-  const sourceNote = !noVideo ? (audio.hasFile ? 'Use your recording from this session.' : 'Practice silently or use a local recording.')
+  const comingSoon = !noVideo && !noVideoEnabled;
+  const sourceNote = comingSoon ? 'No video · Coming soon'
+    : !noVideo ? (audio.hasFile ? 'Use your recording from this session.' : 'Practice silently or use a local recording.')
     : audio.error || (audio.pending ? 'Checking recording…' : silent ? 'Choose a matching recording. It stays on this device.' : '');
   const header = <header data-row>
     <button onClick={exit}><ArrowLeft/> Library</button>
-    {canSwitch && <button aria-describedby={noVideo ? undefined : 'source-note'}
+    {canSwitch && <VideoSourceButton comingSoon={comingSoon} aria-describedby={noVideo ? undefined : 'source-note'}
       disabled={audio.pending} onClick={toggleVideo}>
       {noVideo ? <><Film/> Video</> : <><VideoOff/> No video</>}
-    </button>}
+    </VideoSourceButton>}
     {Object.entries(modes).map(([key, text]) => <button key={key} aria-pressed={mode === key}
       aria-describedby={isPractice(key as LearningMode) ? 'attempt-preview' : undefined}
       disabled={!lines.length && isPractice(key as LearningMode)}

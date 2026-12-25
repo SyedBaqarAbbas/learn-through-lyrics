@@ -16,9 +16,9 @@ Choose **Open lesson** under **The Last Train**, then press OK on **Play**. This
 - To change difficulty, select the current level in the controls. After your first attempt, the app asks before starting over. Cancel or Back keeps your round.
 - If a video fails, select **Retry** or explicitly choose **Text only** to continue without audio. Text-only results are labeled. Choosing **Practice again** on the results screen retries playback.
 
-## Practice without video
+## Practice without video (coming soon)
 
-Choose **No video** to stop YouTube and practice silently. Your place, speed and exercise progress are kept. Choose **Video** to switch back.
+**No video** is temporarily disabled. Once available, it will let you stop YouTube and practice silently while keeping your place, speed and exercise progress. Choose **Video** to switch back.
 
 For sound, press Down from **Video** and choose **Open audio file**. Select a recording with the same timing as the lesson. The bars move while your recording plays. Choose **Change audio** to replace it. If you turn video off again during this lesson, the app reuses your recording.
 

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { mockTvPlayer, openTvLesson } from './tvPlayer';
+import { enableNoVideo, mockTvPlayer, openTvLesson } from './tvPlayer';
 
 // Signed, zero-filled PCM exercises the browser's decoder and clock without a recording.
 function silentWav(seconds: number) {
@@ -28,6 +28,7 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const embed = (page: Page) => page.locator('[id^="yt-player-"]');
 
 test.beforeEach(async ({ page }) => {
+  await enableNoVideo(page);
   await mockTvPlayer(page);
   await page.route('https://**/*', route => route.abort());
 });
@@ -89,7 +90,7 @@ test('web turns off video with no picker and keeps the same practice question', 
   const wrong = page.getByRole('button', { name: /^[1-4] clouds$/ });
   await wrong.click();
   await expect(wrong).toBeDisabled();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  expect(await page.locator('html').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
   await button(page, 'Video').press('Enter');
   await expect(embed(page)).toBeAttached();
   await expect.poll(() => page.evaluate(() => window.tvPlayer.time)).toBeCloseTo(3);

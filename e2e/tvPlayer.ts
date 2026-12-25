@@ -20,6 +20,13 @@ export function activeScore(page: Page, points: number) {
   return page.locator('.controls').getByText(new RegExp(`^(?:Assisted · )?${points} pts$`));
 }
 
+// Opt in only for tests that exercise silent practice or local audio.
+export async function enableNoVideo(page: Page) {
+  await page.route('**/src/config/features.ts*', route => route.fulfill({
+    contentType: 'text/javascript', body: 'export const noVideoEnabled = true;',
+  }));
+}
+
 // Run the real iframe adapter without network access. Tests control playback
 // time explicitly so the cue boundary never races the remote key presses.
 export async function mockTvPlayer(page: Page, autoReady = true) {

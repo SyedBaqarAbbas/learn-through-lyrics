@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mockTvPlayer } from './tvPlayer';
+import { enableNoVideo, mockTvPlayer } from './tvPlayer';
 
 async function openTyping(page: Page, csv: string) {
   await mockTvPlayer(page);
@@ -90,10 +90,12 @@ test('phone keyboard switches focus the restored typing answer and keep the ques
 
   const difficulty = page.getByRole('combobox', { name: 'Next question difficulty' });
   const button = (name: string | RegExp) => page.getByRole('button', { name, exact: true });
+  await expect(button('No video')).toBeDisabled();
+  await expect(button('No video')).toHaveAccessibleDescription('Coming soon');
   const order = [
     typing, input, button('Submit'), button('Show spelling hint (counts as help)'),
     button(/Play first line|Replay Audio/i), button(/Preview line/i),
-    button('No video'), ...await page.getByRole('group', { name: 'Playback speed' }).getByRole('button').all(),
+    ...await page.getByRole('group', { name: 'Playback speed' }).getByRole('button').all(),
     difficulty, button('Restart quiz'), button('Focus Mode'),
   ];
   await typing.focus();
@@ -306,6 +308,7 @@ test('Continue resumes the latest review then returns to the older unfinished qu
 });
 
 test('phone subtitles follow typed review through a reload', async ({ page }) => {
+  await enableNoVideo(page);
   await page.setViewportSize({ width: 375, height: 667 });
   await page.route('https://**', route => route.abort());
   await openTyping(page, '0,6,bench!\n6,6,hammer?\n12,6,tools\n18,6,near');
@@ -559,6 +562,7 @@ test('mixed-script review hides both copies of a missed word beside unspaced tex
 
 for (const attempt of ['resumed mixed', 'typing only']) {
   test(`phone shows results and missed-word review immediately after ${attempt} practice`, async ({ page }) => {
+    await enableNoVideo(page);
     await page.setViewportSize({ width: 375, height: 667 });
     await page.route('https://**', route => route.abort());
     await openTyping(page, '0,6,bench\n6,6,hammer\n12,6,tools\n18,6,near');

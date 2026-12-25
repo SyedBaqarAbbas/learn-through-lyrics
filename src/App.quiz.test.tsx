@@ -8,6 +8,8 @@ import { captureProgress, openLesson, webExercise } from './features/persistence
 import { useLearningStore } from './stores/useLearningStore';
 import App from './App';
 
+// Keep exercising silent practice while the source switch is unavailable by default.
+vi.mock('./config/features', () => ({ noVideoEnabled: true }));
 vi.mock('./useLessonNavigation', () => ({ useLessonNavigation: () => ['workspace'] }));
 vi.mock('./features/persistence/db', async importOriginal => ({
   ...await importOriginal<typeof import('./features/persistence/db')>(),

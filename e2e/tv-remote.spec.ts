@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { finishClip, mockTvPlayer, openTvLesson } from './tvPlayer';
+import { enableNoVideo, finishClip, mockTvPlayer, openTvLesson } from './tvPlayer';
 
 test('wraps long answer labels and lets the D-pad read even taller choices', async ({ page }) => {
   // Supply a second lesson word so both cases exercise choice layout, not typed recall.
@@ -116,6 +116,7 @@ test('Type offers assisted remote spelling at 720p and labels the result', async
 });
 
 test('a silent letter hint counts as help even with no rejected answers', async ({ page }) => {
+  await enableNoVideo(page);
   await mockTvPlayer(page);
   await openTvLesson(page, 'Start,Duration,Text\n0,6,parcel');
   const button = (name: string) => page.getByRole('button', { name, exact: true });

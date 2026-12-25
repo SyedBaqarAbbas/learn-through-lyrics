@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { activeScore, finishClip, mockTvPlayer, openTvLesson } from './tvPlayer';
+import { activeScore, enableNoVideo, finishClip, mockTvPlayer, openTvLesson } from './tvPlayer';
 
 test.use({ viewport: { width: 960, height: 540 } });
 
@@ -328,6 +328,7 @@ test('legacy Expert progress resumes after a caption with a standalone comma', a
 });
 
 test('offline single-character Quiz requires typing and keeps Check in reach above the keyboard', async ({ page }) => {
+  await enableNoVideo(page);
   await page.route('https://**/*', route => route.abort());
   await mockTvPlayer(page);
   await openTvLesson(page, 'Start,Duration,Text\n0,1,A');

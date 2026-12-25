@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { delaySeek, mockTvPlayer } from './tvPlayer';
+import { delaySeek, enableNoVideo, mockTvPlayer } from './tvPlayer';
 
 async function lesson(page: Page, csv = '0,6,rain falls\n6,6,clouds gather\n12,6,winds blow', autoReady = true) {
   await mockTvPlayer(page, autoReady);
@@ -336,6 +336,30 @@ test('phone replay returns from the review to the prompt and the score counts in
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
+test('No video stays disabled during playback and after a player error', async ({ page }) => {
+  await lesson(page);
+  await play(page);
+  const control = page.getByRole('button', { name: 'No video', exact: true });
+  const tooltip = page.getByRole('tooltip', { name: 'Coming soon' });
+  await expect(control).toBeDisabled();
+  await expect(tooltip).toBeHidden();
+  await control.hover();
+  await expect(tooltip).toBeVisible();
+  await expect(tooltip).toBeInViewport({ ratio: 1 });
+  await control.click({ force: true });
+  expect(await state(page)).toBe(1);
+  await expect(page.getByRole('button', { name: 'Open audio file' })).toHaveCount(0);
+  await page.mouse.move(0, 0);
+  await expect(tooltip).toBeHidden();
+
+  await page.evaluate(() => window.tvPlayer.fail(100));
+  await expect(page.getByRole('button', { name: 'Practice text' })).toBeEnabled();
+  await expect(control).toBeDisabled();
+  await expect(control).toHaveAccessibleDescription('Coming soon');
+  await control.hover();
+  await expect(tooltip).toBeVisible();
+});
+
 test('one short text-only question reports typing without listening claims', async ({ page }) => {
   await lesson(page, '0,6,sun');
   await page.evaluate(() => window.tvPlayer.fail(100));
@@ -415,6 +439,7 @@ test.describe('phone quiz navigation', () => {
 
 for (const lines of [['Hola'], ['Hola', 'Hola'], ['¡Hola!', 'HOLA.']]) {
   test('offline recall ignores number shortcuts for ' + lines.join(' / '), async ({ page }) => {
+    await enableNoVideo(page);
     await page.route('https://**/*', route => route.abort());
     await lesson(page, lines.map((word, i) => i + ',1,' + word).join('\n'));
     await page.getByRole('button', { name: 'No video' }).click();

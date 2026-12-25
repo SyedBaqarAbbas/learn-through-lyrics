@@ -1,8 +1,10 @@
 import { Headphones, Pause, Play, Video, VideoOff } from 'lucide-react';
+import { noVideoEnabled } from '../../config/features';
 import type { PlayerState } from '../../types/player';
 import { formatTimeMs } from '../transcripts/TranscriptView';
 import type { useLessonAudio } from './lessonAudio';
 import { PlaybackBars } from './PlaybackBars';
+import { VideoSourceButton } from './VideoSourceButton';
 
 interface SourceProps {
   audio: ReturnType<typeof useLessonAudio>;
@@ -12,14 +14,15 @@ interface SourceProps {
 
 export function AudioSourceControl({ audio, noVideo, onToggleVideo }: SourceProps) {
   const Icon = noVideo ? Video : VideoOff;
+  const comingSoon = !noVideo && !noVideoEnabled;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-      <button type="button" onClick={onToggleVideo} disabled={audio.pending}
-        aria-describedby={noVideo ? undefined : 'audio-file-info'}
-        className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 font-semibold text-indigo-200 hover:bg-slate-800 focus-visible:outline-indigo-300">
+      <VideoSourceButton type="button" onClick={onToggleVideo} disabled={audio.pending}
+        comingSoon={comingSoon} aria-describedby={noVideo ? undefined : 'audio-file-info'}
+        className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 font-semibold text-indigo-200 enabled:hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-indigo-300">
         <Icon aria-hidden="true" size={16}/>
         {noVideo ? 'Video' : 'No video'}
-      </button>
+      </VideoSourceButton>
       {noVideo && (
         <button type="button" onClick={audio.choose} disabled={audio.pending} aria-describedby="audio-file-info"
           className="inline-flex items-center gap-2 py-2 font-semibold text-indigo-300 underline underline-offset-4 hover:text-white">
@@ -27,11 +30,11 @@ export function AudioSourceControl({ audio, noVideo, onToggleVideo }: SourceProp
           {audio.file ? 'Change audio' : 'Open audio file'}
         </button>
       )}
-      <span id="audio-file-info" className="min-w-32 flex-1 text-left text-xs text-slate-400">
+      {!comingSoon && <span id="audio-file-info" className="min-w-32 flex-1 text-left text-xs text-slate-400">
         {audio.pending ? 'Checking recording…' : audio.file ? 'Local file · This session only'
           : noVideo ? 'Choose a matching recording. It stays on this device.'
             : audio.hasFile ? 'Use your recording from this session.' : 'Practice silently or use a local recording.'}
-      </span>
+      </span>}
       {noVideo && audio.error && <p role="alert" className="w-full text-left text-amber-300">{audio.error}</p>}
     </div>
   );

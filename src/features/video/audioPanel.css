@@ -1,3 +1,52 @@
+.video-source-preview {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: .75rem;
+  cursor: not-allowed;
+}
+
+.video-source-preview [role="tooltip"] {
+  visibility: hidden;
+  position: absolute;
+  z-index: 20;
+  bottom: calc(100% + .5rem);
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  white-space: nowrap;
+  border: 1px solid #475569;
+  border-radius: .5rem;
+  padding: .35rem .65rem;
+  background: #1e293b;
+  color: #f8fafc;
+  box-shadow: 0 4px 12px #0005;
+  font-size: .8125rem;
+  font-weight: 600;
+}
+
+.video-source-preview:hover [role="tooltip"] { visibility: visible }
+
+header .video-source-preview [role="tooltip"] {
+  top: calc(100% + .5rem);
+  bottom: auto;
+}
+
+@media (hover: none) {
+  .video-source-preview:not(header *) [role="tooltip"] {
+    visibility: visible;
+    position: static;
+    transform: none;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+    color: #94a3b8;
+    font-size: .75rem;
+    font-weight: 400;
+  }
+}
+
 .lesson-playback-bars {
   display: inline-flex;
   flex-shrink: 0;

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { activeScore, mockTvPlayer, openTvLesson } from './tvPlayer';
+import { activeScore, enableNoVideo, mockTvPlayer, openTvLesson } from './tvPlayer';
 
 test.use({ viewport: { width: 960, height: 540 } });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -178,6 +178,7 @@ test('a text-only Type drill targets just the missed blanks of one Expert questi
 });
 
 test('offline Quiz recalls both normalized copies and retries a miss without changing points', async ({ page }) => {
+  await enableNoVideo(page);
   await page.route('https://**/*', route => route.abort());
   await mockTvPlayer(page);
   await openTvLesson(page, 'Start,Duration,Text\n0,1,Hola\n1,1,¡HOLA!');

@@ -1,46 +1,64 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import type { AnswerMethod } from './scoring';
+import React, { useState, useEffect, useEffectEvent, useMemo } from 'react';
 import type { SubtitleCue } from '../../types/transcript';
 import type { DifficultyLevel } from '../../stores/useLearningStore';
-import { generateMultipleChoiceQuestion } from './exerciseGenerator';
+import { generateMultipleChoiceQuestion, promptWords, type MultipleChoiceBlank } from './exerciseGenerator';
 import { normalizeText } from '../transcripts/subtitleParser';
 import { calculateActiveWordIndex } from '../transcripts/WordHighlighter';
 import { useLearningStore } from '../../stores/useLearningStore';
 import { RotateCcwIcon, AlertCircleIcon, ArrowRightIcon } from '../../components/icons';
+import { TypingMode } from './TypingMode';
+import { QuizStart } from './QuizStart';
+import { QuizScore } from './QuizScore';
 import { GameCompletionSummary } from './GameCompletionSummary';
 
+const readingRetry = 'Incorrect option! Reread the words around the blank and try another choice.';
+
 interface MultipleChoiceModeProps {
+  inputRef?: React.RefObject<HTMLInputElement | null>;
+  firstPlay?: boolean;
+  preparedQuestion?: MultipleChoiceBlank;
   currentCue: SubtitleCue | null;
   allCues: SubtitleCue[];
+  languageCode?: string;
   difficulty: DifficultyLevel;
   seed: number;
   score: number;
   totalAttempts: number;
   correctAnswers: number;
-  onAnswerSubmit: (isCorrect: boolean) => void;
+  shortcutsDisabled?: boolean;
+  onAnswerSubmit: (isCorrect: boolean, method: AnswerMethod) => void;
+  textOnly?: boolean;
   onReplayLine: () => void;
   onNextLine?: () => void;
+  onReplayPhrase?: (cue: SubtitleCue) => void;
   onRestartGame?: () => void;
   onSwitchMode?: (mode: 'watch' | 'karaoke') => void;
 }
 
-export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
-  currentCue,
-  allCues,
-  difficulty,
-  seed,
-  score,
-  totalAttempts,
-  correctAnswers,
-  onAnswerSubmit,
-  onNextLine,
-  onReplayLine,
-  onRestartGame,
-  onSwitchMode,
-}) => {
-  const [activeBlankIndex, setActiveBlankIndex] = useState(0);
-  const [solvedBlankIndices, setSolvedBlankIndices] = useState<Set<number>>(new Set());
-  const [disabledOptions, setDisabledOptions] = useState<Set<number>>(new Set());
-  const [isAnswered, setIsAnswered] = useState(false);
+export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = (props) => {
+  const {
+    firstPlay,
+    preparedQuestion,
+    currentCue,
+    allCues,
+    languageCode,
+    difficulty,
+    seed,
+    score,
+    totalAttempts,
+    correctAnswers,
+    shortcutsDisabled = false,
+    onAnswerSubmit,
+    onNextLine,
+    textOnly,
+    onReplayLine,
+    onReplayPhrase,
+    onRestartGame,
+    onSwitchMode,
+  } = props;
+  const partialAnswer = useLearningStore((state) => state.partialAnswer);
+  const setPartialAnswer = useLearningStore((state) => state.setPartialAnswer);
   const [announcement, setAnnouncement] = useState('');
 
   const currentTimeMs = useLearningStore((state) => state.currentTimeMs);
@@ -48,76 +66,72 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
 
   const question = useMemo(() => {
     if (!currentCue) return null;
-    return generateMultipleChoiceQuestion(currentCue, allCues, difficulty, seed);
-  }, [currentCue, allCues, difficulty, seed]);
+    if (preparedQuestion?.cueId === currentCue.id) return preparedQuestion;
+    return generateMultipleChoiceQuestion(currentCue, allCues, difficulty, seed, languageCode);
+  }, [currentCue, allCues, difficulty, seed, languageCode, preparedQuestion]);
 
-  // Reset state when current cue or difficulty changes
+  const isAnswered = !!currentCue && completedCueIds.has(currentCue.id);
+  const isGameComplete = allCues.length > 0 && completedCueIds.size >= allCues.length;
+
+  const partial = partialAnswer && partialAnswer.cueId === currentCue?.id && question?.items[partialAnswer.activeBlankIndex]
+    ? partialAnswer : null;
+  const activeBlankIndex = isAnswered && question ? question.items.length - 1 : partial?.activeBlankIndex ?? 0;
+  const activeItem = question?.items[activeBlankIndex];
+  const needsRecall = activeItem && activeItem.options.length < 2;
+  const disabledOptions = new Set(partial?.disabledOptions);
+  // Never block the answer if a project came from a backup with different choices.
+  if (activeItem) disabledOptions.delete(activeItem.correctOptionIndex);
+
   useEffect(() => {
-    setActiveBlankIndex(0);
-    setSolvedBlankIndices(new Set());
-    setDisabledOptions(new Set());
-    setIsAnswered(false);
     setAnnouncement('');
-  }, [currentCue?.id, difficulty]);
-
-  const activeItem = question?.items?.[activeBlankIndex] || null;
+  }, [currentCue?.id, difficulty, isGameComplete]);
 
   const handleSelectOption = (index: number) => {
-    if (isAnswered || disabledOptions.has(index) || !question || !activeItem || !currentCue) return;
+    if (needsRecall || isAnswered || disabledOptions.has(index) || !question || !activeItem || !currentCue) return;
 
     const chosen = activeItem.options[index];
     const correct = normalizeText(chosen) === normalizeText(activeItem.targetWord);
 
     if (correct) {
-      const nextSolved = new Set(solvedBlankIndices);
-      nextSolved.add(activeItem.wordIndex);
-      setSolvedBlankIndices(nextSolved);
-      setDisabledOptions(new Set());
-
       if (activeBlankIndex + 1 < question.items.length) {
-        setActiveBlankIndex((prev) => prev + 1);
+        useLearningStore.getState().recordCorrectBlank('multiple-choice');
+        setPartialAnswer({ cueId: currentCue.id, activeBlankIndex: activeBlankIndex + 1, disabledOptions: [] });
         setAnnouncement(`Correct! Solve blank ${activeBlankIndex + 2} of ${question.items.length}.`);
       } else {
-        setIsAnswered(true);
         setAnnouncement('Correct! You completed the sentence.');
-        onAnswerSubmit(true);
+        onAnswerSubmit(true, 'multiple-choice');
       }
     } else {
       useLearningStore.getState().recordMistake(activeItem.targetWord, currentCue.text, chosen);
-      setDisabledOptions((prev) => {
-        const next = new Set(prev);
-        next.add(index);
-        return next;
-      });
-      setAnnouncement('Incorrect option! Try another choice.');
-      onAnswerSubmit(false);
+      setPartialAnswer({ ...partial, cueId: currentCue.id, activeBlankIndex, disabledOptions: [...disabledOptions, index] });
+      setAnnouncement(textOnly ? readingRetry : 'Incorrect option! Try another choice.');
+      onAnswerSubmit(false, 'multiple-choice');
     }
   };
 
-  // Keyboard shortcut listener 1-4/6
+  // An automatic pause changes the submit callback even when the blank stays the same.
+  const handleNumberKey = useEffectEvent((event: KeyboardEvent) => {
+    if (shortcutsDisabled || isGameComplete || !activeItem || event.repeat ||
+        event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target;
+    if (target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable)) return;
+    const num = Number(event.key);
+    if (num >= 1 && num <= activeItem.options.length) handleSelectOption(num - 1);
+  });
+
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
-
-      if (!isAnswered && question && activeItem) {
-        const num = parseInt(e.key, 10);
-        if (!isNaN(num) && num >= 1 && num <= activeItem.options.length) {
-          handleSelectOption(num - 1);
-        }
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isAnswered, disabledOptions, question, activeItem]);
-
-  const isGameComplete = allCues.length > 0 && completedCueIds.size >= allCues.length;
+    const listener = (event: KeyboardEvent) => handleNumberKey(event);
+    window.addEventListener('keydown', listener);
+    return () => window.removeEventListener('keydown', listener);
+  }, []);
 
   if (isGameComplete) {
     return (
       <GameCompletionSummary
+        textOnly={textOnly}
         totalCues={allCues.length}
+        allCues={allCues}
+        onReplayPhrase={onReplayPhrase}
         onRestartGame={() => {
           if (onRestartGame) {
             onRestartGame();
@@ -132,32 +146,31 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
 
   if (!currentCue || !question || !activeItem) {
     return (
-      <div className="p-8 text-center bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl space-y-4">
-        <p className="text-slate-400">Waiting for a subtitle line to practice...</p>
-        <button
-          onClick={onReplayLine}
-          className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl inline-flex items-center gap-2 cursor-pointer"
-        >
-          <RotateCcwIcon className="w-4 h-4" />
-          <span>Replay Line</span>
-        </button>
+      <div className="p-8 text-center bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl">
+        <QuizStart available={!textOnly && !currentCue && allCues.length > 0} onPlay={onReplayLine} />
       </div>
     );
   }
 
-  const accuracy = totalAttempts > 0 ? Math.round((correctAnswers / totalAttempts) * 100) : 0;
-  const words = currentCue.text.split(/\s+/).filter(Boolean);
-  const activeWordIndex = calculateActiveWordIndex(currentCue, currentTimeMs, words.length);
+  if (needsRecall && !isAnswered) {
+    return <TypingMode recall {...props} preparedQuestion={question} />;
+  }
+
+  const displayedWords = promptWords(question.words, isAnswered ? [] : question.items.slice(activeBlankIndex));
+  const { words, separators } = question;
+  const opensSentence = activeItem.wordIndex === 0 ||
+    /[.!?。！？][\p{Pe}\p{Pf}"']*$/u.test(words[activeItem.wordIndex - 1]);
+  const activeWordIndex = textOnly ? -1 : calculateActiveWordIndex(currentCue, currentTimeMs, words.length);
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-3">
       {/* Accessibility Announcement */}
       <div className="sr-only" role="status" aria-live="polite">
         {announcement}
       </div>
 
       {/* Question Sentence Card */}
-      <div className="p-8 bg-slate-900/90 border border-slate-800 rounded-3xl shadow-2xl flex flex-col items-center justify-center text-center gap-4 min-h-[160px]">
+      <div className="p-4 sm:p-5 bg-slate-900/90 border border-slate-800 rounded-3xl shadow-2xl flex flex-col items-center justify-center text-center gap-3">
         <div className="flex flex-wrap items-center justify-between w-full text-xs text-slate-400 pb-2 border-b border-slate-800/80 gap-2">
           <span className="flex items-center gap-2">
             <span className={`px-2.5 py-0.5 rounded-lg font-bold text-xs capitalize border ${
@@ -172,22 +185,22 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
               {difficulty} ({question.items.length} {question.items.length === 1 ? 'blank' : 'blanks'})
             </span>
             <span className="text-slate-400">
-              {question.items.length > 1
+              {isAnswered
+                ? onNextLine ? 'Choose Next Line to continue' : 'Question complete'
+                : question.items.length > 1
                 ? `Blank ${activeBlankIndex + 1} of ${question.items.length}`
-                : 'Select an option to proceed'}
+                : question.isPhrase ? 'Select the whole phrase' : 'Select an option to proceed'}
             </span>
           </span>
-          <div className="flex items-center gap-3">
-            <span className="font-mono">Score: <strong className="text-indigo-400">{score}</strong></span>
-            <span className="font-mono">Accuracy: <strong className="text-emerald-400">{accuracy}%</strong></span>
-          </div>
+          <QuizScore score={score} correctAnswers={correctAnswers} totalAttempts={totalAttempts} />
         </div>
 
         {/* Masked Sentence with Progressive Karaoke & Multi-Blank Rendering */}
-        <p className="text-xl sm:text-3xl font-extrabold text-slate-100 leading-relaxed tracking-wide">
-          {words.map((word, idx) => {
+        <p className="whitespace-pre-wrap text-xl sm:text-2xl wrap-anywhere font-extrabold text-slate-100 leading-relaxed tracking-wide">
+          {separators[0]}
+          {displayedWords.map((word, idx) => {
             const isTarget = question.targetIndices.has(idx);
-            const isSolved = solvedBlankIndices.has(idx);
+            const isSolved = isAnswered || idx < activeItem.wordIndex;
             const isActiveBlank = activeItem.wordIndex === idx;
             const isActivePlaying = idx === activeWordIndex;
 
@@ -207,9 +220,9 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
                         : 'bg-slate-950/60 text-slate-500 border-slate-800 decoration-slate-700'
                     }`}
                   >
-                    {isSolved ? word : '____'}
+                    {word}
                   </span>
-                  {idx < words.length - 1 && ' '}
+                  {separators[idx + 1]}
                 </React.Fragment>
               );
             }
@@ -227,7 +240,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
                 >
                   {word}
                 </span>
-                {idx < words.length - 1 && ' '}
+                {separators[idx + 1]}
               </React.Fragment>
             );
           })}
@@ -236,21 +249,31 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
         {disabledOptions.size > 0 && !isAnswered && (
           <p className="text-xs text-red-400 bg-red-950/40 px-3 py-1 rounded-full border border-red-500/20 flex items-center gap-1.5">
             <AlertCircleIcon className="w-3.5 h-3.5" />
-            <span>Incorrect option! Try another choice or listen to the line again.</span>
+            <span>{textOnly ? readingRetry : 'Incorrect option! Try another choice or listen to the line again.'}</span>
           </p>
         )}
 
         {!isAnswered && disabledOptions.size === 0 && (
           <p className="text-xs text-indigo-300/80 bg-indigo-950/40 px-3 py-1 rounded-full border border-indigo-500/20">
-            Listen as many times as you need, then pick an option below.
+            {textOnly
+              ? 'Read the sentence and use the context to choose what fits the blank.'
+              : 'Listen as many times as you need, then pick an option below.'}
           </p>
         )}
       </div>
 
       {/* Multiple Choice Options Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {activeItem.options.map((option, index) => {
+      <div className="grid grid-cols-2 gap-2 sm:gap-3">
+        {!needsRecall && activeItem.options.map((option, index) => {
           const isDisabledOption = disabledOptions.has(index);
+          // Match sentence casing for display only. Keep original words for review and scoring.
+          let label = option;
+          if (opensSentence) {
+            label = option.toLowerCase();
+            if (/^[\p{Lu}\p{Lt}]/u.test(activeItem.targetWord)) {
+              label = label.replace(/^./u, letter => letter.toUpperCase());
+            }
+          }
 
           let optionStyle = 'bg-slate-900/90 border-slate-800 text-slate-200 hover:bg-slate-800 hover:border-slate-700 cursor-pointer';
 
@@ -265,16 +288,16 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
               key={index}
               onClick={() => handleSelectOption(index)}
               disabled={isAnswered || isDisabledOption}
-              className={`flex items-center gap-3 p-4 rounded-2xl border text-left font-semibold text-base transition-all ${optionStyle}`}
+              className={`flex items-center min-w-0 gap-2 p-2.5 sm:p-3 rounded-2xl border text-left font-semibold text-base transition-all ${optionStyle}`}
             >
-              <span className={`flex items-center justify-center w-7 h-7 rounded-xl text-xs font-mono font-bold border ${
+              <span className={`flex items-center justify-center shrink-0 w-7 h-7 rounded-xl text-xs font-mono font-bold border ${
                 isDisabledOption
                   ? 'bg-red-950/60 border-red-500/40 text-red-400'
                   : 'bg-slate-800/80 border-slate-700 text-slate-400'
               }`}>
                 {index + 1}
               </span>
-              <span className="flex-1">{option}</span>
+              <span className="min-w-0 flex-1 wrap-anywhere">{label}</span>
               {isDisabledOption && <AlertCircleIcon className="w-5 h-5 text-red-400/80 shrink-0" />}
             </button>
           );
@@ -283,14 +306,16 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = ({
 
       {/* Action Controls */}
       <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-        <button
-          onClick={onReplayLine}
-          className="px-5 py-3 bg-indigo-600/90 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition shadow-lg cursor-pointer"
-          title="Listen to this line again"
-        >
-          <RotateCcwIcon className="w-4 h-4" />
-          <span>Listen to Line Again (R)</span>
-        </button>
+        {textOnly ? null : firstPlay ? <QuizStart available onPlay={onReplayLine} /> : (
+          <button
+            onClick={onReplayLine}
+            className="disabled:opacity-50 disabled:cursor-not-allowed px-5 py-3 bg-indigo-600/90 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition shadow-lg cursor-pointer"
+            title="Listen to this line again"
+          >
+            <RotateCcwIcon className="w-4 h-4" />
+            <span>Replay Line (R)</span>
+          </button>
+        )}
 
         {isAnswered && onNextLine && (
           <button

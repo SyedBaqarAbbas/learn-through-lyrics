@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useLearningStore } from './useLearningStore';
-import { VideoProject } from '../types/transcript';
+import type { VideoProject } from '../types/transcript';
 
 describe('Learning Store (Zustand)', () => {
   const dummyProject: VideoProject = {
@@ -33,7 +33,7 @@ describe('Learning Store (Zustand)', () => {
     const state = useLearningStore.getState();
     expect(state.project).toBeNull();
     expect(state.mode).toBe('watch');
-    expect(state.difficulty).toBe('intermediate');
+    expect(state.difficulty).toBe('beginner');
   });
 
   it('sets active project and finds active track', () => {
@@ -43,6 +43,22 @@ describe('Learning Store (Zustand)', () => {
     expect(state.project?.id).toBe('proj-1');
     expect(state.activeTrackId).toBe('track-1');
     expect(state.getActiveTrack()?.languageName).toBe('English');
+  });
+
+  it('starts each project before its first timestamp without carrying over playback or an exercise lock', () => {
+    const store = useLearningStore.getState();
+    store.setExerciseLockedCueId('previous-song');
+    store.setRepeatMode({ mode: 'once', count: 1 });
+    store.setPlayerState('playing');
+    store.setProject(dummyProject);
+
+    const fresh = useLearningStore.getState();
+    expect(fresh.playerState).toBe('unstarted');
+    expect(fresh.repeatMode.mode).toBe('off');
+    expect(fresh.exerciseLockedCueId).toBeNull();
+    expect(fresh.getActiveCueState().currentCue).toBeNull();
+    fresh.setCurrentTimeMs(1000);
+    expect(fresh.getActiveCueState().currentCue?.id).toBe('c1');
   });
 
   it('updates active cue index based on current time', () => {
@@ -56,6 +72,19 @@ describe('Learning Store (Zustand)', () => {
     expect(cueState.currentCue?.text).toBe('Cue 2');
     expect(cueState.previousCue?.text).toBe('Cue 1');
     expect(cueState.nextCue?.text).toBe('Cue 3');
+  });
+
+  it('selects the new line when adjacent subtitles share a boundary', () => {
+    const store = useLearningStore.getState();
+    const track = dummyProject.tracks[0];
+    const cues = [track.cues[0], { ...track.cues[1], startMs: track.cues[0].endMs }];
+    store.setProject({ ...dummyProject, tracks: [{ ...track, cues }] });
+    store.setCurrentTimeMs(2999);
+    expect(store.getActiveCueState().currentCue?.id).toBe('c1');
+    store.setCurrentTimeMs(3000);
+    expect(store.getActiveCueState().currentCue?.id).toBe('c2');
+    store.setCurrentTimeMs(7000);
+    expect(store.getActiveCueState().currentCue?.id).toBe('c2');
   });
 
   it('records score and completed exercises', () => {
@@ -72,5 +101,42 @@ describe('Learning Store (Zustand)', () => {
     expect(state.totalAttempts).toBe(2);
     expect(state.correctAnswers).toBe(1);
     expect(state.completedCueIds.has('c2')).toBe(false);
+  });
+
+  it('counts every blank without prematurely completing the question', () => {
+    const store = useLearningStore.getState();
+    store.setProject(dummyProject);
+    const partial = { cueId: 'c1', activeBlankIndex: 1, disabledOptions: [2] };
+    store.recordCorrectBlank();
+    store.setPartialAnswer(partial);
+    store.recordAnswer('c1', false);
+    store.setMode('karaoke');
+    store.setMode('multiple-choice');
+    expect(useLearningStore.getState()).toMatchObject({
+      partialAnswer: partial, totalAttempts: 2, correctAnswers: 1, score: 0, completedCueIds: new Set(),
+    });
+
+    store.recordAnswer('c1', true);
+    expect(useLearningStore.getState()).toMatchObject({
+      partialAnswer: null, totalAttempts: 3, correctAnswers: 2, score: 10, completedCueIds: new Set(['c1']),
+    });
+  });
+
+  it('resets partial blanks and mistakes on restart or a new project', () => {
+    const store = useLearningStore.getState();
+    const partial = { cueId: 'c1', activeBlankIndex: 1, disabledOptions: [2] };
+    store.setPartialAnswer(partial);
+    store.recordMistake('rain', 'rain falls', 'cloud');
+    store.recordMistake('rain', 'rain falls', 'cloud');
+    expect(useLearningStore.getState().mistakes[0].incorrectOptions).toEqual(['cloud', 'cloud']);
+    store.setDifficulty('expert');
+    expect(useLearningStore.getState().partialAnswer).toEqual(partial);
+    store.resetProgress();
+    expect(useLearningStore.getState()).toMatchObject({
+      partialAnswer: null, mistakes: [], questionDifficulty: null, difficulty: 'expert',
+    });
+    store.setPartialAnswer(partial);
+    store.setProject(dummyProject);
+    expect(useLearningStore.getState().partialAnswer).toBeNull();
   });
 });

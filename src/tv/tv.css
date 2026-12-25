@@ -1,0 +1,216 @@
+:root {
+  font: 1.65vw/1.4 Roboto, Arial, sans-serif;
+  color: #f7f7ff;
+  --mint: #adf3d7;
+  --muted: #b4b6ce;
+  --panel: #262942;
+}
+* { box-sizing: border-box }
+body { background: radial-gradient(ellipse at 70% -40%, #352c52, #101124 80%); overflow: hidden }
+main { height: 100vh; padding: 4.7vh 5vw; display: flex; flex-direction: column; gap: 4vh }
+h1,h2,p { margin: 0; overflow-wrap: anywhere }
+p { color: var(--muted) }
+svg { width: 1.28em; height: 1.28em; flex-shrink: 0 }
+header, [data-row], button, .eyebrow, .timeline { display: flex; align-items: center; gap: 1.1vw }
+button,input {
+  border: 0; border-radius: 1vw; font: inherit; color: inherit; cursor: pointer;
+  font-weight: 600; background: var(--panel); padding: .62em 1.1em; justify-content: center;
+  min-height: 4.3vw; gap: .55em; flex-shrink: 0;
+}
+button:disabled, button[aria-disabled=true] { opacity: .45; cursor: default }
+button[aria-pressed=true] { color: var(--mint); background: #224346 }
+button:focus,input:focus {
+  outline: .25vw solid white; outline-offset: .28vw; background: var(--mint); color: #112233;
+}
+button:active { background: #79cfb1 }
+.eyebrow { font-size: .87rem; text-transform: uppercase; color: var(--mint); font-weight: 700; letter-spacing: .12em }
+.home header { font-size: 1.4rem; font-weight: 700; letter-spacing: -.025em }
+header img { width: 3.6vw }
+.feature.starter {
+  background: linear-gradient(90deg,#242039 12%,#242039 35%,transparent 65%),
+    url('./coast.svg') right center / 65% auto no-repeat, #242039;
+}
+.feature {
+  border-radius: 2vw;
+  padding: 3.1vw 3.6vw;
+  box-shadow: 0 1vw 3vw #08081845;
+}
+.feature h1 { font-size: 3.3rem; margin: .16em 0 .03em; letter-spacing: -.04em }
+.feature p { font-size: 1.05rem; color: #d6d1e4 }
+.feature.starter .progress { color: var(--mint); font-weight: 600 }
+.feature [data-row] { margin-top: 2.5vw; gap: 1.5vw }
+.feature button { background: #46405f }
+.feature button:focus { background: var(--mint) }
+.library { flex: 1; min-height: 0; overflow: auto; margin: -.65vw; padding: .65vw; scroll-padding: 1vw }
+.library h2 { font-size: 1.32rem; margin-bottom: 1em }
+.library [data-row] { margin-bottom: 1.5vw }
+.project { flex: 1; min-width: 0; text-align: left }
+.project b, .lesson h1 { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.project span { font-weight: 400; opacity: .85 }
+.dialog { justify-content: center; align-items: center; text-align: center }
+.lesson { gap: 2vh }
+/* Place the title after the modes in DOM order so focus can reveal both attempts. */
+.lesson header > button:first-child { order: -2 }
+.lesson-title { order: -1; min-width: 0; flex: 1; padding: 0 .7vw; line-height: 1.15 }
+.lesson h1 { font-size: 1.24rem }
+.mode-note { text-align: center; font-size: .85rem }
+.lesson header .mode-note { text-align: left }
+.attempts, #attempt-preview[data-practice=false] { display: none }
+button[aria-describedby="attempt-preview"]:focus ~ .lesson-title h1 { display: none }
+button[aria-describedby="attempt-preview"]:focus ~ .lesson-title :is(#attempt-preview, .attempts) { display: block }
+.lesson header button { padding: .5em .9em }
+.stage { display: flex; flex: 1; align-items: center; gap: 3vw; min-height: 0 }
+.stage section { flex: 1; min-width: 0 }
+.screen { width: 46vw; aspect-ratio: 16/9; overflow: hidden; border-radius: 1.5vw; background: #090916 }
+.coast { background: url('./coast.svg') center / cover }
+.coast,.embed,.embed > div,.embed iframe,.failure { width: 100%; height: 100%; border: 0 }
+.local-audio {
+  display: grid; height: 100%; place-content: center; justify-items: center; gap: 1.4vw; padding: 2vw;
+  background: linear-gradient(#10112499, #101124f2), url('./coast.svg') center / cover;
+}
+.local-audio p { color: white; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+#source-note { font-size: .85rem; max-width: 55vw }
+#source-note[role=alert] { color: #ffc4c4 }
+.embed { position: relative }
+.embed p,.failure { position: absolute; inset: 0; display: grid; place-content: center; padding: 2vw; text-align: center; background: #15162d }
+.failure { position: static }
+.stage h2 { font-size: 2.05rem; line-height: 1.22; letter-spacing: -.02em; margin: .48em 0 }
+.stage .long { font-size: 1.42rem }
+.lyrics p { font-size: 1.25rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
+.spoken, .now, strong { color: var(--mint) }
+.now { text-decoration: underline; text-underline-offset: .2em }
+.karaoke .screen { width: 38vw }
+.karaoke h2:not(.long) { font-size: 2.55rem }
+.karaoke .future { color: #a7a4c3 }
+.timeline { color: var(--muted); font-size: .95rem; font-variant-numeric: tabular-nums; margin-bottom: 1.6vw }
+progress { flex: 1; border: 0; border-radius: 2em; height: .49vw; overflow: hidden }
+progress::-webkit-progress-bar { background: #343651 }
+progress::-webkit-progress-value { background: var(--mint) }
+.controls { justify-content: center; gap: 1.5vw }
+.controls .level { text-transform: capitalize }
+.controls button:first-child { min-width: 11vw }
+.quiz-controls { gap: 1vw }
+.quiz-controls button { padding-inline: .6em }
+.quiz-controls > span { white-space: nowrap }
+.exercise { max-height: 100%; overflow-y: auto; margin: -.7vw; padding: .7vw; scroll-padding: .7vw }
+.exercise .eyebrow:first-child { color: var(--muted) }
+.exercise [data-row] { margin-top: 1.2vw; gap: 1.55vw }
+.choices button { flex: 1; min-width: 0; font-size: 1.18rem; line-height: 1.17; overflow-wrap: anywhere; padding: .52em }
+.choices .correct { opacity: 1; background: var(--mint); color: #112233 }
+.choices .wrong { opacity: 1; background: #6e304a; color: #ffc4c4; text-decoration: line-through }
+input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
+.exercise form button { padding-inline: .6em }
+.letter-bank { grid-column: 1 / -1; margin-top: .6vw }
+.letter-bank b { color: white }
+.letter-bank button { flex: 1; padding-inline: .25em; min-width: 0 }
+.receive { flex-direction: row; align-items: center; justify-content: space-between }
+.receive > div { flex: 1; max-width: 50vw }
+.receive h1 { font-size: 2.55rem; margin-top: .3em }
+.receive img { width: 31vw; border-radius: 1.5vw }
+.receive p, .receive strong { display: block; margin: 1.4vw 0; font-size: 1.18rem }
+.receive .small { font-size: .95rem }
+.receive [data-row] { margin-top: 2.6vw; gap: 1.5vw }
+
+.exercise h2 { max-height: 15vw; overflow: hidden }
+.exercise h2.long { font-size: 1.22rem }
+.lyrics h2 { max-height: 18vw; overflow: hidden }
+.scoring-rule { display: block; grid-column: 1 / -1; margin-top: .8vw; color: var(--muted) }
+.exercise strong { display: inline-block; max-width: 100%; scroll-margin: 3vw }
+
+/* Reserve space for a multiline clue without moving the answers off screen. */
+.starter-quiz { display: grid; grid-template-columns: 1fr auto }
+.starter-quiz [role=status] { grid-area: 1 / 2 }
+.starter-quiz h2, .starter-quiz [data-row] { grid-column: 1 / -1 }
+.starter-quiz h2 { font-size: 1.65rem; margin: .7vw 0 0 }
+.starter-quiz [role=note] { font-size: .9rem; line-height: 1.3 }
+
+/* Android shortens the WebView while the TV keyboard is open. */
+@media (min-aspect-ratio: 2/1) {
+  :is(.typing, .stage:has(form)) .scoring-rule,
+  :is(.typing, .stage:has(form)) + footer .timeline { display: none }
+  :is(.typing, .stage:has(form)) .screen { width: auto; height: 100%; max-height: 24vw }
+  :is(.typing, .stage:has(form)) .exercise {
+    display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto minmax(0, auto) auto;
+    height: 100%; align-content: center; row-gap: 2.2vh;
+  }
+  :is(.typing, .stage:has(form)) [role=status] { grid-area: 1 / 2 }
+  :is(.typing, .stage:has(form)) :is(.exercise h2, .exercise form, #word-guidance) { grid-column: 1 / -1; margin: 0 }
+  :is(.typing, .stage:has(form)) h2:not(.long) { font-size: 1.55rem }
+}
+
+.summary { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1.5vw; padding-top: 1vw }
+.result, .result dl, .review-title, .review-title span, .summary h3, .review h4, .guesses, .guesses s {
+  display: flex; align-items: center; gap: .65em;
+}
+.result, .review-title { justify-content: space-between }
+.result { position: relative; background: linear-gradient(110deg,#302a4c,#21253d); padding: 1vw 2.2vw; border-radius: 1.4vw }
+.result h2 { font-size: 1.8rem; line-height: 1.2; margin-top: .35em; letter-spacing: -.035em }
+.result p { margin: .3em 0 0; color: var(--muted); font-size: .94rem }
+.result dl { margin: 0; gap: 0 }
+.result dl div { display: flex; flex-direction: column-reverse; align-items: center; padding: 0 1.8vw; border-left: 1px solid #ffffff29 }
+.result dl div:last-child { padding-right: 0 }
+.result dt, .review-title span, .review article > div + div > span { color: var(--muted); font-size: .94rem }
+.result dt { text-align: center }
+.result dd { margin: 0; font-size: 1.62rem; font-weight: 700; font-variant-numeric: tabular-nums }
+.result dl div:nth-child(2) dd { color: var(--mint) }
+.summary h3, .review h4 { margin: 0; font-size: 1.23rem }
+.review-title svg { color: var(--mint) }
+.review, .review-message { flex: 1; min-height: 0 }
+.review { overflow-y: auto; border-radius: 1.15vw; background: #1b1e35 }
+.review article:focus-within { background: #292f4c }
+.review article {
+  display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) auto 9rem; align-items: center;
+  gap: 2vw; padding: 1.25vw 1.8vw; min-height: 50%; overflow-wrap: anywhere;
+}
+.review article > button { padding-inline: .4em }
+.review-meaning { display: flex; align-items: center; gap: .75em; min-width: 0; color: var(--mint) }
+.review-meaning strong { max-width: 20vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.review-meaning span { color: inherit; font-size: 1.08rem }
+.review article > span { color: var(--muted); text-align: center }
+.review article:only-child { min-height: 100% }
+.review article:only-child h4 { font-size: 1.55rem }
+.review article:only-child p { font-size: 1.26rem }
+.review article + article { border-top: 1px solid #ffffff24 }
+.review h4 { color: var(--mint); gap: .4em }
+.review p { font-size: 1.09rem; color: #e2e3ef; margin-top: .25em }
+.guesses { flex-wrap: wrap; margin-top: .35em; gap: .4em }
+.guesses s { max-width: 100%; color: #ffb7be; background: #48273c; border-radius: .45em; padding: .18em .55em; gap: .3em; font-weight: 600 }
+.guesses svg { width: 1em; height: 1em }
+.review-message { display: grid; place-content: center; justify-items: center; gap: .65vw; background: #1b1e35; border-radius: 1.15vw }
+.review-message svg { color: var(--mint); width: 3vw; height: 3vw }
+.result-actions { justify-content: center; gap: 1.6vw; margin-top: .6vw }
+
+.restart-dialog { background: #1b1e35; color: white; padding: 3vw; border: 0; border-radius: 1.6vw; width: 60vw }
+.restart-dialog::backdrop { background: #090916cc }
+.restart-dialog p { margin: 1em 0 1.6em }
+
+.home header button { margin-left: auto; font-size: 1rem; background: #363551; color: var(--mint) }
+.home header button:focus { background: var(--mint); color: #112233 }
+.song-search { gap: 2.6vh }
+.song-search h1 { font-size: 1.5rem }
+.song-search header span { margin-left: auto }
+.song-search input { background: var(--panel); color: white; font-weight: 400 }
+.song-search input::placeholder { color: var(--muted) }
+.song-search input:focus { background: white; color: #112233 }
+.song-search input:focus::placeholder { color: #555970 }
+.song-search [role=status] { margin-left: .6vw; font-size: .96rem }
+.matches { flex: 1; min-height: 0; overflow-y: auto; margin: -.65vw; padding: .65vw; scroll-padding: .9vw }
+.matches [data-row] + [data-row] { margin-top: 1.15vw }
+.matches button { width: 100%; padding: .58vw 1.45vw .58vw .7vw }
+.matches .cover {
+  display: grid; place-items: center; width: 5.3vw; height: 5.3vw; position: relative;
+  background: #121427; border-radius: .62vw; overflow: hidden; color: var(--mint);
+}
+.matches img { position: absolute; width: 100%; height: 100%; object-fit: cover }
+.credit { flex: 1; min-width: 0; text-align: left; margin: 0 .7vw }
+.credit > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.credit span, .duration { font-weight: 400; font-size: .93rem; opacity: .82 }
+.duration { margin-right: 2vw; font-variant-numeric: tabular-nums }
+.feature.resume { background: #242039; padding-block: 1.7vw }
+.feature.resume h1 { font-size: 2rem }
+.feature.resume [data-row] { margin-top: 1.3vw }
+.feature.resume h1, .feature.resume p, .project small {
+  display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.project small { font-weight: 400 }
+.project span { max-width: 56%; font-size: .9rem }

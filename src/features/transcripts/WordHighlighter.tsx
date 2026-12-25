@@ -1,7 +1,11 @@
+import { cueSplitter } from './wordBoundaries';
+import { useLearningStore } from '../../stores/useLearningStore';
+import { WordMeaning } from './WordMeaning';
 import React from 'react';
 import type { SubtitleCue } from '../../types/transcript';
 
 interface WordHighlighterProps {
+  lookupEnabled?: boolean;
   cue: SubtitleCue;
   currentTimeMs: number;
   className?: string;
@@ -28,6 +32,7 @@ export function calculateActiveWordIndex(cue: SubtitleCue, currentTimeMs: number
 }
 
 export const WordHighlighter: React.FC<WordHighlighterProps> = ({
+  lookupEnabled = false,
   cue,
   currentTimeMs,
   className = '',
@@ -35,29 +40,27 @@ export const WordHighlighter: React.FC<WordHighlighterProps> = ({
   spokenWordClassName = 'text-slate-100 font-medium transition-colors duration-150',
   activeWordClassName = 'text-amber-300 font-extrabold bg-amber-500/20 px-2 py-0.5 rounded-lg border-b-2 border-amber-400 shadow-md scale-105 inline-block transition-all duration-150',
 }) => {
-  const words = cue.text.split(/\s+/).filter(Boolean);
+  const language = useLearningStore(state => state.getActiveTrack()?.languageCode);
+  const { words, separators, fallback } = React.useMemo(() => cueSplitter(language)(cue.text), [cue.text, language]);
   const activeIndex = calculateActiveWordIndex(cue, currentTimeMs, words.length);
 
   return (
-    <span className={className}>
+    <span className={className} style={{ whiteSpace: 'pre-wrap' }}>
+      {separators[0]}
       {words.map((word, idx) => {
         const isActive = idx === activeIndex;
         const isSpoken = idx < activeIndex;
 
+        const style = isActive ? activeWordClassName : isSpoken ? spokenWordClassName : wordClassName;
+
         return (
           <React.Fragment key={idx}>
-            <span
-              className={
-                isActive
-                  ? activeWordClassName
-                  : isSpoken
-                  ? spokenWordClassName
-                  : wordClassName
-              }
-            >
-              {word}
-            </span>
-            {idx < words.length - 1 && ' '}
+            {lookupEnabled && !fallback ? (
+              <WordMeaning key={cue.id} word={word} className={style} />
+            ) : (
+              <span className={style}>{word}</span>
+            )}
+            {separators[idx + 1]}
           </React.Fragment>
         );
       })}

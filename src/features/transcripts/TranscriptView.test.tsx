@@ -1,13 +1,34 @@
+import { useLearningStore } from '../../stores/useLearningStore';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { TranscriptView } from './TranscriptView';
-import { SubtitleCue } from '../../types/transcript';
+import type { SubtitleCue } from '../../types/transcript';
 
 describe('TranscriptView Component', () => {
   const cues: SubtitleCue[] = [
     { id: 'c1', index: 0, startMs: 1000, endMs: 3000, text: 'First subtitle', normalizedText: 'first subtitle' },
     { id: 'c2', index: 1, startMs: 4000, endMs: 7000, text: 'Second subtitle', normalizedText: 'second subtitle' },
   ];
+
+  it('keeps lookup separate from seeking and hides it during recall', () => {
+    useLearningStore.setState({ playerState: 'paused' });
+    const props = { cues, activeCueIndex: 0, completedCueIds: new Set<string>(), onSeekToCue: vi.fn() };
+    const { rerender } = render(<TranscriptView {...props} mode="watch" />);
+    const trigger = screen.getByRole('button', { name: /meaning of first/i });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const close = screen.getByRole('button', { name: /close meaning/i });
+    expect(close).toHaveFocus();
+    fireEvent.click(close);
+    expect(trigger).toHaveFocus();
+    expect(props.onSeekToCue).not.toHaveBeenCalled();
+
+    for (const mode of ['typing', 'multiple-choice'] as const) {
+      rerender(<TranscriptView {...props} mode={mode} />);
+      expect(screen.queryByRole('button', { name: /meaning of/i })).toBeNull();
+      expect(screen.queryByText('First')).toBeNull();
+    }
+  });
 
   it('renders cue list and highlights active cue', () => {
     render(

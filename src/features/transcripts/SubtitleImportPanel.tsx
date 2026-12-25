@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import type { SubtitleTrack } from '../../types/transcript';
 import { parseSubtitleFile, MAX_SUBTITLE_FILE_SIZE } from './subtitleParser';
 import {
@@ -12,7 +12,8 @@ import {
 
 interface SubtitleImportPanelProps {
   youtubeUrl: string;
-  onTrackImported: (track: SubtitleTrack) => void;
+  getRecordingDurationMs?: () => number | undefined;
+  onTrackImported: (track: SubtitleTrack, title: string) => void | Promise<void>;
   onCancel?: () => void;
 }
 
@@ -33,16 +34,17 @@ const COMMON_LANGUAGES = [
 
 export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
   youtubeUrl,
+  getRecordingDurationMs,
   onTrackImported,
   onCancel,
 }) => {
+  const [title, setTitle] = useState('');
   const [copied, setCopied] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState('en');
   const [customLanguage, setCustomLanguage] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleCopyUrl = async () => {
     try {
@@ -69,11 +71,11 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
 
       const lowerName = file.name.toLowerCase();
       if (!lowerName.endsWith('.csv') && !lowerName.endsWith('.srt') && !lowerName.endsWith('.vtt')) {
-        throw new Error('Invalid file format. Please upload a .CSV file formatted as (Start, Duration, Text).');
+        throw new Error('Please upload a CSV, SRT or VTT subtitle file.');
       }
 
       const text = await file.text();
-      const cues = parseSubtitleFile(text, file.name);
+      const cues = parseSubtitleFile(text, file.name, getRecordingDurationMs?.());
 
       const langObj = COMMON_LANGUAGES.find((l) => l.code === selectedLanguage);
       const languageName = selectedLanguage === 'other' && customLanguage.trim()
@@ -91,7 +93,7 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
         cues,
       };
 
-      onTrackImported(track);
+      await onTrackImported(track, title.trim());
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to import subtitle file.';
       setError(msg);
@@ -102,6 +104,8 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    // Let the learner fix and reselect the same file after a validation error.
+    e.currentTarget.value = '';
     if (file) {
       processFile(file);
     }
@@ -135,7 +139,7 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
             <span>Import Subtitles for Learning</span>
           </h2>
           <p className="text-sm text-slate-400 mt-1">
-            Download your transcript from <strong className="text-indigo-300">vidscript.co</strong> in <strong className="text-amber-300 font-mono">CSV format: (Start, Duration, Text)</strong>.
+            Choose a CSV, SRT or VTT subtitle file for this video. Files up to 5 MB are supported.
           </p>
         </div>
         {onCancel && (
@@ -148,25 +152,17 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
         )}
       </div>
 
-      {/* Format Notice Callout */}
-      <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-amber-300 text-xs flex items-center gap-2.5">
-        <AlertCircleIcon className="w-4 h-4 shrink-0 text-amber-400" />
-        <span>
-          <strong>Supported Format:</strong> We support <strong>CSV files</strong> formatted with columns <strong>(Start, Duration, Text)</strong> directly from <a href="https://www.vidscript.co" target="_blank" rel="noopener noreferrer" className="underline hover:text-amber-200">vidscript.co</a>.
-        </span>
-      </div>
-
       {/* Guided steps */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Step 1 */}
         <div className="p-4 bg-slate-950/60 rounded-xl border border-slate-800/80 space-y-3">
           <div className="flex items-center gap-2 text-indigo-400 font-semibold text-sm">
             <span className="flex items-center justify-center w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-300 text-xs">1</span>
-            <span>Get Subtitles from vidscript.co</span>
+            <span>Prepare your subtitles</span>
           </div>
 
           <p className="text-xs text-slate-300 leading-relaxed">
-            Open <strong className="text-indigo-300">vidscript.co</strong>, paste this video URL, export as <strong className="text-amber-300 font-mono">CSV (Start, Duration, Text)</strong>, then import it below.
+            Already have a file? Choose the language and upload it below. To get a CSV, paste this link into <strong className="text-indigo-300">vidscript.co</strong> and export the Start, Duration and Text columns.
           </p>
 
           <div className="space-y-2">
@@ -201,12 +197,18 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs text-slate-400 block">Target Language:</label>
+              <label htmlFor="lesson-name" className="text-xs text-slate-400 block">Lesson name (optional)</label>
+              <input id="lesson-name" type="text" maxLength={100} value={title}
+                onChange={event => setTitle(event.target.value)}
+                className="w-full bg-slate-900 border border-slate-700 text-slate-200 rounded-lg px-3 py-2 text-xs" />
+              <label htmlFor="subtitle-language" className="text-xs text-slate-400 block">Target language</label>
               <select
+                id="subtitle-language"
                 value={selectedLanguage}
                 onChange={(e) => setSelectedLanguage(e.target.value)}
                 className="w-full bg-slate-900 border border-slate-700 text-slate-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-indigo-500"
               >
+                <option value="">Language unknown</option>
                 {COMMON_LANGUAGES.map((lang) => (
                   <option key={lang.code} value={lang.code}>
                     {lang.name}
@@ -238,19 +240,18 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        onClick={() => fileInputRef.current?.click()}
-        className={`relative border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all ${
+        className={`relative border-2 border-dashed rounded-xl focus-within:ring-2 focus-within:ring-indigo-400 p-8 text-center cursor-pointer transition-all ${
           isDragging
             ? 'border-indigo-500 bg-indigo-500/10'
             : 'border-slate-700 hover:border-indigo-500/60 bg-slate-950/40 hover:bg-slate-950/80'
         }`}
       >
         <input
-          ref={fileInputRef}
           type="file"
           accept=".csv,.srt,.vtt"
           onChange={handleFileChange}
-          className="hidden"
+          aria-label="Choose a CSV, SRT or VTT subtitle file"
+          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
         />
 
         <div className="flex flex-col items-center justify-center gap-3">
@@ -259,10 +260,10 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
           </div>
           <div>
             <p className="text-sm font-semibold text-slate-200">
-              Drag & drop your <span className="text-indigo-400 font-mono">.CSV</span> file here
+              Drag & drop your CSV, SRT or VTT file here
             </p>
             <p className="text-xs text-amber-300/90 font-mono mt-1">
-              Required Format / Columns: (Start, Duration, Text) from vidscript.co
+              CSV columns should include Start, Duration and Text.
             </p>
             <p className="text-[11px] text-slate-400 mt-1">or click to browse from your device (Max 5MB)</p>
           </div>
@@ -270,15 +271,15 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
 
         {isProcessing && (
           <div className="absolute inset-0 bg-slate-950/90 rounded-xl flex items-center justify-center text-indigo-400 text-sm font-medium">
-            Processing CSV subtitle file...
+            Processing subtitle file…
           </div>
         )}
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-xs">
+        <div role="alert" className="flex items-center gap-2 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-xs">
           <AlertCircleIcon className="w-4 h-4 shrink-0" />
-          <span>{error}</span>
+          <span className="whitespace-pre-line">{error}</span>
         </div>
       )}
     </div>

@@ -1,13 +1,88 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { useLearningStore } from '../../stores/useLearningStore';
+import { parseCsv } from '../transcripts/subtitleParser';
 import { MultipleChoiceMode } from './MultipleChoiceMode';
-import { generateMultipleChoiceQuestion } from './exerciseGenerator';
+import { generateMultipleChoiceQuestion, prepareQuizCues } from './exerciseGenerator';
 
 describe('Multiple Choice Exercises', () => {
   const allCues = [
     { id: 'c1', index: 0, startMs: 1000, endMs: 3000, text: 'Learning languages through music and lyrics', normalizedText: 'learning languages through music and lyrics' },
     { id: 'c2', index: 1, startMs: 4000, endMs: 7000, text: 'Sing along with your favorite song', normalizedText: 'sing along with your favorite song' },
   ];
+
+  beforeEach(() => useLearningStore.getState().resetProgress());
+
+  it.each([
+    ['Garden tools need care', ['Care', 'Garden', 'Need', 'Tools']],
+    ['Oh! Garden tools need', ['Garden', 'Need', 'Oh', 'Tools']],
+    ['garden tools need CARE', ['care', 'garden', 'need', 'tools']],
+  ])('gives every opening choice the same capitalization in %s', (text, expected) => {
+    const cues = prepareQuizCues(parseCsv('Start,Duration,Text\n0,6,' + text));
+    render(<MultipleChoiceMode currentCue={cues[0]} allCues={cues} difficulty="intermediate"
+      seed={12345} score={0} totalAttempts={0} correctAnswers={0}
+      onAnswerSubmit={vi.fn()} onReplayLine={vi.fn()} />);
+    const choices = screen.getAllByRole('button', { name: /^\d/ });
+    expect(choices.map(button => button.textContent?.slice(1).trim()).sort()).toEqual(expected);
+  });
+
+  it('directs completed questions to the enabled Next Line button', () => {
+    const next = vi.fn();
+    const cue = { ...allCues[0], text: 'Aprendo', normalizedText: 'aprendo' };
+    render(<MultipleChoiceMode currentCue={cue} allCues={[cue, { ...allCues[1], text: 'mochila', normalizedText: 'mochila' }]}
+      difficulty="beginner" seed={12345} score={0} totalAttempts={0} correctAnswers={0}
+      onAnswerSubmit={correct => useLearningStore.getState().recordAnswer(cue.id, correct)}
+      onReplayLine={vi.fn()} onNextLine={next} />);
+    expect(screen.getByText('Select an option to proceed')).toBeVisible();
+    expect(screen.getByText(/At zero, mistakes cost no points/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /Mochila$/ }));
+    expect(useLearningStore.getState().score).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: /Aprendo$/ }));
+    expect(useLearningStore.getState()).toMatchObject({ score: 10, correctAnswers: 1, totalAttempts: 2 });
+    expect(screen.queryByText('Select an option to proceed')).toBeNull();
+    expect(screen.getByText('Choose Next Line to continue')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Next Line' }));
+    expect(next).toHaveBeenCalledOnce();
+  });
+
+  it('accepts only the displayed number keys on a short Spanish track', () => {
+    const cues = prepareQuizCues(parseCsv('Start,Duration,Text\n0,6,Hola\n6,6,No\n12,6,Fin'), undefined, 'es');
+    expect(cues.map(cue => cue.startMs)).toEqual([0, 6000, 12000]);
+    const submit = vi.fn();
+    render(<MultipleChoiceMode currentCue={cues[0]} allCues={cues} languageCode="es"
+      difficulty="intermediate" seed={12345} score={0} totalAttempts={0} correctAnswers={0}
+      onAnswerSubmit={submit} onReplayLine={vi.fn()} />);
+
+    const buttons = screen.getAllByRole('button', { name: /^\d/ });
+    expect(buttons.map(button => button.textContent?.slice(1).trim()).sort()).toEqual(['Fin', 'Hola', 'No']);
+    fireEvent.keyDown(window, { key: '4' });
+    expect(submit).not.toHaveBeenCalled();
+    for (const word of ['No', 'Fin', 'Hola']) {
+      const button = screen.getByRole('button', { name: new RegExp(word + '$') });
+      fireEvent.keyDown(window, { key: String(buttons.indexOf(button) + 1) });
+    }
+    expect(submit.mock.calls).toEqual([[false, 'multiple-choice'], [false, 'multiple-choice'], [true, 'multiple-choice']]);
+  });
+
+  it('retains partial blanks and rejected options when a question remounts', () => {
+    const question = <MultipleChoiceMode
+      currentCue={allCues[0]} allCues={allCues} difficulty="expert" seed={12345}
+      score={0} totalAttempts={0} correctAnswers={0}
+      onAnswerSubmit={vi.fn()} onReplayLine={vi.fn()}
+    />;
+    const view = render(question);
+    fireEvent.click(screen.getByRole('button', { name: /Learning$/ }));
+    const wrong = screen.getAllByRole('button', { name: /^\d(?!\s*languages$)/ })[0];
+    const label = wrong.textContent!;
+    fireEvent.click(wrong);
+    view.unmount();
+
+    render(question);
+    expect(screen.getByText('Blank 2 of 6')).toBeVisible();
+    expect(screen.getAllByRole('button').find(b => b.textContent === label)).toBeDisabled();
+    expect(screen.getByRole('button', { name: /languages$/ })).toBeEnabled();
+    expect(useLearningStore.getState().correctAnswers).toBe(1);
+  });
 
   it('generates multiple choice question deterministically', () => {
     const q1 = generateMultipleChoiceQuestion(allCues[0], allCues, 'intermediate', 12345);
@@ -35,7 +110,7 @@ describe('Multiple Choice Exercises', () => {
     );
 
     expect(screen.getByText(/intermediate/i)).toBeInTheDocument();
-    // Always 4 option buttons (1, 2, 3, 4)
+    // This lesson has enough vocabulary for four choices.
     expect(screen.getByText('1')).toBeInTheDocument();
     expect(screen.getByText('4')).toBeInTheDocument();
   });
@@ -86,12 +161,12 @@ describe('Multiple Choice Exercises', () => {
     const wrongBtn = screen.getByText(`${wrongIndex + 1}`).closest('button') as HTMLButtonElement;
     fireEvent.click(wrongBtn);
 
-    expect(handleAnswer).toHaveBeenCalledWith(false);
+    expect(handleAnswer).toHaveBeenCalledWith(false, 'multiple-choice');
     expect(wrongBtn.disabled).toBe(true);
     expect(screen.getByText(/try another choice or listen to the line again/i)).toBeInTheDocument();
   });
 
-  it('always provides exactly 4 options across all difficulty levels', () => {
+  it('provides 4 options across difficulties when enough words are available', () => {
     const qBeginner = generateMultipleChoiceQuestion(allCues[0], allCues, 'beginner', 12345);
     expect(qBeginner?.items[0].options).toHaveLength(4);
 
@@ -145,4 +220,35 @@ describe('Multiple Choice Exercises', () => {
     expect(words).toContain("we're");
     expect(words).toContain("don't");
   });
+});
+
+it.each([['Hola'], ['Hola', 'Hola'], ['¡Hola!', 'HOLA.'], ['안녕', 'Hola']])(
+  'requires recall without a distinct choice for %s', (...lines) => {
+    useLearningStore.getState().resetProgress();
+    const cues = prepareQuizCues(parseCsv('Start,Duration,Text\n' + lines.map((text, i) => i + ',1,' + text).join('\n')));
+    const submit = vi.fn();
+    render(<MultipleChoiceMode currentCue={cues[0]} allCues={cues} difficulty="beginner"
+      seed={12345} score={0} totalAttempts={0} correctAnswers={0}
+      onAnswerSubmit={submit} onReplayLine={vi.fn()} />);
+    fireEvent.keyDown(window, { key: '1' });
+    expect(submit).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /^\d/ })).toBeNull();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: lines[0] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(submit).toHaveBeenCalledWith(true, 'typing');
+  },
+);
+
+it.each(['Hola', 'A'])('keeps the full recall answer hidden after misses for %s', word => {
+  useLearningStore.getState().resetProgress();
+  const cues = prepareQuizCues(parseCsv('Start,Duration,Text\n0,1,' + word));
+  render(<MultipleChoiceMode currentCue={cues[0]} allCues={cues} difficulty="beginner"
+    seed={12345} score={0} totalAttempts={0} correctAnswers={0}
+    onAnswerSubmit={vi.fn()} onReplayLine={vi.fn()} />);
+  for (const guess of ['uno', 'dos']) {
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: guess } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  }
+  expect(screen.queryByText(word)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Reveal Answer' })).toBeNull();
 });

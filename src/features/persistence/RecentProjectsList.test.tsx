@@ -31,16 +31,17 @@ describe('RecentProjectsList Component', () => {
         projects={projects}
         onSelectProject={handleSelect}
         onDeleteProject={vi.fn()}
+        onExportProject={vi.fn()}
       />
     );
 
     expect(screen.getByText('Never Gonna Give You Up')).toBeInTheDocument();
     expect(screen.getByText('English')).toBeInTheDocument();
+    expect(screen.getByText('1 line')).toBeVisible();
 
-    const card = screen.getByText('Never Gonna Give You Up').closest('div');
-    if (card) {
-      fireEvent.click(card);
-      expect(handleSelect).toHaveBeenCalledWith(projects[0]);
-    }
+    const open = screen.getByRole('button', { name: 'Open Never Gonna Give You Up, subs.srt' });
+    expect(screen.getByText('subs.srt')).toBeVisible();
+    fireEvent.click(open);
+    expect(handleSelect).toHaveBeenCalledWith(projects[0]);
   });
 });

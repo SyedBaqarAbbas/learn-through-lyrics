@@ -34,20 +34,23 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
   const activeCueRef = useRef<HTMLDivElement | null>(null);
   const listContainerRef = useRef<HTMLDivElement | null>(null);
   const currentTimeMs = useLearningStore((state) => state.currentTimeMs);
+  const paused = useLearningStore(state => state.playerState === 'paused');
+  const reviewing = useLearningStore(state => state.review?.active);
 
   const isExerciseMode = mode === 'multiple-choice' || mode === 'typing';
   const hideUncompletedLyrics = isExerciseMode || subtitlesVisible === false;
 
   // Auto-scroll active cue into view when activeCueIndex changes
   useEffect(() => {
-    if (activeCueRef.current && listContainerRef.current) {
-      if (typeof activeCueRef.current.scrollIntoView === 'function') {
-        activeCueRef.current.scrollIntoView({
-          behavior: 'smooth',
-          block: 'nearest',
-          inline: 'nearest',
-        });
-      }
+    const list = listContainerRef.current;
+    const cue = activeCueRef.current;
+    if (!list || !cue) return;
+    // Only move the transcript. Scrolling the document can hide the player on mobile.
+    const bounds = list.getBoundingClientRect();
+    const line = cue.getBoundingClientRect();
+    if (line.top < bounds.top || line.bottom > bounds.bottom) {
+      const top = line.top < bounds.top ? line.top - bounds.top : line.bottom - bounds.bottom;
+      list.scrollBy({ top, behavior: 'smooth' });
     }
   }, [activeCueIndex]);
 
@@ -68,14 +71,14 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
       {cues.map((cue) => {
         const isActive = activeCueIndex === cue.index;
         const isCompleted = completedCueIds.has(cue.id);
-        const isLyricsHidden = hideUncompletedLyrics && !isCompleted;
+        const isLyricsHidden = (isExerciseMode && reviewing) || (hideUncompletedLyrics && !isCompleted);
 
         return (
           <div
             key={cue.id}
             ref={isActive ? activeCueRef : null}
-            onClick={() => onSeekToCue(cue)}
-            className={`group relative flex items-start gap-3 p-3.5 rounded-xl border transition-all cursor-pointer select-none ${
+            onClick={isExerciseMode ? undefined : () => onSeekToCue(cue)}
+            className={`group relative flex items-start gap-3 p-3.5 rounded-xl border transition-all ${isExerciseMode ? '' : 'cursor-pointer'} select-none ${
               isActive
                 ? 'bg-indigo-950/70 border-indigo-500/80 text-white shadow-lg shadow-indigo-950/50 ring-1 ring-indigo-500/30'
                 : 'bg-slate-900/60 hover:bg-slate-800/80 border-slate-800/80 text-slate-300 hover:text-white'
@@ -93,6 +96,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
                 className={`p-1 rounded-full transition opacity-0 group-hover:opacity-100 ${
                   isActive ? 'opacity-100 text-indigo-300' : 'text-slate-400 hover:text-white'
                 }`}
+                disabled={isExerciseMode}
                 title="Jump to this subtitle"
               >
                 <PlayIcon className="w-3 h-3" />
@@ -111,6 +115,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
                 </span>
               ) : isActive ? (
                 <WordHighlighter
+                  lookupEnabled={paused && subtitlesVisible && !isExerciseMode}
                   cue={cue}
                   currentTimeMs={currentTimeMs}
                   wordClassName="text-slate-300 transition-colors duration-150"

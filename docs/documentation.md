@@ -2,7 +2,7 @@
 
 > **Learn languages through the videos you love.**
 
-LTL is a free, open-source web application that turns any YouTube video into an interactive language-learning exercise. Paste a video URL, import subtitles, and practice your listening comprehension through four different learning modes — all running locally in your browser.
+LTL is a free, open-source web application that turns any YouTube video into an interactive language-learning exercise. Start with a YouTube link and a subtitle file, or use experimental music search where available. The four learning modes and your saved projects run in your browser.
 
 > ⚠️ **LTL is created solely for non-commercial, educational purposes.** Any unauthorized commercial reproduction or copyright infringement is strictly prohibited. If you believe your copyrights are violated, please contact the developer directly through the [GitHub profile](https://github.com/SyedBaqarAbbas) so the content can be taken down immediately.
 
@@ -31,13 +31,25 @@ LTL is a free, open-source web application that turns any YouTube video into an 
 ## Quick Start
 
 1. Open the app at the deployed URL or run it locally with `npm run dev`
-2. Paste any public YouTube video URL
-3. Import subtitles as a CSV from [vidscript.co](https://www.vidscript.co)
-4. Start learning!
+2. If **Search music** is available, search for a song and select a recording. A match opens the workspace automatically.
+3. For manual import, paste a public YouTube link and upload a CSV, SRT or VTT file.
+4. Choose a learning mode and press Play.
 
 ---
 
 ## Step 1 — Home View
+
+### Search music (experimental)
+
+If you see **Search music**, you can skip the link and file upload.
+
+1. Choose **Search music** and enter a song title or artist.
+2. Search **Songs** for a studio recording or **Videos** for a music video.
+3. Select a result. LTL looks for synced lyrics on LRCLIB. A match opens the learning workspace and saves the project on this device.
+
+If no match is available, choose another recording or **Import subtitles for this video**. LTL keeps the selected link ready for Step 2. If the words drift out of sync, try the studio recording. Music videos sometimes add an intro or cut part of the song.
+
+### Paste a link
 
 When you first open the app, you'll see the **Home View**. This is where your learning journey begins.
 
@@ -46,14 +58,16 @@ When you first open the app, you'll see the **Home View**. This is where your le
 **What you see:**
 - The **LTL** branding and tagline: *"Master Any Language Through Song Lyrics & Videos"*
 - A text input asking you to **paste a public YouTube video URL**
-- A **legal disclaimer banner** reminding you that the app is for educational purposes only
-- Navigation buttons in the header: **Legal Notice**, **Restore Backup**, and **Clear Data**
+- **Legal Notice** in the header for copyright and takedown details
+- **Restore Backup** in the footer, alongside **Clear saved data** when you have saved lessons
 
 **What to do:**
 1. Find a YouTube video in the language you want to practice
 2. Copy its URL (e.g. `https://www.youtube.com/watch?v=...`)
 3. Paste it into the input field
-4. Click **Start Learning**
+4. Choose **Upload subtitles**. You’ll need a CSV, SRT or VTT subtitle file on the next screen.
+
+If you don’t have a file and music search is available, choose **Search by title instead**. If you’ve already opened the importer, choose **Cancel** first. **Paste link** keeps your URL while you search.
 
 ![Home View with a URL filled in](images/02_home_url_filled.png)
 
@@ -174,13 +188,13 @@ Want fewer distractions? Click the **Focus Mode** button in the workspace header
 
 ## Saved Projects
 
-LTL automatically saves your projects and progress to your browser's local storage (IndexedDB). When you return to the Home View, you'll see your **Recent Saved Projects**.
+LTL saves lessons and progress in this browser. On Home, find **Recent lessons** below the search box. Each lesson shows its language or synced lyrics and the number of lines.
 
 ![Home View with recent saved projects](images/10_home_recent_projects.png)
 
 **What you can do:**
-- **Click a project** to resume where you left off
-- **Delete** a project you no longer need
+- **Open a lesson** to resume where you left off
+- **Delete** a lesson you no longer need
 - Your learning mode, difficulty, score, and completed lines are all preserved
 
 ---
@@ -194,7 +208,7 @@ While in the workspace, click the **Download Project** button (in the header or 
 - Your learning progress
 
 ### Restore
-On any screen, click **Restore Backup (.json)** in the header to import a previously exported project file. This is useful for transferring projects between devices or browsers.
+Choose **Restore Backup** at the bottom of the page and select a `.json` file from **Download Project**. You can use this to move a lesson between browsers or devices.
 
 ---
 

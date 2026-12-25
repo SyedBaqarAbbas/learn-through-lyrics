@@ -1,35 +1,29 @@
+import { lessonAttempts, lessonIdentity, type HomeStatus } from './home';
 import React from 'react';
 import type { VideoProject } from '../../types/transcript';
 import { PlayIcon, TrashIcon, DownloadIcon, YoutubeIcon } from '../../components/icons';
-import { exportProjectToJson } from './db';
 
 interface RecentProjectsListProps {
   projects: VideoProject[];
+  attempts?: Map<string, string>;
+  statuses?: Map<string, HomeStatus>;
   onSelectProject: (project: VideoProject) => void;
+  onNewAttempt?: (project: VideoProject) => void;
   onDeleteProject: (projectId: string) => void;
+  onExportProject: (project: VideoProject) => void;
   className?: string;
 }
 
 export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
   projects,
+  attempts = lessonAttempts(projects),
+  statuses,
   onSelectProject,
+  onNewAttempt,
   onDeleteProject,
+  onExportProject,
   className = '',
 }) => {
-  const handleExportJson = (project: VideoProject, e: React.MouseEvent) => {
-    e.stopPropagation();
-    const jsonStr = exportProjectToJson(project);
-    const blob = new Blob([jsonStr], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `LTL-project-${project.youtubeVideoId}.json`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
-
   if (!projects || projects.length === 0) {
     return null;
   }
@@ -38,24 +32,25 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
     <div className={`w-full max-w-4xl mx-auto space-y-4 ${className}`}>
       <h3 className="text-lg font-bold text-slate-100 flex items-center gap-2 px-1">
         <YoutubeIcon className="w-5 h-5 text-indigo-400" />
-        <span>Recent Saved Projects</span>
+        <span>Recent lessons</span>
       </h3>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {projects.map((proj) => {
+          const attempt = attempts.get(proj.id);
           const track = proj.tracks[0];
-          const cueCount = track?.cues.length || 0;
-          const langName = track?.languageName || 'Subtitles';
+          const lineCount = track?.cues.length || 0;
+          const { language, title, detail } = lessonIdentity(proj);
+          const status = statuses?.get(proj.id);
           const thumbUrl = `https://img.youtube.com/vi/${proj.youtubeVideoId}/hqdefault.jpg`;
 
           return (
             <div
               key={proj.id}
-              onClick={() => onSelectProject(proj)}
-              className="group relative flex gap-4 p-4 bg-slate-900/80 hover:bg-slate-800/90 border border-slate-800 hover:border-indigo-500/50 rounded-2xl transition-all shadow-xl cursor-pointer"
+              className="group relative flex gap-3 p-3 sm:gap-4 sm:p-4 bg-slate-900/80 hover:bg-slate-800/90 border border-slate-800 hover:border-indigo-500/50 rounded-2xl transition-all shadow-xl cursor-pointer"
             >
               {/* Thumbnail */}
-              <div className="relative w-32 h-20 bg-slate-950 rounded-xl overflow-hidden shrink-0 border border-slate-800">
+              <div className="relative w-24 sm:w-32 h-20 bg-slate-950 rounded-xl overflow-hidden shrink-0 border border-slate-800">
                 <img
                   src={thumbUrl}
                   alt="YouTube thumbnail"
@@ -75,14 +70,24 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
               {/* Info */}
               <div className="flex-1 flex flex-col justify-between min-w-0">
                 <div>
-                  <h4 className="text-sm font-bold text-slate-100 truncate group-hover:text-indigo-300 transition">
-                    {proj.title || `YouTube Video (${proj.youtubeVideoId})`}
+                  <h4 className="text-sm font-bold text-slate-100 group-hover:text-indigo-300 transition">
+                    <button
+                      type="button"
+                      onClick={() => onSelectProject(proj)}
+                      aria-label={`Open ${title}${detail ? `, ${detail}` : ''}${attempt ? `, ${language}, ${attempt}` : ''}`}
+                      className="block w-full text-left wrap-anywhere cursor-pointer after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-indigo-400"
+                    >
+                      {title}
+                    </button>
                   </h4>
-                  <p className="text-xs text-slate-400 mt-1 flex items-center gap-2">
+                  {detail && <p className="text-xs text-slate-400 wrap-anywhere" title={detail}>{detail}</p>}
+                  <p className="text-xs text-slate-400 mt-1 flex flex-wrap items-center gap-2">
                     <span className="px-2 py-0.5 bg-indigo-950 text-indigo-300 rounded-md font-medium text-[11px] border border-indigo-500/30">
-                      {langName}
+                      {language}
                     </span>
-                    <span>{cueCount} cues</span>
+                    {attempt && <span>{attempt}</span>}
+                    <span>{lineCount} {lineCount === 1 ? 'line' : 'lines'}</span>
+                    {status && <span>{status.text}</span>}
                   </p>
                 </div>
 
@@ -91,9 +96,18 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
                     {new Date(proj.updatedAt).toLocaleDateString()}
                   </span>
 
-                  <div className="flex items-center gap-1">
+                  <div className="relative flex items-center gap-1">
+                    {track && onNewAttempt && (
+                      <button type="button" onClick={() => onNewAttempt(proj)}
+                        className="text-xs font-semibold text-indigo-300 hover:underline cursor-pointer">
+                        New attempt
+                      </button>
+                    )}
                     <button
-                      onClick={(e) => handleExportJson(proj, e)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onExportProject(proj);
+                      }}
                       className="p-1.5 text-slate-400 hover:text-indigo-300 hover:bg-slate-700/60 rounded-lg transition"
                       title="Export Project JSON"
                     >
@@ -102,12 +116,12 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        if (confirm('Delete this saved video project?')) {
+                        if (confirm('Delete this lesson and its progress?')) {
                           onDeleteProject(proj.id);
                         }
                       }}
                       className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition"
-                      title="Delete Project"
+                      title="Delete lesson"
                     >
                       <TrashIcon className="w-3.5 h-3.5" />
                     </button>

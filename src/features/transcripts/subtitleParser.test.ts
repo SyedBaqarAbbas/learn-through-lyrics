@@ -84,6 +84,51 @@ Learn languages through lyrics.`;
   });
 
   describe('CSV Parsing', () => {
+    it('reports all invalid times in the example before returning any cues', () => {
+      const csv = 'Start,Duration,Text\n0,3,Hola\ninvalid,-3,No\n300,3,Fin';
+      expect(() => parseSubtitleFile(csv, 'test.csv', 19_000))
+        .toThrow(/row 3.*Start.*Duration[\s\S]*row 4.*19 seconds/i);
+    });
+
+    it.each(['', '-1', '1s', 'Infinity', '0x10', '1:60', '00:90:00', '00:bad', '-1:02', '::'])(
+      'rejects an invalid Start "%s" and counts blank lines in the row number',
+      start => {
+        const csv = '\uFEFFStart,Duration,Text\r\n\r\n' + start + ',1,Line';
+        expect(() => parseSubtitleFile(csv, 'test.csv')).toThrow(/row 3.*Start/i);
+      },
+    );
+
+    it.each(['', '0', '-1', '2min', 'NaN', '00:00', '0:-1', '1:02oops'])(
+      'rejects an invalid Duration "%s" even when the runtime is unknown',
+      duration => {
+        const csv = 'Start,Duration,Text\n0,' + duration + ',Line';
+        expect(() => parseSubtitleFile(csv, 'test.csv')).toThrow(/row 2.*Duration/i);
+      },
+    );
+
+    it('checks explicit End times against Start', () => {
+      expect(() => parseSubtitleFile('Start,End,Text\n2,2,Line', 'test.csv')).toThrow(/row 2.*End/i);
+      expect(() => parseSubtitleFile('Start,End,Text\n2,invalid,Line', 'test.csv')).toThrow(/row 2.*End/i);
+    });
+
+    it('preserves zero and fractional times, including short cues ending exactly at the runtime', () => {
+      const csv = 'Start,Duration,Text\n0,.125,First\n"00:18,750",0.25,Last';
+      expect(parseSubtitleFile(csv, 'test.csv', 19_000)).toMatchObject([
+        { startMs: 0, endMs: 125 },
+        { startMs: 18_750, endMs: 19_000 },
+      ]);
+    });
+
+    it.each(['19,1', '18.75,.251'])('flags a cue outside the recording (%s)', times => {
+      const csv = 'Start,Duration,Text\n' + times + ',Line';
+      expect(() => parseSubtitleFile(csv, 'test.csv', 19_000)).toThrow(/row 2.*19 seconds/i);
+    });
+
+    it.each([undefined, 0, NaN, Infinity])('allows valid times when runtime is unknown (%s)', duration => {
+      const csv = 'Start,End,Text\n300,301.5,Line';
+      expect(parseSubtitleFile(csv, 'test.csv', duration)).toMatchObject([{ startMs: 300_000, endMs: 301_500 }]);
+    });
+
     it('parses CSV with Start, Duration, Text columns', () => {
       const csv = `Start,Duration,Text
 1.5,3.2,"Hello, welcome to LTL!"

@@ -8,6 +8,7 @@ interface KaraokeModeProps {
   currentCue: SubtitleCue | null;
   previousCue: SubtitleCue | null;
   nextCue: SubtitleCue | null;
+  silent?: boolean;
   isPlaying: boolean;
   onTogglePlay: () => void;
   onReplayLine: () => void;
@@ -19,6 +20,7 @@ export const KaraokeMode: React.FC<KaraokeModeProps> = ({
   currentCue,
   previousCue,
   nextCue,
+  silent,
   isPlaying,
   onTogglePlay,
   onReplayLine,
@@ -40,7 +42,7 @@ export const KaraokeMode: React.FC<KaraokeModeProps> = ({
             {previousCue.text}
           </p>
         ) : (
-          <p className="text-xs text-slate-600 italic">Beginning of video</p>
+          <p className="text-xs text-slate-600 italic">{silent ? 'Beginning of subtitles' : 'Beginning of video'}</p>
         )}
 
         {/* Active Karaoke Highlighted Line */}
@@ -48,6 +50,7 @@ export const KaraokeMode: React.FC<KaraokeModeProps> = ({
           {currentCue ? (
             <h2 className="text-2xl sm:text-4xl font-extrabold leading-relaxed tracking-wide animate-in fade-in zoom-in-95 duration-150">
               <WordHighlighter
+                lookupEnabled={!isPlaying}
                 cue={currentCue}
                 currentTimeMs={currentTimeMs}
                 wordClassName="text-slate-300 transition-colors duration-150"
@@ -81,7 +84,7 @@ export const KaraokeMode: React.FC<KaraokeModeProps> = ({
         </button>
 
         <button
-          onClick={onTogglePlay}
+          hidden={silent} onClick={onTogglePlay}
           className="px-6 py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-xl transition shadow-lg shadow-indigo-600/30 flex items-center gap-2 cursor-pointer"
         >
           {isPlaying ? <PauseIcon className="w-5 h-5" /> : <PlayIcon className="w-5 h-5" />}
@@ -89,7 +92,7 @@ export const KaraokeMode: React.FC<KaraokeModeProps> = ({
         </button>
 
         <button
-          onClick={onReplayLine}
+          hidden={silent} onClick={onReplayLine}
           className="p-3 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl transition cursor-pointer"
           title="Replay Current Line"
         >

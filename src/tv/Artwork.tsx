@@ -3,9 +3,9 @@ import { YOUTUBE_ID_REGEX } from '../features/video/youtubeUrl';
 import { Music2 } from 'lucide-react';
 import train from './train.webp';
 
-function imageSource(videoId: string, large = false) {
+function imageSource(videoId: string, size: 'mq' | 'hq' | 'maxres' = 'mq') {
   if (!videoId) return train;
-  if (YOUTUBE_ID_REGEX.test(videoId)) return `https://i.ytimg.com/vi/${videoId}/${large ? 'hq' : 'mq'}default.jpg`;
+  if (YOUTUBE_ID_REGEX.test(videoId)) return `https://i.ytimg.com/vi/${videoId}/${size}default.jpg`;
 }
 
 // Interpolate a tiny copy of the thumbnail once per track. This keeps full-screen
@@ -30,11 +30,20 @@ export function Atmosphere({ videoId }: { videoId: string }) {
 }
 
 export function Artwork({ videoId, large = false }: { videoId: string; large?: boolean }) {
-  const url = imageSource(videoId, large);
+  const url = imageSource(videoId, large ? 'maxres' : 'mq');
+  function fallback(image: HTMLImageElement) {
+    const smaller = large && videoId && imageSource(videoId, 'hq');
+    if (smaller && image.src === url) image.src = smaller;
+    else image.hidden = true;
+  }
   return <span className="artwork" aria-hidden="true">
     {videoId && <Music2/>}
     {url && <img key={url} src={url} alt=""
       loading={large ? 'eager' : 'lazy'} decoding="async" referrerPolicy="no-referrer"
-      onError={event => { event.currentTarget.hidden = true; }}/>}
+      onLoad={event => {
+        // Some recordings serve a 120px placeholder instead of a missing image error.
+        if (large && videoId && event.currentTarget.naturalWidth <= 120) fallback(event.currentTarget);
+      }}
+      onError={event => fallback(event.currentTarget)}/>}
   </span>;
 }

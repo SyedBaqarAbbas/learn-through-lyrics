@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { track } from './musicFixture';
+import { mockTvPlayer, openTvLesson } from './tvPlayer';
 
 test('the TV shelf scrolls to the right lesson and removes only that copy', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -26,6 +27,7 @@ test('the TV shelf scrolls to the right lesson and removes only that copy', asyn
   await page.reload();
   const songs = page.locator('.project');
   await expect(songs).toHaveCount(9);
+  await expect(page.locator('.shelf')).toHaveCSS('column-gap', '32px');
   await page.keyboard.press('ArrowDown');
   for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowRight');
   await expect(songs.last()).toBeFocused();
@@ -81,4 +83,29 @@ test('Karaoke follows the clock, respects reduced motion and wakes on the first 
   await expect(page.locator('.verse h2')).toContainText('The sky was pink');
   await expect(page.locator('.verse')).toHaveCSS('animation-name', 'none');
   await expect(page.locator('.now')).toHaveCount(1);
+});
+
+test('featured artwork requests a large cover with a fallback for older recordings', async ({ page }) => {
+  let available = false;
+  const requests: string[] = [];
+  await page.route('https://i.ytimg.com/**', route => {
+    const size = route.request().url().split('/').pop()!;
+    if (size === 'mqdefault.jpg') return route.abort();
+    requests.push(size);
+    if (!available && size === 'maxresdefault.jpg') return route.abort();
+    return route.fulfill({ path: 'src/tv/train.webp' });
+  });
+  await mockTvPlayer(page);
+  await openTvLesson(page);
+  await page.getByRole('button', { name: 'Quiz', exact: true }).click();
+  await expect(page.locator('.choices button').first()).toBeFocused();
+  for (const expected of ['hqdefault.jpg', 'maxresdefault.jpg']) {
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Continue' })).toBeFocused();
+    const cover = page.locator('.hero img');
+    await expect(cover).toHaveAttribute('src', 'https://i.ytimg.com/vi/abcdefghijk/' + expected);
+    await expect.poll(() => cover.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(120);
+    available = true;
+  }
+  expect(requests).toEqual(['maxresdefault.jpg', 'hqdefault.jpg', 'maxresdefault.jpg']);
 });

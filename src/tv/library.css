@@ -35,7 +35,7 @@
 .library { position: relative }
 .library h2 { margin-bottom: 1.25rem; font-size: 1.88rem }
 .library > p { max-width: 50rem }
-.shelf {
+.library .shelf {
   margin: -1rem calc(-1 * var(--side)); padding: 1rem var(--side);
   gap: 1.6rem; overflow-x: auto; scroll-padding-inline: var(--side);
 }

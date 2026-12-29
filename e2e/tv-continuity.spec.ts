@@ -56,6 +56,10 @@ test('a late answer resumes from the automatic stop without skipping the instrum
 test('touching cues flow through at the selected speed and retry starts on the new question', async ({ page }) => {
   await begin(page, 6);
   await button(page, '1×').click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: '1×', exact: true })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(button(page, '1.25×')).toBeFocused();
   await button(page, 'rain').click();
   await at(page, 5.99);
   await expect(question(page)).toContainText('Question 1/2');
@@ -122,11 +126,8 @@ test('TV relaunch focuses the unfinished quiz with search one press away', async
 for (const rate of [0.75, 1.5]) {
   test(`Library and reload restore ${rate}× in the TV control and player`, async ({ page }) => {
     await begin(page);
-    if (rate === 0.75) await button(page, 'Slower').click();
-    else {
-      await button(page, '1×').click();
-      await button(page, '1.25×').click();
-    }
+    await button(page, '1×').click();
+    await button(page, rate + '×').click();
     await button(page, 'rain').click();
     await at(page, 10);
     await expect(question(page)).toContainText('Question 2/2');

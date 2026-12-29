@@ -65,14 +65,14 @@ it('keeps the illustrated starter and resumes question three with 20 points offl
   expect(screen.getByText('20 pts')).toBeVisible();
 });
 
-it('returns focus to Add lesson and moves left to Open lesson', async () => {
+it('returns focus to Add lesson and moves down to Open lesson', async () => {
   const view = render(<TvApp/>);
   const add = () => screen.getByRole('button', { name: 'Add lesson' });
   fireEvent.click(add());
   await screen.findByRole('heading', { name: 'Add a lesson' });
   fireEvent.keyDown(window, { key: 'Escape' });
   expect(add()).toHaveFocus();
-  fireEvent.keyDown(window, { key: 'ArrowLeft' });
+  fireEvent.keyDown(window, { key: 'ArrowDown' });
   expect(screen.getByRole('button', { name: 'Open lesson' })).toHaveFocus();
   view.unmount();
 });

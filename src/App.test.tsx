@@ -102,7 +102,7 @@ it('keeps rejected backups beside Restore Backup with a keyboard retry', async (
     const warning = screen.getByRole('alert');
     expect(warning).toHaveTextContent(reason);
     expect(warning).toHaveTextContent('Your saved progress is unchanged');
-    const retry = screen.getByRole('button', { name: 'Choose another file' });
+    const retry = screen.getByRole('button', { name: 'Choose another backup file' });
     expect(retry).toHaveFocus();
     openPicker.mockClear();
     fireEvent.click(retry);
@@ -110,4 +110,44 @@ it('keeps rejected backups beside Restore Backup with a keyboard retry', async (
     expect(warning).toBeVisible();
     expect(saveProject).not.toHaveBeenCalled();
   }
+});
+
+it('keeps backup errors out of subtitle validation and retries the subtitle picker', async () => {
+  vi.stubGlobal('YT', { Player: class { destroy() {} } });
+  vi.stubGlobal('scrollTo', vi.fn());
+  render(<App />);
+  const backup = screen.getByLabelText('Restore Backup (.json)');
+  const openBackup = vi.spyOn(backup, 'click');
+  const rejectBackup = async () => {
+    fireEvent.change(backup, { target: { files: [new File(['{'], 'broken.json')] } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('invalid JSON');
+  };
+  await rejectBackup();
+  fireEvent.click(screen.getByRole('button', { name: 'Paste link' }));
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'https://youtu.be/abcdefghijk' } });
+  fireEvent.click(screen.getByRole('button', { name: /Upload subtitles/ }));
+  const subtitles = screen.getByLabelText(/Choose a CSV/);
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByRole('button', { name: /Choose another/ })).toBeNull();
+  expect(backup).not.toHaveAttribute('aria-describedby');
+
+  const openSubtitles = vi.spyOn(subtitles, 'click');
+  const upload = (csv: string) => fireEvent.change(subtitles, {
+    target: { files: [new File([csv], 'workshop.csv')] },
+  });
+  upload('Start,Duration,Text\nbad,2,Check the gauge');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Correct the times');
+  fireEvent.click(screen.getByRole('button', { name: 'Choose another subtitle file' }));
+  expect(openSubtitles).toHaveBeenCalledOnce();
+  expect(openBackup).not.toHaveBeenCalled();
+  upload('Start,Duration,Text\n1,2,Check the gauge');
+  await screen.findByText('Synchronized Subtitles');
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(saveProject).toHaveBeenCalledWith(expect.objectContaining({
+    tracks: [expect.objectContaining({ filename: 'workshop.csv' })],
+  }));
+
+  await rejectBackup();
+  fireEvent.click(screen.getByRole('button', { name: 'Choose another backup file' }));
+  expect(openBackup).toHaveBeenCalledOnce();
 });

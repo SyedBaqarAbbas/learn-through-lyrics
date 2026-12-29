@@ -111,7 +111,7 @@ test('Back returns from nested imports and focus mode without leaving the site',
   await page.getByRole('button', { name: 'Focus Mode', exact: true }).click();
   await expect(page.getByRole('button', { name: /Exit Focus Mode/ })).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole('heading', { name: /Master Any Language/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Find a song' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Home' })).toBeEnabled();
   await page.goForward();
   await expect(lesson).toBeVisible();

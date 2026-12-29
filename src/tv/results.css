@@ -1,0 +1,53 @@
+.summary {
+  display: grid; flex: 1; min-height: 0; padding-top: 2.25rem;
+  grid-template-columns: 36rem minmax(0,1fr); grid-template-rows: auto minmax(0,1fr) auto;
+  gap: 1.4rem 4rem;
+}
+.result { grid-area: 1 / 1 / 3; align-self: center }
+.result .record { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.65rem }
+.record .artwork { width: 4.9rem; height: 4.9rem; border-radius: .68rem; flex: none }
+.record div { min-width: 0 }
+.record h1 { font-size: 1.65rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.result h2 { font-size: 3.18rem; margin: .4rem 0 1.85rem; letter-spacing: -.05em }
+.result p { font-size: 1.32rem; margin: .25rem 0 }
+.result dl { display: flex; margin: 0 0 1.3rem; flex-wrap: wrap; font-variant-numeric: tabular-nums }
+.result dl div { display: flex; flex-direction: column-reverse; margin: 0 2.6rem 1.65rem 0 }
+.result dd { margin: 0; font-size: 3.6rem; font-weight: 630; letter-spacing: -.045em }
+.result dt, .review-title > span, .review article > span, .review small { color: var(--muted); font-size: 1.22rem }
+.result dl div:nth-child(n+3) {
+  width: 100%; flex-direction: row; justify-content: space-between; margin: .45rem 0 0; max-width: 24rem;
+}
+.result dl div:nth-child(n+3) dd { font-size: 1.32rem }
+.review-title, .review-title > span, .summary h3, .review h4, .guesses, .guesses s {
+  display: flex; align-items: center; gap: .48em;
+}
+.summary h3 { font-size: 1.9rem }
+.review-title { justify-content: space-between; min-height: 3.2rem }
+.review-title > span { white-space: nowrap }
+.review-meaning { min-width: 0; font-size: 1.4rem }
+.review-meaning strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.review-meaning span { color: var(--positive) }
+.review {
+  grid-area: 2 / 2; min-height: 0; overflow-y: auto;
+  margin-inline: -.9rem; padding-inline: .9rem;
+}
+.review article {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; justify-items: start;
+  gap: .52rem 1rem; padding-block: 1.1rem; min-height: 50%; overflow-wrap: anywhere;
+}
+.review article > div { grid-column: 1/-1; width: 100%; min-width: 0 }
+.review article > div:first-child { position: relative }
+.review article + article { border-top: 1px solid #ffffff26 }
+.review article > button { font-size: 1.24rem; background: transparent; padding-inline: .85rem; min-height: 3rem }
+.review [data-scroll]:focus { outline: .14rem solid var(--paper); outline-offset: .34rem; border-radius: .15rem }
+.review h4 { font-size: 1.75rem; margin: 0; max-width: 54% }
+.review h4 svg { color: var(--positive); width: 1.35rem }
+.review p { margin-top: .35rem; color: #ffffffdb }
+.review small { position: absolute; top: .28rem; right: 0; font-size: 1.14rem }
+.guesses { flex-wrap: wrap; font-size: 1.25rem; color: var(--muted) }
+.guesses s { max-width: 100%; color: var(--negative); gap: .22rem }
+.guesses svg { width: 1rem; height: 1rem }
+.review-message { grid-column: 2; align-self: center }
+.review-message h3 { margin-bottom: .65rem }
+.review-message svg { color: var(--positive); width: 3.2rem; height: 3.2rem; margin-bottom: 1.2rem }
+.result-actions { grid-area: 3 / 1 / 4 / 3; gap: 1.45rem; padding-top: 1rem }

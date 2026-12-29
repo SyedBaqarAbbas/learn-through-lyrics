@@ -1,21 +1,27 @@
-<ol class="steps">
-  <li>
-    <h2>Find a song you already know</h2>
-    <p><a href="{{app}}">Open the app</a> and choose <strong>Search music</strong>. Enter a title or artist. Start with <strong>Songs</strong> for a studio recording, or choose <strong>Videos</strong> if you want to follow the music video.</p>
-  </li>
-  <li>
-    <h2>Choose the version you sing along to</h2>
-    <p>Select a recording. When the app finds synced lyrics, your lesson opens automatically. You don’t need to upload a file.</p>
-    <details>
-      <summary>No matching lyrics?</summary>
-      <p>Try another recording or choose <strong>Import subtitles for this video</strong>. For an interview or a scene, choose <strong>Paste link</strong> on Home, enter the YouTube URL and select <strong>Upload subtitles</strong>.</p>
-      <p>Choose the target language and add a matching CSV, SRT or VTT file (up to 5 MB). For CSV, use <strong>Start</strong>, <strong>Duration</strong> and <strong>Text</strong> with times in seconds.</p>
-      <p>Want to practice right away? <a href="{{app}}#starter">Try the English starter</a> without a file.</p>
-    </details>
-  </li>
-  <li>
-    <h2>Check the first line in Watch</h2>
-    <p>Press play. The highlighted line should match the voice. If a music video has an extra intro, try the studio version or use <strong>Import Subtitles</strong> to add a file timed for that video.</p>
-    <p>Once the timing feels right, <a href="listen.html">pick one line to practice</a>. The lesson stays in this browser for next time.</p>
-  </li>
-</ol>
+<div class="example">
+  <img src="art/start.webp" width="960" height="540" alt="">
+  <p>Start with a chorus you can already hum. You’ll hear where the words should land.</p>
+  <a href="{{app}}">Find a song in the app {{external}}</a>
+</div>
+
+<div class="steps">
+  <h2>Search by title or artist</h2>
+  <p>Choose <strong>Search music</strong> in the web app. Try <strong>Songs</strong> for a studio recording or <strong>Videos</strong> for the music video.</p>
+  <h2>Listen to the first line</h2>
+  <p>Pick a recording. If synced lyrics match, the lesson opens automatically. Press play in <strong>Watch</strong>. Do the words light up as you hear them?</p>
+  <details>
+    <summary>Lyrics missing or out of time?</summary>
+    <p>Music search is experimental. Try another recording, especially if the video has an extra intro. If a match fails, choose <strong>Import subtitles for this video</strong>. In an open lesson, use <strong>Import Subtitles</strong>.</p>
+  </details>
+  <details id="subtitles">
+    <summary>Have a link and your own subtitles?</summary>
+    <p>On Home, choose <strong>Paste link</strong>, enter a YouTube URL and select <strong>Upload subtitles</strong>. Choose the target language and add a matching CSV, SRT or VTT file up to 5 MB.</p>
+    <p>For CSV, give each line a start time and duration in seconds. Put quotes around lines with commas.</p>
+    <pre>{{csv}}</pre>
+    <a href="example.csv" download>Download CSV template</a>
+  </details>
+  <details>
+    <summary>Prefer the previous web layout?</summary>
+    <p>Choose <strong>Legacy</strong> in the app header. Choose <strong>Modern</strong> to switch back. Your lesson keeps playing, and your browser remembers the layout.</p>
+  </details>
+</div>

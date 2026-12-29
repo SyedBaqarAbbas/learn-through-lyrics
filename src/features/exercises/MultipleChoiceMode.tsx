@@ -170,7 +170,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = (props) => 
       </div>
 
       {/* Question Sentence Card */}
-      <div className="p-4 sm:p-5 bg-slate-900/90 border border-slate-800 rounded-3xl shadow-2xl flex flex-col items-center justify-center text-center gap-3">
+      <div className="question p-4 sm:p-5 bg-slate-900/90 border border-slate-800 rounded-3xl shadow-2xl flex flex-col items-center justify-center text-center gap-3">
         <div className="flex flex-wrap items-center justify-between w-full text-xs text-slate-400 pb-2 border-b border-slate-800/80 gap-2">
           <span className="flex items-center gap-2">
             <span className={`px-2.5 py-0.5 rounded-lg font-bold text-xs capitalize border ${
@@ -196,7 +196,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = (props) => 
         </div>
 
         {/* Masked Sentence with Progressive Karaoke & Multi-Blank Rendering */}
-        <p className="whitespace-pre-wrap text-xl sm:text-2xl wrap-anywhere font-extrabold text-slate-100 leading-relaxed tracking-wide">
+        <p className="question-line whitespace-pre-wrap text-xl sm:text-2xl wrap-anywhere font-extrabold text-slate-100 leading-relaxed tracking-wide">
           {separators[0]}
           {displayedWords.map((word, idx) => {
             const isTarget = question.targetIndices.has(idx);
@@ -263,7 +263,7 @@ export const MultipleChoiceMode: React.FC<MultipleChoiceModeProps> = (props) => 
       </div>
 
       {/* Multiple Choice Options Grid */}
-      <div className="grid grid-cols-2 gap-2 sm:gap-3">
+      <div className="answers-grid grid grid-cols-2 gap-2 sm:gap-3">
         {!needsRecall && activeItem.options.map((option, index) => {
           const isDisabledOption = disabledOptions.has(index);
           // Match sentence casing for display only. Keep original words for review and scoring.

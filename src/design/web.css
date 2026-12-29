@@ -1,0 +1,177 @@
+@font-face {
+  font-family: 'Inter Web';
+  src: url('../tv/inter.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/* The original Tailwind utilities continue to render the Legacy interface.
+   Override their palette locally so shared controls and transient states agree. */
+[data-design="modern"] {
+  --canvas: #0b0b0d;
+  --paper: #fcfcfe;
+  --subtle: #b4b4bd;
+  --accent: #ffbf99;
+  --surface: #ffffff10;
+  --edge: #ffffff21;
+  --gutter: max(6vw, (100vw - 1360px) / 2);
+  --bar: 80px;
+  --color-slate-950: var(--canvas);
+  --color-slate-900: #1a1a1e;
+  --color-slate-800: #2b2b30;
+  --color-slate-700: #414146;
+  --color-slate-600: #97979e;
+  --color-slate-500: #a5a5ad;
+  --color-slate-400: var(--subtle);
+  --color-slate-300: #d2d2d8;
+  --color-slate-200: #e9e9eb;
+  --color-slate-100: var(--paper);
+  --color-indigo-950: #352b2a;
+  --color-indigo-900: #48342c;
+  --color-indigo-700: #f4c3aa;
+  --color-indigo-600: var(--paper);
+  --color-indigo-500: #ffb896;
+  --color-indigo-400: var(--accent);
+  --color-indigo-300: var(--accent);
+  --color-indigo-200: #ffdfce;
+  --color-purple-400: var(--paper);
+  --color-emerald-400: #b6f1d1;
+  --color-emerald-300: #b6f1d1;
+  --color-amber-300: #ffd89c;
+  --color-amber-400: #ffd89c;
+  --color-red-400: #ffb6ad;
+  --color-rose-400: #ffb6ad;
+  --color-rose-300: #ffb6ad;
+  --font-sans: 'Inter Web', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-weight-bold: 630;
+  --font-weight-extrabold: 680;
+  --font-weight-black: 700;
+  background: var(--canvas);
+  color: var(--paper);
+  font-family: var(--font-sans);
+  letter-spacing: -.014em;
+  color-scheme: dark;
+  isolation: isolate;
+  scrollbar-color: #ffffff38 transparent;
+}
+[data-design="modern"] ::selection { background: #ffc19e; color: #181313; }
+[data-design="modern"] :where(button:enabled, a, label:has(input[type=file])) {
+  cursor: pointer;
+  transition: background-color .18s, color .18s, transform .18s, opacity .18s;
+}
+[data-design="modern"] :is(button, a, select, input):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+[data-design="modern"] button:enabled:active { transform: scale(.975); }
+[data-design="modern"] :is(button.bg-indigo-600, button.bg-indigo-600\/90) {
+  background: var(--paper);
+  color: #121215;
+  box-shadow: none;
+  font-weight: 620;
+  border-radius: 999px;
+}
+[data-design="modern"] :is(button.bg-indigo-600, button.bg-indigo-600\/90):enabled:hover { background: #e8e8eb; }
+[data-design="modern"] .web-bar,
+[data-design="modern"] .web-main,
+[data-design="modern"] .web-footer {
+  width: 100%;
+  max-width: none;
+  padding-inline: var(--gutter);
+}
+[data-design="modern"] .web-bar {
+  min-height: var(--bar);
+  gap: 16px;
+  background: #0b0b0df2;
+  border: none;
+  box-shadow: none;
+  padding-block: 10px;
+}
+[data-design="modern"][data-view="home"] .web-bar {
+  position: relative;
+  background: transparent;
+  backdrop-filter: none;
+}
+[data-design="modern"] .web-brand {
+  letter-spacing: -.038em;
+  font-size: 19px;
+  font-weight: 660;
+}
+[data-design="modern"] .web-actions { gap: clamp(16px, 2vw, 36px); }
+[data-design="modern"] .web-actions :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: none;
+  box-shadow: none;
+  border: none;
+  padding: 9px 0;
+  color: #f5f5f7;
+  font-size: 14px;
+  font-weight: 540;
+  line-height: 1.25;
+}
+[data-design="modern"] .web-actions a svg { order: 1; }
+[data-design="modern"] .web-actions .design-switch {
+  padding: 9px 16px;
+  background: #ffffff20;
+  backdrop-filter: blur(16px);
+  border-radius: 999px;
+}
+[data-design="modern"] .web-actions :is(a, button):hover { color: var(--accent); }
+[data-design="modern"] .web-actions .design-switch:hover { color: white; background: #ffffff32; }
+[data-design="modern"] .web-main { padding-block: 24px 56px; }
+[data-design="modern"] .web-footer { border-color: var(--edge); font-size: 13px; padding-block: 18px; }
+[data-design="modern"] .web-footer > div { max-width: none; }
+[data-design="modern"] .web-footer label { color: #dddde1; }
+[data-design="modern"] :is(dialog, [role=dialog] > div) {
+  background: #1c1c20;
+  color: var(--paper);
+  padding: clamp(22px, 3vw, 36px);
+  border: 0;
+  border-radius: 24px;
+  max-height: 90dvh;
+  overflow-y: auto;
+  width: min(92vw, 540px);
+  box-shadow: 0 24px 90px #0007;
+}
+[data-design="modern"] [role=dialog], [data-design="modern"] dialog::backdrop {
+  background: #060609aa;
+  backdrop-filter: blur(18px);
+}
+[data-design="modern"] :is(dialog h2, [role=dialog] h3) { font-size: 1.4rem; letter-spacing: -.03em; }
+[data-design="modern"] [role=dialog] .border { border: none; }
+[data-design="modern"] [role=dialog] .text-xs { font-size: 14px; }
+[data-design="modern"] [role=dialog] button { border-radius: 30px; box-shadow: none; }
+[data-design="modern"] [role=dialog] button.bg-amber-600 { background: #ffb6ad; color: #211; }
+
+@media (max-width: 1080px) {
+  [data-design="modern"] { --gutter: 4vw; --bar: 68px; }
+  [data-design="modern"] .web-actions { gap: 12px; }
+  [data-design="modern"] .web-actions [aria-label] span { display: none; }
+  [data-design="modern"] .web-actions [aria-label] svg { width: 18px; height: 18px; }
+}
+@media (max-width: 680px) {
+  [data-design="modern"] { --bar: 62px; --gutter: 5vw; }
+  [data-design="modern"] .web-bar { gap: 8px; }
+  [data-design="modern"] .web-brand { gap: 8px; font-size: 15px; }
+  [data-design="modern"] .web-brand img { width: 23px; }
+  [data-design="modern"] .web-actions { gap: 10px; }
+  [data-design="modern"] .web-actions :is(a, button) { font-size: 12px; }
+  [data-design="modern"] .web-actions .design-switch { padding: 9px 12px; }
+  [data-design="modern"] .web-actions :is(a, .design-switch) svg { display: none; }
+  [data-design="modern"] .web-footer > div { flex-direction: column-reverse; gap: 10px; }
+  [data-design="modern"] .web-footer p { font-size: 11px; }
+}
+@media (max-width: 510px) {
+  [data-design="modern"] .web-brand span { display: none; }
+  [data-design="modern"] .web-brand img { width: 27px; }
+  [data-design="modern"] .web-actions { gap: clamp(10px, 3.4vw, 20px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-design="modern"] *, [data-design="modern"] *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

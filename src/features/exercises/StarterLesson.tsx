@@ -1,3 +1,4 @@
+import { Play } from 'lucide-react';
 import { StarterClue } from './StarterClue';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { starter } from '../../tv/starter';
@@ -42,7 +43,7 @@ function readResult(): Result | null {
   }
 }
 
-export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
+export function StarterLesson({ hasLessons, modern }: { hasLessons: boolean; modern?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [result, setResult] = useState(readResult);
   const [mode, setMode] = useState<Mode>(0);
@@ -156,11 +157,14 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
 
   return (
     <>
-      <button type="button" onClick={() => start(0)}
+      <button type="button" data-starter onClick={() => start(0)}
         className={`rounded-xl border border-indigo-500/60 bg-indigo-950/70 px-4 hover:bg-indigo-900 focus-visible:ring-2 focus-visible:ring-indigo-300 ${hasLessons ? 'py-1 text-sm' : 'py-3'}`}>
-        <span className="block font-bold text-indigo-200">Try a starter lesson{result && ' again'} · English</span>
-        <span className="block text-sm text-slate-300">
-          {result
+        <span className="starter-cta block font-bold text-indigo-200">
+          {modern && <Play size={16} fill="currentColor" aria-hidden="true" />}
+          Try a starter lesson{result && ' again'}{!modern && ' · English'}
+        </span>
+        <span className="starter-info block text-sm text-slate-300">
+          {modern && 'English · '}{result
             ? `Starter complete · ${result.missed.length} corrected · ${reviewCount}${result.missed.length && !pending ? ' · Reviewed' : ''}`
             : '2 questions · No audio or files needed'}
         </span>
@@ -177,7 +181,7 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
           {reviewLabel}
         </button>
       )}
-      <dialog ref={dialog} aria-labelledby="starter-title"
+      <dialog data-starter-dialog ref={dialog} aria-labelledby="starter-title"
         onClose={event => {
           if (!event.currentTarget.open) setConfirming(false);
         }}
@@ -195,7 +199,7 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
               <p className="text-sm text-indigo-200">Question {index + 1} of {questions.length} · {confirming
                 ? <strong className="text-emerald-300">{misses.length ? 'Corrected!' : 'Correct!'}</strong>
                 : 'Choose the missing word'}</p>
-              <p className="mt-3 text-lg font-semibold">{confirming ? question.originalText : question.maskedText}</p>
+              <p className="starter-line mt-3 text-lg font-semibold">{confirming ? question.originalText : question.maskedText}</p>
               {!confirming && misses.length > 0 && <p className="mt-2 text-amber-300">Try another word.</p>}
             </>
           ) : (

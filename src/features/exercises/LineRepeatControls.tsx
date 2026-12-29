@@ -36,7 +36,7 @@ export const LineRepeatControls: React.FC<LineRepeatControlsProps> = ({
   className = '',
 }) => {
   return (
-    <div className={`p-4 bg-slate-900/80 border border-slate-800 rounded-2xl shadow-lg flex flex-wrap items-center justify-between gap-3 text-sm ${className}`}>
+    <div className={`playback-options p-4 bg-slate-900/80 border border-slate-800 rounded-2xl shadow-lg flex flex-wrap items-center justify-between gap-3 text-sm ${className}`}>
       {/* Replay Modes */}
       {allowRepeat && (
         <div className="flex flex-wrap items-center gap-2">

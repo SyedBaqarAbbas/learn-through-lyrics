@@ -2,10 +2,14 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDownUp, BookOpen, Check, CircleCheck, ListChecks, Play, RotateCcw, Trophy, X } from 'lucide-react';
 import { lookupMeaning, normalizeTerm } from '../features/transcripts/glossary';
 import { quizResult } from '../features/exercises/quizResult';
+import type { VideoProject } from '../types/transcript';
+import { Artwork } from './Artwork';
+import { credits } from './home';
 import { starterMeaning } from './starter';
 import { pendingReviews, points, type ReviewTarget, type Round } from './round';
 
 interface Props {
+  project?: VideoProject;
   typing?: boolean;
   canReplay?: boolean;
   isStarter?: boolean;
@@ -19,7 +23,7 @@ interface Props {
   exit: () => void;
 }
 
-export function QuizSummary({ isStarter, typing, questions, round, canReplay = !round.textOnly, targets, replay, retry, focusIndex, restart, exit }: Props) {
+export function QuizSummary({ project, isStarter, typing, questions, round, canReplay = !round.textOnly, targets, replay, retry, focusIndex, restart, exit }: Props) {
   const { totalAttempts, correctAnswers, mistakes, drill } = round;
   const textOnly = round.textOnly || round.practicedSilently;
   const method = round.submissionMode ?? (typing ? 'typing' : 'multiple-choice');
@@ -68,19 +72,23 @@ export function QuizSummary({ isStarter, typing, questions, round, canReplay = !
 
   return <section className="summary">
     <div className="result">
-      <div>
-        <span className="eyebrow"><Trophy/> Lesson complete{assisted && " · Assisted"}{textOnly && ' · Text only'}</span>
-        <h2>{heading}</h2>
-        <p>{method === 'mixed' ? 'Mixed practice · Multiple Choice and Typing'
-          : method === 'typing' ? 'Typing practice' : 'Word recognition'}</p>
-        <p>{correctAnswers} of {totalAttempts} submissions correct</p>
+      <div className="record">
+        {project && <Artwork videoId={project.youtubeVideoId}/>}
+        <div>
+          {project && <h1 dir="auto">{credits(project).title}</h1>}
+          <p>{method === 'mixed' ? 'Mixed practice · Multiple Choice and Typing'
+            : method === 'typing' ? 'Typing practice' : 'Word recognition'}</p>
+        </div>
       </div>
+      <span className="eyebrow"><Trophy/> Lesson complete{assisted && " · Assisted"}{textOnly && ' · Text only'}</span>
+      <h2>{heading}</h2>
       <dl>
         <div><dt>Score</dt><dd>{points(round)}</dd></div>
         <div><dt>Submission accuracy</dt><dd>{accuracy}%</dd></div>
         <div><dt>Questions completed</dt><dd>{questions} / {questions}</dd></div>
         <div><dt>Wrong submissions</dt><dd>{wrongAnswers}</dd></div>
       </dl>
+      <p>{correctAnswers} of {totalAttempts} submissions correct</p>
     </div>
     <div className="review-title">
       {lookup && word ? <div className="review-meaning" role="status">
@@ -100,11 +108,9 @@ export function QuizSummary({ isStarter, typing, questions, round, canReplay = !
             <p dir="auto">{cueText}</p>
             {question && <small>Question {question}{revealed && ' · Answer revealed'}</small>}
           </div>
-          <div>
+          <div className="guesses">
             <span>{incorrectOptions.length} incorrect {incorrectOptions.length === 1 ? 'answer' : 'answers'}</span>
-            <div className="guesses">
-              {incorrectOptions.map(option => <s key={option}><X/><bdi>{option}</bdi></s>)}
-            </div>
+            {incorrectOptions.map(option => <s key={option}><X/><bdi>{option}</bdi></s>)}
           </div>
           {!canReplay ? <span/> : target ? <button aria-describedby={unavailableId} onClick={() => replay(target)}
             aria-label={'Replay phrase for ' + targetWord + (question ? ', question ' + question : '')}>

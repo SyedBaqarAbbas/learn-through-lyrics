@@ -3,7 +3,7 @@ import { getProgress } from '../features/persistence/db';
 import { homeLibrary } from '../features/persistence/home';
 import { parseCsv } from '../features/transcripts/subtitleParser';
 import type { VideoProject } from '../types/transcript';
-import { tvExercise } from './home';
+import { lineCount, tvExercise } from './home';
 import { newRound, points, questionIndex, restoreRounds, type TvProgress } from './round';
 
 vi.mock('../features/persistence/db', () => ({ getProgress: vi.fn() }));
@@ -53,4 +53,9 @@ it('prefers the last viewed attempt while both modes are unfinished', () => {
   const rounds = { 'multiple-choice': partial, typing: { ...newRound(), activeId: cues[0].id, draft: 'ham' } };
   expect(tvExercise(project, { ...saved, rounds })?.mode).toBe('multiple-choice');
   expect(tvExercise(project, { ...saved, rounds, mode: 'typing' })?.mode).toBe('typing');
+});
+
+it('labels a single imported line in both the transfer preview and shelf', () => {
+  expect(lineCount(1)).toBe('1 line');
+  expect(lineCount(2)).toBe('2 lines');
 });

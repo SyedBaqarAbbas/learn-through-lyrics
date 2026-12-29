@@ -1,0 +1,62 @@
+<article class="wrap television">
+  <section class="tour" aria-labelledby="tv-title">
+    <div>
+      <h1 id="tv-title">Learn on <br>Android TV.</h1>
+      <p>Start with <em>The Last Train</em>, a 22-second English lesson that plays offline. All you need is your remote.</p>
+      <a class="button" href="{{repo}}/blob/main/docs/android-tv.md#build-and-install-a-personal-apk">Build and install {{external}}</a>
+      <p class="small">Requires Android TV 8 or later and a computer for setup.</p>
+    </div>
+    <fieldset class="tour-stops">
+      <legend class="sr">Explore the TV screens</legend>
+      <label><input type="radio" name="screen" checked>Library</label>
+      <figure>
+        <img src="tv/library.jpg" width="1920" height="1080" alt="The Last Train in the TV library with Open lesson in focus.">
+        <figcaption>Choose <strong>Open lesson</strong>, then press OK on <strong>Play</strong>. Use Left and Right to move between lines.</figcaption>
+      </figure>
+      <label><input type="radio" name="screen">Karaoke</label>
+      <figure>
+        <img src="tv/karaoke.jpg" width="1920" height="1080" alt="Karaoke highlights the current word as the line plays.">
+        <figcaption>Follow the highlighted words aloud. Select <strong>Loop</strong> to repeat a line or <strong>1×</strong> to change speed.</figcaption>
+      </figure>
+      <label><input type="radio" name="screen">Quiz</label>
+      <figure>
+        <img src="tv/quiz.jpg" width="1920" height="1080" alt="A quiz with a blank in the sentence and four answers.">
+        <figcaption>Press OK to pick a word. For a harder test, try <strong>Type</strong> and choose <strong>Letters</strong> to spell it with your remote.</figcaption>
+      </figure>
+      <label><input type="radio" name="screen">Review</label>
+      <figure>
+        <img src="tv/review.jpg" width="1920" height="1080" alt="Results with the original lines and two words to revise.">
+        <figcaption>Select a missed word to <strong>Replay phrase</strong> or check its <strong>Meaning</strong>. Choose <strong>Retry</strong> for just the gaps.</figcaption>
+      </figure>
+    </fieldset>
+  </section>
+  <section class="answers" aria-labelledby="setup-title">
+    <h2 id="setup-title">Your next lesson</h2>
+    <div>
+      <details>
+        <summary>Find a song with your remote</summary>
+        <p>Press Up from <strong>Open lesson</strong> to reach <strong>Search music</strong>. Enter a title or artist and try <strong>Songs</strong>. Select <strong>Add to library</strong>. If the TV finds synced lyrics, choose <strong>Open lesson</strong>.</p>
+        <p>Search and YouTube playback need internet access. If there’s no match, try another version or send subtitles from your phone.</p>
+      </details>
+      <details id="transfer">
+        <summary>Send a lesson from your phone or computer</summary>
+        <ol>
+          <li>In your web lesson, choose <strong>Download Project</strong>. Connect both devices to the same trusted Wi-Fi network.</li>
+          <li>Choose <strong>Add lesson</strong> on TV. Scan the QR code or open the displayed address on your other device.</li>
+          <li>Choose the JSON backup or a subtitle file with its YouTube link (up to 1 MB). Select <strong>Send to TV</strong>.</li>
+          <li>Check the title on TV. Choose <strong>Save and resume</strong> for a compatible unfinished quiz, or start fresh.</li>
+        </ol>
+        <p>Transfers use unencrypted local HTTP. Progress on the TV stays separate from the web copy.</p>
+      </details>
+      <details>
+        <summary>Continue a quiz when playback fails</summary>
+        <p>Choose <strong>Retry</strong> first. When available, <strong>Text only</strong> keeps your quiz going without audio. In Watch or Karaoke, use <strong>Practice text</strong> to open Quiz.</p>
+      </details>
+      <a href="{{repo}}/blob/main/docs/android-tv.md">Full TV guide {{external}}</a>
+    </div>
+  </section>
+  <nav class="next" aria-label="Continue learning">
+    <a class="back" href="index.html#guides">{{chevron}} Practice guides</a>
+    <a class="button" href="start.html">Pick a song {{chevron}}</a>
+  </nav>
+</article>

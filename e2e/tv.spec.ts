@@ -16,17 +16,17 @@ test('opens, plays, moves between lines and returns with the remote', async ({ p
   await press(page, 'Enter');
   await expect(button('Pause')).toBeFocused();
   await expect(page.locator('.now')).toBeVisible();
-  await press(page, 'Enter', 'ArrowRight', 'ArrowRight');
+  await press(page, 'Enter', 'ArrowRight');
   await expect(button('Next line')).toBeFocused();
   await press(page, 'Enter');
   await expect(page.getByText('Line 2 of 6')).toBeVisible();
   await press(page, 'Escape');
   await expect(button('Open lesson')).toBeFocused();
-  await press(page, 'ArrowRight', 'Enter');
+  await press(page, 'ArrowUp', 'ArrowRight', 'Enter');
   await expect(page.getByRole('heading', { name: 'Add a lesson' })).toBeVisible();
   await press(page, 'Escape');
   await expect(button('Add lesson')).toBeFocused();
-  await press(page, 'ArrowLeft');
+  await press(page, 'ArrowDown');
   await expect(button('Open lesson')).toBeFocused();
   await press(page, 'Enter');
   await expect(page.getByText('Line 2 of 6')).toBeVisible();
@@ -77,7 +77,7 @@ test('accepts an incoming project, reopens it from storage and removes it', asyn
   const open = page.getByRole('button', { name: 'Open lesson', exact: true });
   await importLesson(page, 'Start,Duration,Text\n0,3,First line\n3,4,Second line');
   await expect(play).toBeFocused();
-  await press(page, 'ArrowRight', 'ArrowRight', 'Enter');
+  await press(page, 'ArrowRight', 'Enter');
   await expect(page.getByText('Line 2 of 2')).toBeVisible();
   await page.reload();
   const lesson = page.getByRole('button', { name: /^My video.*Example.csv/ });
@@ -92,7 +92,7 @@ test('accepts an incoming project, reopens it from storage and removes it', asyn
   await expect(open).toBeFocused();
   await press(page, 'ArrowDown');
   await expect(lesson).toBeFocused();
-  await press(page, 'ArrowRight');
+  await press(page, 'ArrowDown');
   await expect(page.getByRole('button', { name: 'Remove My video', exact: true })).toBeFocused();
   await press(page, 'Enter');
   await expect(page.getByRole('button', { name: 'Cancel' })).toBeFocused();
@@ -178,7 +178,9 @@ test('groups wrong guesses by word and scrolls the full review with the D-pad', 
     await expect(phrases.nth(i)).toBeFocused();
   }
   await expect(review.getByText('first guess')).toBeInViewport({ ratio: 1 });
-  await press(page, 'ArrowUp', 'ArrowLeft', 'ArrowLeft');
+  await press(page, 'ArrowUp');
+  await expect(page.getByRole('button', { name: 'Type', exact: true })).toBeFocused();
+  await press(page, 'ArrowLeft', 'ArrowLeft', 'ArrowLeft');
   await expect(page.getByRole('button', { name: 'Watch', exact: true })).toBeFocused();
   await press(page, 'Enter');
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeFocused();

@@ -28,7 +28,9 @@ npm run build:pages
 npm run preview
 ```
 
-Open the preview URL and check that it lands on `docs/`. Choose **Open app** to reach Vercel, then **Docs** to return to the public guides.
+Open the preview URL and choose **Try a line**. Answer “caught”, then follow the guides through slow playback and recall. **Open app** goes to Vercel. The **Docs** link there returns to the published site.
+
+Run `npx playwright install chromium` once, then `npm run test:pages`. This rebuilds the site and serves it at `/learn-through-lyrics/` for the [Pages browser tests](../tools/pages.spec.ts). They cover the listening sample, guide navigation, the Android TV tour, the CSV download, the old backup route and the starter redirect.
 
 The Pages build runs Vite in `pages` mode. [The packaging script](../tools/build-pages.mjs) keeps the old bundle accessible at `dist/app/backup.html`, renders [the guide templates](site/) into `dist/docs/` and writes redirects for the project root and `app/`. The `app` constant in that script sets the destination for all app links in the generated guides. Each build replaces `dist/`. Local development (`npm run dev`), the standard `npm run build` and Vercel still serve the app at the root.
 
@@ -56,9 +58,11 @@ VITE_MUSIC_API_URL=/api/music npm run build
 npm run preview
 ```
 
-GitHub Pages serves the static files only. Leave `VITE_MUSIC_API_URL` unset to hide the experiment. Saved projects, including imported lyrics, still work without the API.
+For a static host, leave `VITE_MUSIC_API_URL` unset to hide search. Manual imports and saved projects still work without the API. For search, set this variable to the public API base when you build the app.
 
 ### Connecting GitHub Pages to a separate API
+
+In this repository’s Pages build, the API setting only affects the copy at `app/backup.html`. The guides and the `app/` redirect still send learners to Vercel. To configure search there, use the [Vercel settings](#vercel).
 
 1. On a host with Node.js 24 or newer, check out this repository and run `npm ci --omit=dev`. The standalone server runs TypeScript directly. Keep the `server/` and `src/` directories available.
 2. Run `LTL_APP_ORIGIN=https://USERNAME.github.io npm run music-api`. Use the site's exact origin without a repository path or trailing slash. The server listens on `127.0.0.1:8787` by default. Set `PORT` to change the port.

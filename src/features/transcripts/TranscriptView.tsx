@@ -65,7 +65,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
   return (
     <div
       ref={listContainerRef}
-      className={`w-full overflow-y-auto space-y-2 p-2 pr-3 scroll-smooth ${className}`}
+      className={`line-list w-full overflow-y-auto space-y-2 p-2 pr-3 scroll-smooth ${className}`}
       style={{ maxHeight: 'calc(100vh - 240px)' }}
     >
       {cues.map((cue) => {
@@ -76,6 +76,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
         return (
           <div
             key={cue.id}
+            aria-current={isActive || undefined}
             ref={isActive ? activeCueRef : null}
             onClick={isExerciseMode ? undefined : () => onSeekToCue(cue)}
             className={`group relative flex items-start gap-3 p-3.5 rounded-xl border transition-all ${isExerciseMode ? '' : 'cursor-pointer'} select-none ${

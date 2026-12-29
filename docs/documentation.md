@@ -1,6 +1,6 @@
 # Learning Through Lyrics · Web user guide
 
-[Try a listening sample](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/) · [Open the app](https://learn-through-lyrics.vercel.app/) · [Set up Android TV](https://github.com/SyedBaqarAbbas/learn-through-lyrics/blob/main/docs/android-tv.md)
+[Try a listening sample](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/) · [Open the app](https://learn-through-lyrics.vercel.app/) · [Explore Android TV](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/tv.html)
 
 If you can sing the chorus but lose the words in the verse, start with the line that trips you up. Replay it slowly, try it without subtitles, then check what you heard.
 
@@ -9,6 +9,12 @@ If you can sing the chorus but lose the words in the verse, start with the line 
 - **Have a minute?** [Try the English starter](https://learn-through-lyrics.vercel.app/#starter). Choose the missing words in two sentences. You can ask for a clue after a wrong guess. The recap explains your corrections. No audio, account or files required.
 - **Have a song in mind?** [Bring a song you love](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/start.html). You can use an interview or a scene, too.
 - **Already have a lesson?** Choose **Continue** on Home to resume unfinished practice, or pick a recording under **Recent lessons**.
+
+## Switch layouts
+
+Choose **Legacy** in the [header](images/01_home_view.png) for the previous layout, or **Modern** to return. Switching keeps your place, even halfway through typing an answer. In Focus Mode, press Escape first.
+
+Your choice stays in this browser. If the browser blocks local storage, the app opens in Modern after a reload.
 
 ## Add a recording
 
@@ -21,7 +27,7 @@ If you can sing the chorus but lose the words in the verse, start with the line 
 
 ### CSV format reference
 
-Use a row for each line. Give the start time and duration in seconds. Put quotes around text that contains a comma.
+[Download the example CSV](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/example.csv) and replace the sample lines with your own. Use a row for each line. Give the start time and duration in seconds. Put quotes around text that contains a comma.
 
 ```csv
 Start,Duration,Text
@@ -35,31 +41,46 @@ Start,Duration,Text
 
 | Mode | What to do |
 | --- | --- |
-| **Watch** | Select a timestamp in the transcript. Try **0.75x** and **Repeat 3x**. Pause and select an underlined word to check its meaning. |
-| **Karaoke** | Follow the highlighted words aloud. Return to **1x** when you can keep up. Word timing is estimated from each line’s duration. |
-| **Multiple Choice** | Listen for the missing word and select an answer. Replay the line if needed. Choose **Next Line** when prompted. |
-| **Typing** | Type the original word and press Enter. If you use **Reveal Answer**, type the revealed word to continue. |
+| [**Watch**](images/04_workspace_watch_mode.png) | Select a timestamp in the transcript. Try **0.75x** and **Repeat 3x**. Pause and select an underlined word to check its meaning. |
+| [**Karaoke**](images/05_workspace_karaoke_mode.png) | Follow the highlighted words aloud. Return to **1x** when you can keep up. Word timing is estimated from each line’s duration. |
+| [**Multiple Choice**](images/06_workspace_multiple_choice.png) | Listen for the missing word and select an answer. Replay the line if needed. Choose **Next Line** when prompted. |
+| [**Typing**](images/07_workspace_typing_mode.png) | Type the original word and press Enter. If you use **Reveal Answer**, type the revealed word to continue. |
 
-**Focus Mode** hides the surrounding controls and transcript. Press Escape to return.
+[**Focus Mode**](images/09_focus_mode.png) hides the surrounding controls and transcript. Press Escape to return.
 
-Multiple Choice and Typing share your answers and score. Switch between them at any time. The difficulty selector tells you whether your change applies to the next question or the next round. Beginner hides 10% of words, Intermediate 25%, Advanced 50% and Expert 100%, with at least one blank per question.
+### Change difficulty or restart
+
+Multiple Choice and Typing share your answers and score on the web. Switch modes mid-question to try typing a word you just heard. The difficulty selector shows when a change takes effect. **Next question difficulty** keeps the current blanks in place. **Next round difficulty** applies when you play again.
+
+Beginner starts a fresh quiz with one blank, then hides 10% of words. Intermediate hides 25%, Advanced 50% and Expert 100%. Each question has at least one blank.
+
+Choose **Restart quiz** to start over. Confirming clears this attempt’s answers, mistakes and score. To keep the original attempt, choose **New attempt** under **Recent lessons** instead.
+
+### Understand your score
+
+You earn **10 points for completing a question**, whether it has one blank or several. Each wrong submission costs 2 points, down to zero. Submission accuracy counts each answer, including retries.
+
+In Typing, choose **Preview line · Unscored** before your first guess to see the whole line. This marks every blank in the line as assisted. The preview itself leaves your score unchanged. Choose **Back to Typing** and complete the line to earn the usual 10 points.
 
 ## Review missed words
 
 [Remember the tricky words](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/review.html) by practicing just the ones you missed.
 
 1. At the end of a quiz, find **Words to Revise**. Compare your guesses with the original line. Use **Replay phrase** when audio is available.
-2. Select **Type missed words** and fill each gap. The review keeps your original results intact. Submission accuracy counts retries, and the results show where you used help.
-3. For a fresh round that preserves your first attempt, go to **Recent lessons** and choose **New attempt**.
+2. Select **Type missed words** and fill each gap. The review keeps your original results intact and shows where you used help.
+3. If you stop partway through, choose **Continue** on Home to resume your latest unfinished practice.
 
 In the English starter, choose **Review missed words** for another try or **Continue English practice** for the next pair of questions.
 
 ## Saved projects
 
+[Move a lesson between devices](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/review.html#backup) or [send it to your TV](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/tv.html#transfer).
+
 Lessons and progress stay in the browser you used and are specific to that site. To move lessons previously saved on GitHub Pages, open `https://syedbaqarabbas.github.io/learn-through-lyrics/app/backup.html` in the original browser, download each project and restore it on Vercel. Before clearing site data or switching browsers, devices or sites, back up each lesson you want to keep.
 
 - **Download Project** saves a JSON file with the video link, subtitles and progress. It does not include the recording.
 - **Restore Backup** at the bottom of Home imports that file. If the lesson already exists, choose **Keep both** to preserve both attempts. **Replace local** permanently removes the current local progress.
+- To continue on [Android TV](https://github.com/SyedBaqarAbbas/learn-through-lyrics/blob/main/docs/android-tv.md#bring-a-lesson-from-a-phone-or-computer), choose **Add lesson** on the TV and send a JSON backup up to 1 MB. The TV offers **Save and resume** for compatible unfinished quizzes. The TV copy and browser copy keep separate progress.
 
 ## Keyboard shortcuts
 
@@ -81,6 +102,7 @@ Most playback shortcuts work outside text fields and menus. Use F2 to replay whi
 | Problem | What to try |
 | --- | --- |
 | The video won’t play | Choose **Retry**. If embedding is blocked, try a different recording. When offered, **Practice text** lets you keep going without audio. |
+| **No video** is disabled | The control is marked **Coming soon**. For practice without playback, try the [English starter](https://learn-through-lyrics.vercel.app/#starter). |
 | The CSV is rejected | Check the reported rows. Start times must be zero or later, durations must be positive, and lines must fit the recording. |
 | The lyrics drift out of sync | Look for an intro, a live version or a different edit. Use subtitles from the same recording. |
 | A word has no definition | The offline glossary covers only some words. Follow the dictionary link when available. |

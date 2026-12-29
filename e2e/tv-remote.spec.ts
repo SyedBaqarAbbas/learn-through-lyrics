@@ -14,7 +14,8 @@ test('wraps long answer labels and lets the D-pad read even taller choices', asy
   for (const width of [960, 1280, 1920]) {
     await page.setViewportSize({ width, height: width * 9 / 16 });
     await choice.focus();
-    await expect(choice).toBeInViewport({ ratio: 1 });
+    // Chromium can report 0.99999994 for a fully visible, fractionally scaled button.
+    await expect(choice).toBeInViewport({ ratio: 0.999999 });
     expect(await choice.evaluate(button => {
       const contents = document.createRange();
       contents.selectNodeContents(button);
@@ -25,13 +26,14 @@ test('wraps long answer labels and lets the D-pad read even taller choices', asy
   }
 
   // A choice taller than the panel should scroll before focus moves away.
-  const veryLong = answer.repeat(5);
+  const veryLong = answer.repeat(10);
   await openTvLesson(page, lesson(veryLong));
   await page.getByRole('button', { name: 'Quiz', exact: true }).click();
   await finishClip(page);
   const tall = page.getByRole('button', { name: veryLong, exact: true });
   await expect(tall).toBeEnabled();
   await tall.focus();
+  expect(await tall.evaluate(el => el.clientHeight > el.closest('.exercise')!.clientHeight)).toBe(true);
   const panel = page.locator('.exercise');
   await panel.evaluate(node => { node.scrollTop = 0; });
   await page.keyboard.press('ArrowDown');
@@ -64,6 +66,14 @@ test('Type keeps the prompt and answer together when the TV keyboard resizes the
     await expect(item).toBeInViewport({ ratio: 1 });
   }
 
+  const letters = page.getByRole('button', { name: 'Letters', exact: true });
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+  await expect(letters).toBeFocused();
+  await expect(letters).toHaveAccessibleDescription(/assisted.*earn points.*next question starts without Letters/i);
+  await expect(page.locator('#letters-help')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.letter-bank')).toHaveCount(0);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
+
   // Android handles Back while the keyboard is open, restoring the WebView height.
   await page.setViewportSize(tv);
   await expect(input).toBeFocused();
@@ -93,6 +103,9 @@ test('Type offers assisted remote spelling at 720p and labels the result', async
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await button('Type').click();
   await expect(page.getByPlaceholder('Missing word')).toBeFocused();
+  const guidance = page.getByText('With a remote, move right to Letters (assisted) and press OK.');
+  await expect(guidance).toBeVisible();
+  await expect(guidance).toBeInViewport({ ratio: 1 });
   const press = (key: string) => page.keyboard.press(key);
   for (const key of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'Enter']) await press(key);
   await expect(button('a')).toBeFocused();
@@ -173,6 +186,13 @@ test('Type keeps Letters on the next short line and during missed-word practice'
     } else {
       await miss();
     }
+    await expect(button('d')).toBeFocused();
+    await press('ArrowDown', 'ArrowDown');
+    const keep = button('Keep Letters on for later questions');
+    await expect(keep).toBeFocused();
+    await press('Enter');
+    await expect(keep).toHaveAttribute('aria-pressed', 'true');
+    await press('ArrowUp', 'ArrowLeft', 'ArrowUp');
     await expect(button('d')).toBeFocused();
     await press('ArrowLeft', 'Enter', 'ArrowLeft', 'Enter', 'ArrowLeft', 'Enter');
     await check('red');

@@ -6,33 +6,42 @@
   <meta name="color-scheme" content="dark">
   <title>{{title}} · Learning Through Lyrics</title>
   <meta name="description" content="{{description}}">
-  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="icon" href="art/mark.svg" type="image/svg+xml">
+  <link rel="preload" as="font" href="inter.woff2" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="site.css">
+  <script defer src="site.js"></script>
+  {{sampleScript}}
 </head>
-<body>
+<body class="{{page}}">
   <a class="skip" href="#main">Skip to content</a>
-  <header class="top">
-    <div class="wrap bar">
-      <a class="brand" href="./" aria-label="Learning Through Lyrics home">
-        <img src="mark.svg" alt="" width="36" height="36">
-        <span>Learning Through Lyrics</span>
-      </a>
-      <nav aria-label="Main">
-        <a href="./#guides">Guides</a>
-        <a href="./#faq">FAQ</a>
-        <a class="open" href="{{app}}">Open app <span aria-hidden="true">↗</span></a>
-      </nav>
-    </div>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <symbol id="chevron" viewBox="0 0 20 20"><path d="m7 4 6 6-6 6"/></symbol>
+    <symbol id="external" viewBox="0 0 20 20"><path d="M5 15 15 5M5 5h10v10"/></symbol>
+  </svg>
+  <header class="wrap bar">
+    <a class="brand" href="index.html" aria-label="Learning Through Lyrics home">
+      <img src="art/mark.svg" alt="" width="32" height="32">
+      Learning Through Lyrics
+    </a>
+    <button class="menu" aria-label="Menu" aria-expanded="false" aria-controls="links" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18M3 16h18"/></svg>
+    </button>
+    <nav aria-label="Main" id="links">
+      <a href="index.html#guides">Guides</a>
+      <a href="{{repo}}/blob/main/docs/android-tv.md">Android TV</a>
+      <a href="index.html#faq">FAQ</a>
+    </nav>
+    <a class="open" href="{{app}}">Open app {{external}}</a>
   </header>
-  <main class="wrap" id="main">
+  <main id="main">
     {{body}}
   </main>
   <footer class="wrap">
-    <p>Learning Through Lyrics · Free for personal, educational use</p>
+    <p>Free for personal, educational use</p>
     <nav aria-label="Resources">
-      <a href="https://github.com/SyedBaqarAbbas/learn-through-lyrics/blob/main/docs/documentation.md">Full user guide</a>
-      <a href="https://github.com/SyedBaqarAbbas/learn-through-lyrics/blob/main/docs/android-tv.md">Android TV</a>
-      <a href="https://github.com/SyedBaqarAbbas/learn-through-lyrics">GitHub ↗</a>
+      <a href="{{repo}}/blob/main/docs/documentation.md">Full user guide</a>
+      <a href="{{repo}}/blob/main/docs/android-tv.md">Android TV</a>
+      <a href="{{repo}}">GitHub {{external}}</a>
     </nav>
   </footer>
 </body>

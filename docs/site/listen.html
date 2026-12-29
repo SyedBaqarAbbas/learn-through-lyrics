@@ -1,16 +1,25 @@
-<ol class="steps">
-  <li>
-    <h2>Find the moment you lose the words</h2>
-    <p>Open a lesson from <strong>Recent lessons</strong> or <a href="start.html">add your own video</a>. In <strong>Watch</strong>, select the timestamp beside the line. Try <strong>0.75x</strong> speed and <strong>Repeat 3x</strong> to hear where one word ends and the next begins.</p>
-    <p>Pause and select an underlined word to check its meaning. If the offline glossary doesn’t have it, you may see a dictionary link.</p>
-  </li>
-  <li>
-    <h2>Sing it back at full speed</h2>
-    <p>Switch to <strong>Karaoke</strong> and follow the highlighted words aloud. Return to <strong>1x</strong>. In Watch, switch subtitles off and press <strong>Replay</strong>. Can you still hear the phrase?</p>
-  </li>
-  <li>
-    <h2>Check what you actually heard</h2>
-    <p>Choose <strong>Multiple Choice</strong> to pick the missing words. For a harder test, switch to <strong>Typing</strong> and enter the original wording. Both modes share your answers and score, so you can switch mid-quiz.</p>
-    <p>If you needed a hint or a second guess, the results will show it. <a href="review.html">Use those results to plan your next listen.</a></p>
-  </li>
-</ol>
+<div class="example">
+  <img src="art/listen.webp" width="960" height="540" alt="">
+  <div class="slow" hidden>
+    <div class="controls">
+      {{player}}
+      <button class="speed" aria-label="0.75× speed" aria-pressed="false">0.75×</button>
+    </div>
+    <p id="caption">We caught the last train to the sea.</p>
+    <button id="toggle" aria-controls="caption" aria-expanded="true">Hide words</button>
+  </div>
+  <noscript><p>Try saying “We caught the last train to the sea.” Can you hear the last sound of “caught”?</p></noscript>
+</div>
+
+<div class="steps">
+  <h2>Isolate the tricky part</h2>
+  <p>In <strong>Watch</strong>, select the timestamp beside a line. Set the speed to <strong>0.75×</strong> and choose <strong>Repeat 3x</strong>. Listen for the end of each word.</p>
+  <h2>Sing it back</h2>
+  <p>Follow the highlights in <strong>Karaoke</strong>. Go back to <strong>1×</strong>, switch to <strong>Watch</strong> and turn subtitles off. Can you still sing the line?</p>
+  <h2>Check what you heard</h2>
+  <p>Pick the missing word in <strong>Multiple Choice</strong> or spell it in <strong>Typing</strong>. On the web, both share your answers and score.</p>
+  <details>
+    <summary>Need a hint or a replay?</summary>
+    <p>Pause and select an underlined word for a meaning or dictionary link when available. In Watch, press <kbd>C</kbd> for captions and <kbd>R</kbd> to replay. In Typing, use <kbd>F2</kbd> to listen again.</p>
+  </details>
+</div>

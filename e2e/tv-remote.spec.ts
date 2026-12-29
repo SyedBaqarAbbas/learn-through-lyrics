@@ -174,6 +174,13 @@ test('Type keeps Letters on the next short line and during missed-word practice'
       await miss();
     }
     await expect(button('d')).toBeFocused();
+    await press('ArrowDown', 'ArrowDown');
+    const keep = button('Keep Letters on for later questions');
+    await expect(keep).toBeFocused();
+    await press('Enter');
+    await expect(keep).toHaveAttribute('aria-pressed', 'true');
+    await press('ArrowUp', 'ArrowLeft', 'ArrowUp');
+    await expect(button('d')).toBeFocused();
     await press('ArrowLeft', 'Enter', 'ArrowLeft', 'Enter', 'ArrowLeft', 'Enter');
     await check('red');
     await expect(button('b')).toBeFocused();

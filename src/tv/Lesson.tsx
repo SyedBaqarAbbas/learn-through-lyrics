@@ -20,7 +20,7 @@ import {
 import type { ReviewTarget, Round, TvProgress } from './round';
 import { RestartDialog } from './RestartDialog';
 import { Media } from './Media';
-import { Quiz } from './Quiz';
+import { Quiz, type LetterBankMode } from './Quiz';
 import { tvQuestion } from './targets';
 import { QuizSummary } from './QuizSummary';
 
@@ -97,7 +97,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   const [repeat, setRepeat] = useState(false);
   const [loopIndex, setLoopIndex] = useState(0);
   const [advancePaused, setAdvancePaused] = useState(false);
-  const [typingBank, setTypingBank] = useState(false);
+  const [typingBank, setTypingBank] = useState<LetterBankMode>('closed');
   const [restartCount, setRestartCount] = useState(0);
   const [pending, setPending] = useState<DifficultyLevel | 'restart'>();
   const words = useRef<HTMLHeadingElement>(null);
@@ -198,11 +198,15 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
 
   useEffect(() => {
     if (!nextRound || pending || pickingAudio || (!quiet && (advancePaused || playerState === 'loading'))) return;
+    const advance = () => {
+      if (mode === 'typing') setTypingBank(bank => bank === 'current' ? 'closed' : bank);
+      updateRound(nextRound);
+    };
     if (!quiet && !finished) {
       // Let the recording carry the solved line through any instrumental gap.
       // Change only the question when the player reaches the next lyric.
       if (!continuous || !nextCue || playerState !== 'playing' || currentTimeMs < nextCue.startMs) return;
-      updateRound(nextRound);
+      advance();
       // A discontinuous player clock must never skip an entire unanswered line.
       if (currentTimeMs >= nextCue.endMs) start(nextCue);
       return;
@@ -215,11 +219,11 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
         resumeAfterClip();
         return;
       }
-      updateRound(nextRound);
+      advance();
       if (nextCue) start(nextCue, !quiet);
     }, 450);
     return () => clearTimeout(timer);
-  }, [nextRound, nextCue, pending, pickingAudio, quiet, finished, advancePaused, continuous, currentTimeMs,
+  }, [mode, nextRound, nextCue, pending, pickingAudio, quiet, finished, advancePaused, continuous, currentTimeMs,
     playerState, resumeAfterClip, updateRound, start]);
 
   function move(delta: number) {
@@ -293,7 +297,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
     // again from the summary still gives the recording a fresh attempt.
     if (pending === 'restart') next.textOnly = round.textOnly;
     // Reset local typing and hint state even when restarting on the same blank.
-    if (mode === 'typing') setTypingBank(false);
+    if (mode === 'typing') setTypingBank('closed');
     setRestartCount(count => count + 1);
     updateRound(next);
     setPending(undefined);
@@ -363,7 +367,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
         const next = beginDrill(round, targets.length);
         if (!next.drill) return;
         const resuming = round.drill && round.drill.index < targets.length;
-        if (mode === 'typing' && !resuming) setTypingBank(false);
+        if (mode === 'typing' && !resuming) setTypingBank('closed');
         updateRound(next);
         start(questions[targets[next.drill.index].questionIndex], !next.drill.textOnly);
       }}
@@ -404,7 +408,8 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
           onEdit={(draft, hinted) => updateRound(drill
             ? { ...round, drill: { ...drill, draft, hinted } }
             : { ...round, activeId: cue.id, draft, hinted })}
-          initialBank={mode === 'typing' && typingBank} onBankChange={mode === 'typing' ? setTypingBank : undefined}
+          bankMode={mode === 'typing' ? typingBank : undefined}
+          onBankChange={mode === 'typing' ? setTypingBank : undefined}
           onAssist={() => updateRound({ ...round, assisted: true })}
           onReveal={() => updateRound(revealAnswer(round))}
           onAnswer={answer => {

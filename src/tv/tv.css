@@ -100,6 +100,7 @@ progress::-webkit-progress-value { background: var(--mint) }
 .choices .wrong { opacity: 1; background: #6e304a; color: #ffc4c4; text-decoration: line-through }
 input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
 .exercise form button { padding-inline: .6em }
+#letters-help { display: block; grid-column: 1 / -1; margin-top: .5vw }
 .letter-bank { grid-column: 1 / -1; margin-top: .6vw }
 .letter-bank b { color: white }
 .letter-bank button { flex: 1; padding-inline: .25em; min-width: 0 }
@@ -126,6 +127,7 @@ input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
 
 /* Android shortens the WebView while the TV keyboard is open. */
 @media (min-aspect-ratio: 2/1) {
+  form:not(:has([aria-describedby="letters-help"]:focus)) + #letters-help,
   :is(.typing, .stage:has(form)) .scoring-rule,
   :is(.typing, .stage:has(form)) + footer .timeline { display: none }
   :is(.typing, .stage:has(form)) .screen { width: auto; height: 100%; max-height: 24vw }

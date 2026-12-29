@@ -270,6 +270,41 @@ it('resumes letters and Hint after Back without resubmitting the draft', () => {
   next.unmount();
 });
 
+it('explains Letters before use and keeps assisted points after Back without exposing the next answer', async () => {
+  const first = open('colors');
+  const saved = latest();
+  first.unmount();
+  saved.rounds!.typing.textOnly = true;
+  const view = open('colors', saved);
+  fireEvent.click(button('Type'));
+  const letters = button('Letters');
+  letters.focus();
+  expect(letters).toHaveAccessibleDescription(/assisted.*earn points.*next question starts without letters/i);
+  expect(screen.getByText(/revealing letters/i)).toBeVisible();
+  press('ArrowLeft');
+  expect(button('Hint')).toHaveFocus();
+  expect(view.container.querySelector('.letter-bank')).toBeNull();
+  expect(latest().rounds!.typing.assisted).toBeFalsy();
+
+  fireEvent.click(letters);
+  expect(button('d')).toHaveFocus();
+  expect(latest().rounds!.typing.assisted).toBe(true);
+  fireEvent.click(button('r'));
+  act(() => press('Escape'));
+  expect(screen.getByRole('textbox')).toHaveFocus();
+  expect(screen.getByRole('textbox')).toHaveValue('r');
+  expect(latest().rounds!.typing.assisted).toBe(true);
+  fireEvent.click(button('Letters'));
+  expect(button('Keep Letters on for later questions')).toHaveAttribute('aria-pressed', 'false');
+  for (const letter of 'ed') fireEvent.click(button(letter));
+  fireEvent.click(button('Check'));
+  await screen.findByText(/Question 2\/2/);
+  expect(screen.getByRole('textbox')).toHaveFocus();
+  expect(view.container.querySelector('.letter-bank')).toBeNull();
+  expect(latest().rounds!.typing).toMatchObject({ assisted: true, score: 10, totalAttempts: 1 });
+  view.unmount();
+});
+
 it('keeps Letters across Type questions and missed words while clearing each draft and hint', async () => {
   const first = open('colors');
   const saved = latest();
@@ -282,6 +317,8 @@ it('keeps Letters across Type questions and missed words while clearing each dra
     if (retry) fireEvent.click(button('Retry 2 missed words'));
     fireEvent.click(button('Hint'));
     fireEvent.click(button('Letters'));
+    fireEvent.click(button('Keep Letters on for later questions'));
+    expect(button('Keep Letters on for later questions')).toHaveAttribute('aria-pressed', 'true');
     for (const word of ['red', 'blue']) {
       const key = await screen.findByRole('button', { name: word === 'red' ? 'd' : 'b' });
       expect(key).toHaveFocus();

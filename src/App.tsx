@@ -843,7 +843,7 @@ export function App() {
       <header inert={isFocusMode || showRestartModal} className="web-bar sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-slate-800/80 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-xl">
         <button
           type="button"
-          aria-label="Home"
+          aria-label={modern && view === 'home' ? `${PRODUCT_FULL_NAME} Home` : 'Home'}
           onClick={() => setView('home')}
           className="web-brand flex items-center gap-2 sm:gap-3 cursor-pointer group shrink-0 rounded-xl text-left focus-visible:outline-indigo-400"
         >
@@ -942,7 +942,7 @@ export function App() {
               </button>
             )}
             <div className={`home-tools text-center ${hasLessons ? "space-y-2" : "space-y-3"} sm:space-y-4 max-w-3xl mx-auto`}>
-              <div className={modern ? 'starter-block' : 'contents'}>
+              <div className={modern ? 'starter-block' : `contents ${hasLessons ? 'space-y-2' : 'space-y-3'} sm:space-y-4`}>
                 {modern ? (
                   <h1>{resume ? 'Your lessons' : 'A trip to the sea'}</h1>
                 ) : (
@@ -1066,6 +1066,7 @@ export function App() {
                       changeMode(m);
                     }}
                     data-mode={m}
+                    title={modern && (m === 'typing' || m === 'multiple-choice') ? 'Multiple Choice and Typing share progress and score' : undefined}
                     aria-pressed={mode === m}
                     className={`scroll-mt-24 max-sm:px-1 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-300 ${
                       mode === m

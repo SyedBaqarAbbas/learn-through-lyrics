@@ -357,6 +357,13 @@
   overflow: visible;
   & > .blur-3xl, & .animate-bounce, & .inline-flex:has(.animate-bounce) { display: none; }
   & h2 { background: none; color: var(--paper); font-weight: 640; font-size: clamp(28px, 3vw, 50px); }
+  & h2:focus-visible {
+    width: fit-content;
+    margin-inline: auto;
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+    border-radius: 6px;
+  }
   & .uppercase { text-transform: none; letter-spacing: normal; padding: 0; background: none; border: none; color: var(--subtle); }
   & .font-mono { font-family: inherit; font-variant-numeric: tabular-nums; }
   & .score-metrics {

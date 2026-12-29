@@ -1,3 +1,8 @@
+import './design/web.css';
+import fontLicense from '../android/app/src/main/assets/Inter-LICENSE.txt?url';
+import mark from '../docs/site/art/mark.svg';
+import { PanelsTopLeft } from 'lucide-react';
+import { useWebDesign } from './design/useWebDesign';
 import { LineSeek } from './features/video/lineSeek';
 import { Activity, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { PRODUCT_NAME, PRODUCT_FULL_NAME } from './config/branding';
@@ -59,6 +64,8 @@ function playerDurationMs(player: VideoPlayerAdapter | null) {
 }
 
 export function App() {
+  const { design, changeDesign } = useWebDesign();
+  const modern = design === 'modern';
   const [practiceWithoutAudio, setPracticeWithoutAudio] = useState(false);
   const [noVideo, setNoVideo] = useState(false);
   const [playerError, setPlayerError] = useState<string | null>(null);
@@ -828,31 +835,41 @@ export function App() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
+    <div data-design={design} data-view={view} className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
+      <link rel="license" href={fontLicense} />
       {/* App Header */}
-      <header inert={isFocusMode || showRestartModal} className="sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-slate-800/80 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-xl">
+      <header inert={isFocusMode || showRestartModal} className="web-bar sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-slate-800/80 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-xl">
         <button
           type="button"
           aria-label="Home"
           onClick={() => setView('home')}
-          className="flex items-center gap-2 sm:gap-3 cursor-pointer group shrink-0 rounded-xl text-left focus-visible:outline-indigo-400"
+          className="web-brand flex items-center gap-2 sm:gap-3 cursor-pointer group shrink-0 rounded-xl text-left focus-visible:outline-indigo-400"
         >
-          <span className="p-2 bg-gradient-to-tr from-indigo-600 to-purple-600 rounded-xl text-white shadow-lg shadow-indigo-600/30 group-hover:scale-105 transition">
-            <YoutubeIcon className="w-5 h-5" />
-          </span>
-          <span>
-            <span className="flex items-center gap-2">
-              <span className={`text-xl font-extrabold tracking-tight text-white ${view === 'home' ? '' : 'hidden sm:block'}`}>{PRODUCT_NAME}</span>
-              {view !== 'home' && (
-                <span className="text-sm font-semibold text-indigo-200 group-hover:underline">Home</span>
-              )}
-            </span>
-            <span className="text-[11px] text-slate-400 hidden sm:block">{PRODUCT_FULL_NAME}</span>
-          </span>
+          {modern ? (
+            <>
+              <img src={mark} width={30} height={30} alt="" />
+              <span>{view === 'home' ? PRODUCT_FULL_NAME : 'Home'}</span>
+            </>
+          ) : (
+            <>
+              <span className="p-2 bg-gradient-to-tr from-indigo-600 to-purple-600 rounded-xl text-white shadow-lg shadow-indigo-600/30 group-hover:scale-105 transition">
+                <YoutubeIcon className="w-5 h-5" />
+              </span>
+              <span>
+                <span className="flex items-center gap-2">
+                  <span className={`text-xl font-extrabold tracking-tight text-white ${view === 'home' ? '' : 'hidden sm:block'}`}>{PRODUCT_NAME}</span>
+                  {view !== 'home' && (
+                    <span className="text-sm font-semibold text-indigo-200 group-hover:underline">Home</span>
+                  )}
+                </span>
+                <span className="text-[11px] text-slate-400 hidden sm:block">{PRODUCT_FULL_NAME}</span>
+              </span>
+            </>
+          )}
         </button>
 
         {/* Action Controls & Navigation */}
-        <div className="flex flex-wrap justify-end items-center gap-1.5 lg:gap-3">
+        <div className="web-actions flex flex-wrap justify-end items-center gap-1.5 lg:gap-3">
           <a
             href={import.meta.env.MODE === 'pages' ? '../docs/' : 'https://syedbaqarabbas.github.io/learn-through-lyrics/docs/'}
             target="_blank"
@@ -867,6 +884,12 @@ export function App() {
             className="text-xs text-slate-300 hover:text-white px-2.5 py-1 rounded-xl border border-slate-700 transition cursor-pointer font-medium"
           >
             Legal Notice
+          </button>
+          <button type="button" className="design-switch text-xs text-slate-300 hover:text-white px-2.5 py-1 rounded-xl border border-slate-700 cursor-pointer font-medium"
+            title={modern ? 'Switch to the legacy design' : 'Switch to the modern design'}
+            onClick={() => changeDesign(modern ? 'legacy' : 'modern')}>
+            {modern && <PanelsTopLeft aria-hidden="true" size={16} />}
+            {modern ? 'Legacy' : 'Modern'}
           </button>
 
           {view === 'workspace' && project && (
@@ -896,7 +919,7 @@ export function App() {
       </header>
 
       {/* Main Content Area */}
-      <main inert={showRestartModal} className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+      <main inert={showRestartModal} className="web-main flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
         {/* Keep the search form and results ready for Cancel and browser Back. */}
         <Activity mode={view === 'home' ? 'visible' : 'hidden'}>
           <div className="space-y-6 sm:space-y-8 py-1 sm:py-6">
@@ -1239,7 +1262,7 @@ export function App() {
       )}
 
       {/* Global Footer */}
-      <footer inert={isFocusMode || showRestartModal} className="border-t border-slate-800 px-4 py-5 text-xs text-slate-400">
+      <footer inert={isFocusMode || showRestartModal} className="web-footer border-t border-slate-800 px-4 py-5 text-xs text-slate-400">
         <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-center sm:justify-between gap-3">
           <p className="text-center">For non-commercial learning only. Please respect copyright.</p>
           <div className="flex flex-wrap items-center justify-center gap-2">
@@ -1256,6 +1279,7 @@ export function App() {
                 onClick={async () => {
                   if (confirm('Clear all lessons, progress and settings saved in this browser?')) {
                     await clearAllLocalData();
+                    changeDesign('modern');
                     setProject(null);
                     setView('home');
                     refreshProjects();

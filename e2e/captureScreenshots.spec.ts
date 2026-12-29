@@ -24,7 +24,7 @@ test.describe('Documentation Screenshots', () => {
 
     // ─── 1. HOME VIEW (empty state) ───
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: /Master Any Language/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Find a song' })).toBeVisible();
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, '01_home_view.png'),
       fullPage: false,

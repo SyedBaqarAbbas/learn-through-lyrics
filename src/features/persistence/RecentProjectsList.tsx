@@ -29,7 +29,7 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
   }
 
   return (
-    <div className={`w-full max-w-4xl mx-auto space-y-4 ${className}`}>
+    <div className={`recent-lessons w-full max-w-4xl mx-auto space-y-4 ${className}`}>
       <h3 className="text-lg font-bold text-slate-100 flex items-center gap-2 px-1">
         <YoutubeIcon className="w-5 h-5 text-indigo-400" />
         <span>Recent lessons</span>
@@ -47,10 +47,10 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
           return (
             <div
               key={proj.id}
-              className="group relative flex gap-3 p-3 sm:gap-4 sm:p-4 bg-slate-900/80 hover:bg-slate-800/90 border border-slate-800 hover:border-indigo-500/50 rounded-2xl transition-all shadow-xl cursor-pointer"
+              className="recent-lesson group relative flex gap-3 p-3 sm:gap-4 sm:p-4 bg-slate-900/80 hover:bg-slate-800/90 border border-slate-800 hover:border-indigo-500/50 rounded-2xl transition-all shadow-xl cursor-pointer"
             >
               {/* Thumbnail */}
-              <div className="relative w-24 sm:w-32 h-20 bg-slate-950 rounded-xl overflow-hidden shrink-0 border border-slate-800">
+              <div className="recent-art relative w-24 sm:w-32 h-20 bg-slate-950 rounded-xl overflow-hidden shrink-0 border border-slate-800">
                 <img
                   src={thumbUrl}
                   alt="YouTube thumbnail"
@@ -68,7 +68,7 @@ export const RecentProjectsList: React.FC<RecentProjectsListProps> = ({
               </div>
 
               {/* Info */}
-              <div className="flex-1 flex flex-col justify-between min-w-0">
+              <div className="recent-info flex-1 flex flex-col justify-between min-w-0">
                 <div>
                   <h4 className="text-sm font-bold text-slate-100 group-hover:text-indigo-300 transition">
                     <button

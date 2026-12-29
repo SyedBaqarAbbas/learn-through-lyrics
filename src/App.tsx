@@ -1,7 +1,8 @@
 import './design/web.css';
+import './design/home.css';
+import { PanelsTopLeft, Play } from 'lucide-react';
 import fontLicense from '../android/app/src/main/assets/Inter-LICENSE.txt?url';
 import mark from '../docs/site/art/mark.svg';
-import { PanelsTopLeft } from 'lucide-react';
 import { useWebDesign } from './design/useWebDesign';
 import { LineSeek } from './features/video/lineSeek';
 import { Activity, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useCallback, useMemo } from 'react';
@@ -922,22 +923,35 @@ export function App() {
       <main inert={showRestartModal} className="web-main flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
         {/* Keep the search form and results ready for Cancel and browser Back. */}
         <Activity mode={view === 'home' ? 'visible' : 'hidden'}>
-          <div className="space-y-6 sm:space-y-8 py-1 sm:py-6">
+          <div className="home-screen space-y-6 sm:space-y-8 py-1 sm:py-6" data-saved={hasLessons} data-resume={!!resume}>
             {resume && identity && (
               <button type="button" onClick={() => handleSelectRecentProject(resume)}
-                className="block w-full max-w-3xl mx-auto rounded-2xl border border-indigo-500/60 bg-indigo-950/70 p-4 text-left hover:bg-indigo-900 focus-visible:ring-2 focus-visible:ring-indigo-300">
-                <span className="block text-sm font-bold text-indigo-300">Continue</span>
-                <span className="block text-xl font-bold wrap-anywhere">{identity.title}</span>
+                className="resume-entry block w-full max-w-3xl mx-auto rounded-2xl border border-indigo-500/60 bg-indigo-950/70 p-4 text-left hover:bg-indigo-900 focus-visible:ring-2 focus-visible:ring-indigo-300">
+                {modern && (
+                  <>
+                    <img className="resume-glow" alt="" src={`https://img.youtube.com/vi/${resume.youtubeVideoId}/hqdefault.jpg`} />
+                    <img className="resume-art" alt="" src={`https://img.youtube.com/vi/${resume.youtubeVideoId}/hqdefault.jpg`}
+                      onError={event => { event.currentTarget.hidden = true; }} key={resume.youtubeVideoId} />
+                  </>
+                )}
+                <span className="resume-label block text-sm font-bold text-indigo-300">{modern && <Play size={15} fill="currentColor" aria-hidden="true" />}Continue</span>
+                <span className="resume-title block text-xl font-bold wrap-anywhere">{identity.title}</span>
                 <span className="block text-sm text-slate-300 wrap-anywhere">{[identity.language, library.attempts.get(resume.id), identity.detail].filter(Boolean).join(' · ')}</span>
                 <span className="block mt-2 font-semibold">{library.statuses.get(resume.id)?.text}</span>
               </button>
             )}
-            <div className={`text-center ${hasLessons ? "space-y-2" : "space-y-3"} sm:space-y-4 max-w-3xl mx-auto`}>
-              <h1 className={resume ? "sr-only" : `${hasLessons ? "max-sm:sr-only" : ""} text-[22px] sm:text-4xl text-balance font-black text-slate-100 tracking-tight leading-tight`}>
-                Master Any Language Through <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">Song Lyrics & Videos</span>
-              </h1>
-              {library && <StarterLesson hasLessons={hasLessons} />}
-              <ProjectStarter library={library} onResume={resumeProject} onImport={startImport} onCreate={openSearchResult} />
+            <div className={`home-tools text-center ${hasLessons ? "space-y-2" : "space-y-3"} sm:space-y-4 max-w-3xl mx-auto`}>
+              <div className={modern ? 'starter-block' : 'contents'}>
+                {modern ? (
+                  <h1>{resume ? 'Your lessons' : 'A trip to the sea'}</h1>
+                ) : (
+                  <h1 className={resume ? "sr-only" : `${hasLessons ? "max-sm:sr-only" : ""} text-[22px] sm:text-4xl text-balance font-black text-slate-100 tracking-tight leading-tight`}>
+                    Master Any Language Through <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">Song Lyrics & Videos</span>
+                  </h1>
+                )}
+                {library && <StarterLesson hasLessons={hasLessons} modern={modern} />}
+              </div>
+              <ProjectStarter modern={modern} library={library} onResume={resumeProject} onImport={startImport} onCreate={openSearchResult} />
 
             </div>
 

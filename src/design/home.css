@@ -192,18 +192,18 @@
   max-width: none;
   & h3 { font-size: clamp(23px, 2.1vw, 32px); padding: 0; letter-spacing: -.03em; }
   & h3 svg { display: none; }
-  & > div { grid-template-columns: repeat(auto-fill, minmax(min(100%, 285px), 1fr)); gap: 28px 22px; }
+  & > div { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 28px 22px; }
   & .recent-lesson {
-    flex-direction: column;
+    flex-direction: row;
     padding: 0;
     background: none;
     border: none;
     box-shadow: none;
-    gap: 13px;
-    & .recent-art { width: 100%; height: auto; aspect-ratio: 16/9; border-radius: 14px; border: none; background: #27272c url("../../docs/site/art/mark.svg") center / 28px no-repeat; }
+    gap: 18px;
+    & .recent-art { width: 30%; height: auto; align-self: start; aspect-ratio: 1.2; border-radius: 14px; border: none; background: #27272c url("../../docs/site/art/mark.svg") center / 28px no-repeat; }
     & .recent-art .bg-indigo-600 { color: var(--canvas); }
     & h4 { font-size: 17px; line-height: 1.3; }
-    & .recent-info > div:last-child { padding-top: 6px; margin-top: 4px; border: none; }
+    & .recent-info > div:last-child { padding-top: 6px; margin-top: 4px; flex-wrap: wrap; border: none; }
     & p > span { padding: 0; background: none; font-size: 13px; color: var(--subtle); border: none; }
     & button[title] { padding: 10px; }
   }
@@ -295,7 +295,7 @@
     }
     & .recent-lessons {
       margin-top: 25px;
-      & .recent-lesson { flex-direction: row; gap: 12px; }
+      & .recent-lesson { gap: 12px; }
       & .recent-art { width: 24%; aspect-ratio: 1; align-self: start; }
       & h4 { font-size: 16px; }
       & .recent-info > div:last-child { flex-wrap: wrap; gap: 3px; }
@@ -310,14 +310,5 @@
     & .search-results li > button { padding: 8px 0; gap: 10px; }
     & .search-results li > div { padding-block: 0; }
     & .recent-lessons { margin-top: 12px; }
-  }
-}
-
-@media (min-width: 561px) {
-  [data-design="modern"] .recent-lessons {
-    & > div { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
-    & .recent-lesson { flex-direction: row; gap: 18px; }
-    & .recent-art { width: 30%; aspect-ratio: 1.2; align-self: start; }
-    & .recent-info > div:last-child { flex-wrap: wrap; }
   }
 }

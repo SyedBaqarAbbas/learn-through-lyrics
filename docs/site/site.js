@@ -29,6 +29,7 @@ revealSection();
 const recall = document.querySelector('.recall');
 if (recall) {
   const word = recall.querySelector('input');
+  let mistakes = 0;
   const feedback = recall.querySelector('.feedback');
   recall.hidden = false;
   recall.addEventListener('submit', event => {
@@ -40,7 +41,8 @@ if (recall) {
       feedback.tabIndex = -1;
       feedback.focus({ preventScroll: true });
     } else {
-      feedback.textContent = 'Try the past tense of “catch”.';
+      mistakes++;
+      feedback.textContent = mistakes === 1 ? 'Try the past tense of “catch”.' : 'The word is “caught”. Type it to finish.';
       word.focus();
       word.select();
     }

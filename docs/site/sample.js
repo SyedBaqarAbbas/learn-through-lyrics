@@ -56,6 +56,8 @@ if (exercise) {
   const next = document.querySelector('#continue');
 
   start.hidden = false;
+  document.querySelector('#explore').hidden = true;
+  play.setAttribute('aria-describedby', 'question');
   start.onclick = () => {
     pitch.hidden = next.hidden = true;
     exercise.hidden = choices.hidden = false;

@@ -1,13 +1,15 @@
+import { credits } from './home';
 import { starter } from './starter';
 import { noVideoEnabled } from '../config/features';
 import { practiceLines, prepareQuizCues } from '../features/exercises/exerciseGenerator';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Pause, Play, Repeat1, ListRestart, RotateCcw, SkipBack, SkipForward, Minus, Gauge, VideoOff, Film } from 'lucide-react';
+import { ChevronLeft, AudioLines, Pause, Play, Repeat1, ListRestart, RotateCcw, SkipBack, SkipForward, Signal, VideoOff, Film } from 'lucide-react';
 import { useLearningStore, type DifficultyLevel, type LearningMode } from '../stores/useLearningStore';
 import { QUIZ_VERSION } from '../features/persistence/webProgress';
 import { saveProgress } from '../features/persistence/db';
 import type { SubtitleCue } from '../types/transcript';
-import { WordHighlighter } from '../features/transcripts/WordHighlighter';
+import { Atmosphere } from './Artwork';
+import { Lyrics } from './Lyrics';
 import { PlaybackBars } from '../features/video/PlaybackBars';
 import { VideoSourceButton } from '../features/video/VideoSourceButton';
 import { AudioPlayer } from '../features/video/AudioPlayer';
@@ -18,6 +20,7 @@ import {
   restoreRounds, revealAnswer, reviewTargets, selectDifficulty, submit, submitDrill,
 } from './round';
 import type { ReviewTarget, Round, TvProgress } from './round';
+import { SpeedPicker } from './SpeedPicker';
 import { RestartDialog } from './RestartDialog';
 import { Media } from './Media';
 import { Quiz, type LetterBankMode } from './Quiz';
@@ -100,7 +103,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   const [typingBank, setTypingBank] = useState<LetterBankMode>('closed');
   const [restartCount, setRestartCount] = useState(0);
   const [pending, setPending] = useState<DifficultyLevel | 'restart'>();
-  const words = useRef<HTMLHeadingElement>(null);
+  const stage = useRef<HTMLElement>(null);
   const playButton = useRef<HTMLButtonElement>(null);
   const resumeOnClose = useRef(false);
   const dialogTrigger = useRef<HTMLButtonElement | null>(null);
@@ -161,13 +164,27 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
     if (isPractice(mode)) setRounds(previous => ({ ...previous, [mode]: next }));
   }, [mode]);
 
+  // Let the lyrics take over only when the play button owns focus.
   useEffect(() => {
-    const line = words.current;
-    if (!line || line.scrollHeight <= line.clientHeight) return;
-    const word = line.querySelector('.now');
-    if (word) word.scrollIntoView({ block: 'nearest' });
-    else line.scrollTop = 0;
-  }, [currentTimeMs]);
+    const root = stage.current;
+    if (!root || practice || playerState !== 'playing') return;
+    let timer: number;
+    function wake() {
+      window.clearTimeout(timer);
+      root?.classList.remove('listening');
+      timer = window.setTimeout(() => {
+        if (document.activeElement === playButton.current) root?.classList.add('listening');
+      }, 4200);
+    }
+    wake();
+    const events = ['keydown', 'pointermove', 'pointerdown', 'focusin'];
+    events.forEach(name => window.addEventListener(name, wake));
+    return () => {
+      window.clearTimeout(timer);
+      root.classList.remove('listening');
+      events.forEach(name => window.removeEventListener(name, wake));
+    };
+  }, [practice, playerState]);
 
   useEffect(() => {
     if (!practice) playButton.current?.focus();
@@ -333,28 +350,32 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   const sourceNote = comingSoon ? 'No video · Coming soon'
     : !noVideo ? (audio.hasFile ? 'Use your recording from this session.' : 'Practice silently or use a local recording.')
     : audio.error || (audio.pending ? 'Checking recording…' : silent ? 'Choose a matching recording. It stays on this device.' : '');
-  const header = <header data-row>
-    <button onClick={exit}><ArrowLeft/> Library</button>
-    {canSwitch && <VideoSourceButton comingSoon={comingSoon} aria-describedby={noVideo ? undefined : 'source-note'}
-      disabled={audio.pending} onClick={toggleVideo}>
-      {noVideo ? <><Film/> Video</> : <><VideoOff/> No video</>}
-    </VideoSourceButton>}
-    {Object.entries(modes).map(([key, text]) => <button key={key} aria-pressed={mode === key}
-      aria-describedby={isPractice(key as LearningMode) ? 'attempt-preview' : undefined}
-      disabled={!lines.length && isPractice(key as LearningMode)}
-      onClick={() => changeMode(key as LearningMode)}>{text}</button>)}
-    <div className="lesson-title">
-      <h1>{project!.title}</h1>
-      <div id="attempt-preview" className="mode-note" data-practice={practice}>
-        <div className="attempts">{preview}</div>
-        <p>Quiz and Type save progress and levels separately.</p>
-      </div>
-    </div>
-  </header>;
+  const { title, artist, language } = credits(project!);
+  const starterLesson = project!.id === starter.id;
+  const header = <>
+    <Atmosphere videoId={project!.youtubeVideoId}/>
+    <header data-row>
+      <button className="back" onClick={exit}><ChevronLeft/> Library</button>
+      <nav aria-label="Lesson mode">
+        {Object.entries(modes).map(([key, text]) => <button key={key} aria-pressed={mode === key}
+          aria-describedby={isPractice(key as LearningMode) ? 'attempt-preview' : undefined}
+          disabled={!lines.length && isPractice(key as LearningMode)}
+          onClick={() => changeMode(key as LearningMode)}>{text}</button>)}
+        <div id="attempt-preview" className="mode-note" data-practice={practice && !summary}>
+          <div className="attempts">{preview}</div>
+          <p>Quiz and Type save progress and levels separately.</p>
+        </div>
+      </nav>
+      {canSwitch && <VideoSourceButton comingSoon={comingSoon} aria-describedby={noVideo ? undefined : 'source-note'}
+        disabled={audio.pending} onClick={toggleVideo}>
+        {noVideo ? <><Film/> Video</> : <><VideoOff/> No video</>}
+      </VideoSourceButton>}
+    </header>
+  </>;
 
   if (summary) return <main className="lesson">
     {header}
-    <QuizSummary typing={mode === 'typing'} canReplay={!quiet}
+    <QuizSummary project={project!} typing={mode === 'typing'} canReplay={!quiet}
       isStarter={project!.id === starter.id} questions={questions.length} round={round} exit={exit}
       targets={targets} focusIndex={replayFocus.current}
       replay={target => {
@@ -379,32 +400,52 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   // and explicit pauses actionable while the recording catches up.
   const preloaded = index === 0 && !review && (playerState === 'loading' || playerState === 'buffering');
   const end = duration || track.cues[track.cues.length - 1].endMs;
-  return <main className="lesson">
+  return <main className="lesson" ref={stage}>
     {header}
     {canSwitch && audio.picker}
     <div className={'stage ' + mode}>
-      <div className="screen">{textOnly
-        ? <div className="failure"><h2>Text only</h2><p>This round continues without audio.</p></div>
-        : noVideo ? <div className="local-audio">
-          {audio.file && <AudioPlayer file={audio.file} onReady={playback.ready} onStateChange={playback.state}
-            onError={() => { audio.fail(); playback.state('paused'); }}/>}
-          <span className="eyebrow"><PlaybackBars playing={!silent && playerState === 'playing'}/>
-            {silent ? 'Video off' : 'Audio only'}</span>
-          <p dir="auto">{audio.file?.name ?? 'Playback stopped. Practice in silence.'}</p>
-          <div data-row><button onClick={chooseAudio} aria-describedby={sourceNote ? 'source-note' : undefined}>
-            {silent ? 'Open audio file' : 'Change audio'}
-          </button></div>
-        </div>
-        : <Media onPracticeText={!practice && questions.length ? practiceWithoutAudio : undefined}
-          videoId={project!.youtubeVideoId} ready={playback.ready} state={playback.state}
-          onTextOnly={practice && !replay ? () => updateRound(drill
-            ? { ...round, drill: { ...drill, textOnly: true } }
-            : { ...round, textOnly: true }) : undefined}/>}</div>
+      <div className="track">
+        <div className={starterLesson ? 'screen square' : 'screen'}>{textOnly
+          ? <div className="failure"><h2>Text only</h2><p>This round continues without audio.</p></div>
+          : noVideo ? <div className="local-audio">
+            {audio.file && <AudioPlayer file={audio.file} onReady={playback.ready} onStateChange={playback.state}
+              onError={() => { audio.fail(); playback.state('paused'); }}/>}
+            <span className="eyebrow"><PlaybackBars playing={!silent && playerState === 'playing'}/>
+              {silent ? 'Video off' : 'Audio only'}</span>
+            <p dir="auto">{audio.file?.name ?? 'Playback stopped. Practice in silence.'}</p>
+            <div data-row><button onClick={chooseAudio} aria-describedby={sourceNote ? 'source-note' : undefined}>
+              {silent ? 'Open audio file' : 'Change audio'}
+            </button></div>
+          </div>
+          : <Media onPracticeText={!practice && questions.length ? practiceWithoutAudio : undefined}
+            videoId={project!.youtubeVideoId} ready={playback.ready} state={playback.state}
+            onTextOnly={practice && !replay ? () => updateRound(drill
+              ? { ...round, drill: { ...drill, textOnly: true } }
+              : { ...round, textOnly: true }) : undefined}/>}</div>
+        <h1><AudioLines/><bdi>{title}</bdi></h1>
+        <p>{starterLesson ? 'Starter lesson' : artist || language}</p>
+        {canSwitch && !comingSoon && sourceNote &&
+          <p id="source-note" role={noVideo && audio.error ? 'alert' : undefined}>{sourceNote}</p>}
+        {!textOnly && <div className="timeline">
+          <span>{clock(currentTimeMs)}</span>
+          <progress aria-label="Playback position" value={currentTimeMs} max={end}/>
+          <span>{clock(end)}</span>
+        </div>}
+      </div>
       {practice && !replay ?
         <Quiz key={mode + ':' + cue.id + ':' + currentLevel + ':' + drill?.index + ':' + restartCount} mode={mode}
           isStarter={project!.id === starter.id} index={index} cues={prompts} round={round} available={quiet || started || preloaded}
           preparedQuestion={firstQuestion} retryWord={review?.wordIndex} retryMistakeIndex={review?.mistakeIndex}
           dialogOpen={!!pending}
+          actions={review ? undefined : <div className="settings" data-row>
+            {mode === 'multiple-choice' && <button onClick={event => openDialog('restart', event.currentTarget)}>
+              <ListRestart/> Restart quiz
+            </button>}
+            <button className="level" onClick={event => changeDifficulty(event.currentTarget)}><Signal/>{currentLevel}</button>
+            {round.questionDifficulty && <p className="mode-note">
+              {modes[mode]} · {round.difficulty} starts next {lastQuestion ? 'round' : 'question'}
+            </p>}
+          </div>}
           onEdit={(draft, hinted) => updateRound(drill
             ? { ...round, drill: { ...drill, draft, hinted } }
             : { ...round, activeId: cue.id, draft, hinted })}
@@ -416,53 +457,29 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
             updateRound(drill ? submitDrill(round, answer)
               : submit(silent ? { ...round, practicedSilently: true } : round, questions, index, answer));
           }}/>
-      : <section className="lyrics">
-        <span className="eyebrow">{replay ? 'Replay phrase · Question ' + (index + 1)
-          : 'Line ' + (index + 1) + ' of ' + track.cues.length}</span>
-        <h2 ref={words} dir="auto" className={cue.text.length > 65 ? 'long' : ''}>
-          <WordHighlighter cue={cue} currentTimeMs={currentTimeMs} wordClassName="future"
-            activeWordClassName="now" spokenWordClassName="spoken"/>
-        </h2>
-        {!replay && <p dir="auto">{track.cues[index + 1]?.text}</p>}
-      </section>}
-    </div>
-    <footer>
-      {practice && !review && round.questionDifficulty && <p className="mode-note">
-        {modes[mode]} · {round.difficulty} starts next {lastQuestion ? 'round' : 'question'}
-      </p>}
-      {!textOnly && <div className="timeline">
-        {canSwitch && sourceNote && <p id="source-note" role={noVideo && audio.error ? 'alert' : undefined}>{sourceNote}</p>}
-        <span>{clock(currentTimeMs)}</span>
-        <progress aria-label="Playback position" value={currentTimeMs} max={end}/>
-        <span>{clock(end)}</span>
-      </div>}
-      <div className={mode === 'multiple-choice' ? 'controls quiz-controls' : 'controls'} data-row>
-        <button ref={playButton} disabled={unavailable} onClick={togglePlayback}>
-          {playing ? <Pause/> : <Play/>}{playing ? 'Pause' : 'Play'}</button>
-        <button aria-label="Previous line" disabled={(!silent && unavailable) || practice || index === 0} onClick={() => move(-1)}><SkipBack/></button>
-        {!quiet && <button disabled={unavailable} onClick={() => start(cue)}><RotateCcw/> Replay</button>}
-        <button aria-label="Next line" disabled={(!silent && unavailable) || practice || index === track.cues.length - 1} onClick={() => move(1)}><SkipForward/></button>
-        <button aria-label="Slower" disabled={unavailable || !playback.canSlow}
-          onClick={() => playback.changeSpeed(-1)}><Minus/></button>
-        <button disabled={unavailable} onClick={() => playback.changeSpeed(1)}><Gauge/> {speed}×</button>
-        {review ? <button autoFocus={!!replay} onClick={() => {
-          const next = nextRound ?? round;
-          if (drill && next.drill) updateRound({ ...next, drill: { ...next.drill, active: false } });
-          setReplay(undefined);
-        }}>Back to results</button>
-        : practice ? <>
-          {mode === 'multiple-choice' && <button onClick={event => openDialog('restart', event.currentTarget)}>
-            <ListRestart/> Restart quiz
-          </button>}
-          <button className="level" onClick={event => changeDifficulty(event.currentTarget)}>{currentLevel}</button>
-          <span>{round.assisted && !drill && "Assisted · "}{points(round)} pts</span>
-        </> : <button disabled={unavailable} aria-pressed={repeat} onClick={() => {
+      : <Lyrics cue={cue} cues={track.cues} index={index} language={track.languageCode}
+          time={currentTimeMs} replay={!!replay}/>}
+      <div className="transport" data-row>
+        {!quiet && <button aria-label="Replay" disabled={unavailable} onClick={() => start(cue)}><RotateCcw/></button>}
+        {!practice && <button aria-label="Previous line" disabled={(!silent && unavailable) || index === 0}
+          onClick={() => move(-1)}><SkipBack/></button>}
+        <button className="play" ref={playButton} aria-label={playing ? 'Pause' : 'Play'}
+          disabled={unavailable} onClick={togglePlayback}>{playing ? <Pause/> : <Play/>}</button>
+        {!practice && <button aria-label="Next line" disabled={(!silent && unavailable) || index === track.cues.length - 1}
+          onClick={() => move(1)}><SkipForward/></button>}
+        {!practice && <button aria-label="Loop" disabled={unavailable} aria-pressed={repeat} onClick={() => {
           setRepeat(!repeat);
           if (!repeat) { setLoopIndex(index); start(cue); }
           else playback.cancelSeek();
-        }}><Repeat1/> Loop</button>}
+        }}><Repeat1/></button>}
+        <SpeedPicker speed={speed} speeds={playback.speeds} select={playback.selectSpeed} disabled={unavailable}/>
+        {review && <button autoFocus={!!replay} onClick={() => {
+          const next = nextRound ?? round;
+          if (drill && next.drill) updateRound({ ...next, drill: { ...next.drill, active: false } });
+          setReplay(undefined);
+        }}>Back to results</button>}
       </div>
-    </footer>
+    </div>
     {pending && <RestartDialog level={pending === 'restart' ? round.difficulty : pending}
       mode={modes[mode]} last={lastQuestion}
       apply={pending === 'restart' ? undefined : () => {

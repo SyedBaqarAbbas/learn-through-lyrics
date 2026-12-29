@@ -28,7 +28,9 @@ npm run build:pages
 npm run preview
 ```
 
-Open the preview URL and check that it lands on `docs/`. Choose **Open app** to reach Vercel, then **Docs** to return to the public guides.
+Open the preview URL and choose **Try a line**. Answer “caught”, then follow the guides through slow playback and recall. **Open app** goes to Vercel. The **Docs** link there returns to the published site.
+
+Run `npx playwright install chromium` once, then `npm run test:pages`. This rebuilds the site and serves it at `/learn-through-lyrics/` for the [Pages browser tests](../tools/pages.spec.ts). They cover the listening sample, guide navigation, the Android TV tour, the CSV download, the old backup route and the starter redirect.
 
 The Pages build runs Vite in `pages` mode. [The packaging script](../tools/build-pages.mjs) keeps the old bundle accessible at `dist/app/backup.html`, renders [the guide templates](site/) into `dist/docs/` and writes redirects for the project root and `app/`. The `app` constant in that script sets the destination for all app links in the generated guides. Each build replaces `dist/`. Local development (`npm run dev`), the standard `npm run build` and Vercel still serve the app at the root.
 

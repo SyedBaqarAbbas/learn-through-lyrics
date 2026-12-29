@@ -61,8 +61,8 @@ test('offline quiz keeps scoring and answers in view through mistakes and clues'
 test('every blank is locked during playback, after a miss and at the automatic pause', async ({ page }) => {
   await quiz(page, lyrics);
   for (let i = 0; i < 3; i++) await level(page).click();
-  await expect(button(page, 'Next line')).toBeDisabled();
-  await expect(button(page, 'Previous line')).toBeDisabled();
+  await expect(button(page, 'Next line')).toHaveCount(0);
+  await expect(button(page, 'Previous line')).toHaveCount(0);
   await advanceRemote(page);
   await expect(question(page)).toHaveText('Question 1/2 · Blank 1/4');
   await button(page, 'beta').click();

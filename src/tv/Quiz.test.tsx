@@ -210,8 +210,16 @@ it('spells Train by remote in fewer than the reported 25 entry and 4 submission 
       if (!event.defaultPrevented) fireEvent.click(document.activeElement!);
     } else navigation++;
   }
-  expect(screen.getByRole('textbox')).toHaveFocus();
-  for (const key of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'Enter']) press(key);
+  const field = screen.getByRole('textbox');
+  expect(field).toHaveFocus();
+  const guidance = 'With a remote, move right to Letters (assisted) and press OK.';
+  expect(screen.getByText(guidance)).toBeVisible();
+  expect(field).toHaveAccessibleDescription(guidance);
+  expect(screen.queryByRole('button', { name: 'a' })).toBeNull();
+  for (let step = 0; step < 3; step++) press('ArrowRight');
+  expect(screen.getByRole('button', { name: 'Letters' })).toHaveFocus();
+  press('Enter');
+  expect(screen.queryByText(guidance)).toBeNull();
   expect(screen.getByText(/Assisted/)).toBeVisible();
   for (const moves of [['Left'], ['Left'], ['Right', 'Right'], ['Right'], ['Right']]) {
     for (const direction of moves) press('Arrow' + direction);
@@ -452,6 +460,7 @@ it('does not offer the whole single-character recall answer as a Letters button'
   render(<Quiz cues={lesson(['A'])} index={0} round={newRound()} mode="multiple-choice"
     available onAnswer={onAnswer} onReveal={vi.fn()} />);
   expect(screen.getByText('Letters')).toBeDisabled();
+  expect(screen.queryByText(/move right to Letters/)).toBeNull();
   const input = screen.getByRole('textbox');
   expect(input).toHaveFocus();
   fireEvent.keyDown(input, { key: '1' });

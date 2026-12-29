@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { retryOptions, type MultipleChoiceBlank } from '../features/exercises/exerciseGenerator';
 import { normalizeText } from '../features/transcripts/subtitleParser';
 import type { SubtitleCue } from '../types/transcript';
-import { revealStatus, type Answer, type PracticeMode, type Round } from './round';
+import { points, revealStatus, type Answer, type PracticeMode, type Round } from './round';
 import { tvQuestion, wordKey } from './targets';
 
 export type LetterBankMode = 'closed' | 'current' | 'continue';
@@ -19,6 +19,7 @@ interface QuizProps {
   retryMistakeIndex?: number;
   available: boolean;
   preparedQuestion?: MultipleChoiceBlank;
+  actions?: React.ReactNode;
   dialogOpen?: boolean;
   onEdit?: (draft: string, hinted: boolean) => void;
   bankMode?: LetterBankMode;
@@ -28,7 +29,7 @@ interface QuizProps {
   onAnswer: (answer: Answer) => void;
 }
 
-export function Quiz({ isStarter, index, cues, mode, round, retryWord, retryMistakeIndex, available, preparedQuestion, dialogOpen, onEdit, bankMode, onBankChange, onAssist, onReveal, onAnswer }: QuizProps) {
+export function Quiz({ actions, isStarter, index, cues, mode, round, retryWord, retryMistakeIndex, available, preparedQuestion, dialogOpen, onEdit, bankMode, onBankChange, onAssist, onReveal, onAnswer }: QuizProps) {
   const cue = cues[index];
   const { blank } = round;
   const drill = round.drill?.active ? round.drill : undefined;
@@ -115,9 +116,12 @@ export function Quiz({ isStarter, index, cues, mode, round, retryWord, retryMist
   const gapText = revealed ? item.targetWord : initial + '____';
   const guidance = typing && initial && !revealed && !solved
     ? <small id="word-guidance">Enter the whole {question.isPhrase ? 'phrase' : 'word'}, including “{initial}”.</small>
-    : null;
+    : typing && !disabled && canHint && !bank && !typed && !revealed
+      ? <small id="word-guidance">With a remote, move right to Letters (assisted) and press OK.</small>
+      : null;
   const starterQuiz = isStarter && !typing;
-  return <section className={starterQuiz ? 'exercise starter-quiz' : 'exercise'} ref={panel}>
+  return <section className="exercise controls" ref={panel}>
+    <span className="points">{round.assisted && !drill && "Assisted · "}{points(round)} pts</span>
     {drill ? <span className="eyebrow">Missed word {drill.index + 1} of {drill.total}</span>
     : <span className="eyebrow">Question {index + 1}/{cues.length}
       {' · Blank ' + (blank + 1) + '/' + question.items.length}</span>}
@@ -189,6 +193,7 @@ export function Quiz({ isStarter, index, cues, mode, round, retryWord, retryMist
     </small>}
     {starterQuiz && !disabled && rejected.length > 0 &&
       <StarterClue line={index} wordIndex={item.wordIndex} />}
+    {actions}
     {!drill && <small className="scoring-rule">{scoringRule}</small>}
   </section>;
 }

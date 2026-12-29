@@ -1,0 +1,161 @@
+.lesson { overflow: hidden; gap: 1.6rem; background: #252a36 }
+.atmosphere {
+  position: absolute; inset: 0; z-index: -1; overflow: hidden;
+  background: radial-gradient(ellipse at 35% 0, #995052, transparent 64%), #30435a;
+}
+.atmosphere canvas {
+  position: absolute; width: 120%; height: 116%; top: -8%; left: -10%;
+  opacity: .88; filter: saturate(1.25);
+}
+.atmosphere::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(125deg,#100d1644,#0b091349), linear-gradient(0deg,#06070db0,transparent 84%);
+}
+.lesson header { position: relative; justify-content: space-between; z-index: 1 }
+.lesson nav {
+  position: absolute; display: flex; left: 50%; transform: translateX(-50%);
+  background: #09091040; border-radius: 4rem; padding: .25rem;
+}
+.lesson nav button { min-width: 6.7rem; min-height: 2.9rem; font-size: 1.32rem }
+.lesson nav button[aria-pressed=false], .lesson .video-source-preview button { background: transparent }
+.lesson .video-source-preview, .lesson .video-source-preview button {
+  gap: .45rem; font-size: 1.16rem; font-weight: 470; opacity: 1; color: var(--muted); padding: 0;
+}
+.lesson .video-source-preview [role=tooltip] {
+  all: unset; color: var(--muted); font-size: 1.16rem; visibility: visible;
+}
+.mode-note { font-size: 1.1rem }
+#attempt-preview {
+  position: absolute; width: max-content; left: 50%; top: calc(100% + .65rem);
+  transform: translateX(-50%); text-align: center; display: none;
+}
+#attempt-preview[data-practice=true] { display: block }
+.attempts { display: none }
+.lesson nav button[aria-describedby]:focus ~ #attempt-preview {
+  display: block; background: #14141af2; border-radius: 1rem; padding: .92rem 1.3rem;
+}
+.lesson nav button[aria-describedby]:focus ~ #attempt-preview .attempts {
+  display: flex; justify-content: center; gap: 1.3rem; margin-bottom: .4rem;
+}
+.attempts p { color: white }
+.stage {
+  flex: 1; min-height: 0; display: grid; grid-template-columns: 34.5rem minmax(0,1fr);
+  grid-template-rows: minmax(0,1fr) auto; column-gap: 4.5rem; align-items: center;
+}
+.track { text-align: center; min-width: 0; align-self: end; padding-bottom: 1.1rem }
+.track h1 {
+  display: flex; justify-content: center; align-items: center; gap: .5rem; margin: 1.5rem 0 .25rem;
+  font-size: 1.85rem; font-weight: 620; letter-spacing: -.036em;
+}
+.track h1 svg { width: 1.35rem }
+.track bdi, .track p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.track p { font-size: 1.34rem }
+#source-note { font-size: 1.14rem; margin-top: .5rem; white-space: normal }
+.screen {
+  margin: auto; width: 100%; aspect-ratio: 16/9; overflow: hidden; background: #0c0e15;
+  border-radius: 1.3rem; box-shadow: 0 1rem 2.5rem #05060948;
+}
+.screen.square { width: 25.4rem; aspect-ratio: 1 }
+.coast { background: url('./train.webp') center / cover }
+.coast, .embed, .embed > div, .embed iframe, .failure, .local-audio { border: 0; width: 100%; height: 100% }
+.embed { position: relative }
+.embed p { position: absolute; inset: 0 }
+.embed p, .failure, .local-audio {
+  display: grid; place-content: center; justify-items: center; gap: 1rem; padding: 1.6rem;
+  background: #191b23;
+}
+.failure p, .embed p { white-space: normal }
+.timeline {
+  margin: 1.5rem auto 0; max-width: 31rem; color: var(--muted);
+  font-size: 1.2rem; font-variant-numeric: tabular-nums;
+}
+progress { flex: 1; border: 0; border-radius: 2rem; height: .27rem; overflow: hidden }
+progress::-webkit-progress-bar { background: #ffffff40 }
+progress::-webkit-progress-value { background: white; border-radius: 2rem }
+.transport { grid-column: 1; justify-content: center; gap: .65rem }
+.transport button { min-width: 3.6rem; min-height: 3.6rem; background: transparent; padding: .48rem; position: relative }
+.transport .play { width: 4.1rem; height: 4.1rem; font-size: 1.78rem; background: var(--panel) }
+.transport :is(.lucide-play,.lucide-pause,.lucide-skip-back,.lucide-skip-forward) { fill: currentColor }
+.transport button[aria-pressed=true]::after {
+  content: ''; position: absolute; bottom: .3rem; left: 50%; transform: translateX(-50%);
+  width: .32rem; height: .32rem; background: currentColor; border-radius: 50%;
+}
+.transport button[aria-label]:not(.play):focus::before {
+  content: attr(aria-label); position: absolute; bottom: -1.6rem; color: white; white-space: nowrap;
+  left: 50%; transform: translateX(-50%); font-size: 1.03rem;
+}
+.lesson header, .timeline, .transport, .lyrics .eyebrow { transition: opacity .3s var(--ease) }
+.listening :is(header,.timeline,.transport,.lyrics .eyebrow) { opacity: 0; transition-duration: .75s }
+.stage section { grid-area: 1 / 2 / 3; min-height: 0 }
+.lyrics { position: relative; height: 100%; display: grid; align-items: center; overflow: hidden }
+.lyrics .eyebrow { position: absolute; top: 2.2rem }
+.verse { position: relative; margin-top: 2rem; animation: cue-in .42s var(--ease) }
+@keyframes cue-in { from { transform: translateY(2rem); opacity: .68 } }
+.verse h2, .verse p {
+  font-size: 3.05rem; line-height: 1.16; letter-spacing: -.035em; font-weight: 615;
+  white-space: pre-wrap; text-wrap: balance; overflow: hidden;
+}
+.verse h2 { max-height: 23rem; max-width: 44rem }
+.karaoke h2:not(.long) { font-size: 3.65rem }
+.verse .long { font-size: 2.22rem }
+.verse .before, .verse .after {
+  position: absolute; width: 100%; display: flex; gap: 2.4rem; flex-direction: column; max-height: 14rem; overflow: hidden;
+}
+.verse .before { bottom: calc(100% + 2.4rem); justify-content: end; -webkit-mask-image: linear-gradient(transparent, black 55%) }
+.verse .after { top: calc(100% + 2.4rem); -webkit-mask-image: linear-gradient(black 45%, transparent) }
+.verse p { flex: none; max-width: 44rem; color: #ffffff66; font-size: 2.94rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical }
+.verse .now { text-shadow: 0 0 .52em #fff7 }
+.karaoke .future { color: #ffffff70 }
+.karaoke .now {
+  background: linear-gradient(white,white) left no-repeat; -webkit-background-clip: text;
+  color: #ffffff80; transition: background-size .1s linear;
+}
+.karaoke [dir=rtl] .now { background-position: right }
+.exercise {
+  max-height: 100%; overflow-y: auto; margin-inline: -1rem; padding: 1rem; scroll-padding: 1rem;
+}
+.exercise .eyebrow, .points { color: #ffffffce; font-weight: 470; font-size: 1.3rem }
+.points { float: right; font-variant-numeric: tabular-nums }
+.exercise h2 {
+  white-space: pre-wrap; max-height: 13rem; overflow: hidden; font-weight: 635;
+  font-size: 3.06rem; line-height: 1.15; margin: 1.15rem 0 .55rem;
+}
+.exercise h2.long { font-size: 1.92rem }
+.exercise strong { display: inline-block; max-width: 100%; scroll-margin: 2rem }
+.exercise [role=status] { min-height: 1.8rem; outline: none }
+.exercise [data-row] { margin-top: 1rem; gap: 1.15rem }
+.exercise button { padding-inline: .88em }
+.choices button {
+  flex: 1; min-width: 0; min-height: 4.25rem; font-size: 1.66rem; line-height: 1.18;
+  overflow-wrap: anywhere; border-radius: .95rem; font-weight: 560;
+}
+main .choices button:focus { transform: scale(1.03125) }
+.choices .correct { opacity: 1; background: var(--positive); color: var(--ink) }
+.choices .wrong { opacity: 1; background: #310e1c55; color: var(--negative); text-decoration: line-through }
+.exercise form { flex-wrap: wrap }
+.exercise input { flex-basis: 75%; min-height: 4rem; font-size: 1.68rem }
+.exercise [role=note], .scoring-rule, #word-guidance, #letters-help { font-size: 1.16rem; line-height: 1.3 }
+.scoring-rule, #letters-help { display: block; margin-top: .85rem; color: var(--muted) }
+.exercise .settings { gap: .2rem; margin-left: -.9rem }
+.settings button { background: transparent; font-size: 1.28rem }
+.settings .level { text-transform: capitalize }
+.letter-bank { margin-top: .65rem }
+.letter-bank p { padding-bottom: .4rem; border-bottom: .1rem solid #fff4 }
+.letter-bank b { color: white; overflow-wrap: anywhere }
+.letter-bank button { flex: 1; min-width: 0; padding-inline: .25em }
+.letters button { font-size: 1.6rem; border-radius: .8rem }
+
+/* A TV keyboard can leave just 400 of 720 pixels for the app. */
+@media (min-aspect-ratio: 2/1) {
+  .lesson { padding-block: 1.3rem; gap: .65rem }
+  .stage .screen { width: 25rem }
+  .stage .square { width: 14rem }
+  .track { align-self: center; padding-bottom: 0 }
+  .track h1, .track > p, .track .timeline, .scoring-rule { display: none }
+  .exercise h2 { font-size: 2rem; max-height: 5rem; margin-block: .4rem }
+  .exercise [data-row] { margin-top: .65rem; gap: .6rem }
+  .exercise form { flex-wrap: nowrap }
+  form:not(:has([aria-describedby="letters-help"]:focus)) + #letters-help { display: none }
+  .exercise input { flex-basis: 0; font-size: 1.34rem }
+  #attempt-preview[data-practice=true] { display: none }
+}

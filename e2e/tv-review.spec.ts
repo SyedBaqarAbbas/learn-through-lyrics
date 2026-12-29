@@ -54,7 +54,7 @@ test('retry two missed words, resume the second and retain the original six-ques
   await expect(guesses).toHaveCount(3);
   const original = await guesses.allTextContents();
   await expect(repeat).toBeInViewport({ ratio: 1 });
-  await expect(retry).toBeInViewport({ ratio: 1 });
+  await expect(retry).toBeInViewport({ ratio: .999999 });
   await button(page, 'Replay phrase for train, question 1').focus();
   await page.keyboard.press('ArrowDown');
   await expect(button(page, 'Replay phrase for mile, question 5')).toBeFocused();

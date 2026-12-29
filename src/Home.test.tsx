@@ -531,7 +531,7 @@ test.each([
   expect(screen.getAllByText(reviewStatus)).toHaveLength(expected === 'done.csv' ? 2 : 1);
 });
 
-test.each(['Open lesson', 'Continue'])('TV Back restores Add lesson beside %s for an immediate retry', async primary => {
+test.each(['Open lesson', 'Continue'])('TV Back restores Add lesson above %s for an immediate retry', async primary => {
   library();
   if (primary === 'Open lesson') vi.mocked(getAllProjects).mockResolvedValue([]);
   await act(async () => { render(<TvApp/>); });
@@ -540,6 +540,8 @@ test.each(['Open lesson', 'Continue'])('TV Back restores Add lesson beside %s fo
   const pressOk = () => fireEvent.click(document.activeElement!);
 
   expect(button(primary)).toHaveFocus();
+  fireEvent.keyDown(window, { key: 'ArrowUp' });
+  expect(button('Search music')).toHaveFocus();
   fireEvent.keyDown(window, { key: 'ArrowRight' });
   expect(button('Add lesson')).toHaveFocus();
   pressOk();

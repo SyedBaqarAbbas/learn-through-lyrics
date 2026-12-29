@@ -268,7 +268,7 @@ export const YouTubePlayer = forwardRef<VideoPlayerAdapter, YouTubePlayerProps>(
   return (
     <div
       onClick={handleContainerClick}
-      className={`relative w-full aspect-video bg-slate-900 rounded-2xl overflow-hidden shadow-2xl border border-slate-800/80 cursor-pointer group select-none ${className}`}
+      className={`web-recording relative w-full aspect-video bg-slate-900 rounded-2xl overflow-hidden shadow-2xl border border-slate-800/80 cursor-pointer group select-none ${className}`}
       title="Click to Play/Pause"
     >
       <div ref={containerRef} className="w-full h-full pointer-events-none" />

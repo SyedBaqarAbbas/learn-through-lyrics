@@ -10,7 +10,7 @@ The TV entry point is `tv.html`. The Android host serves the built HTML, scripts
 | --- | --- |
 | Scale | 1 rem equals 20 px at 1080p. Scale by viewport width so opening the TV keyboard keeps text readable. |
 | Safe area | 104 px on the sides and 68 px above and below the content. The shelf can reveal part of the next cover at the edge. |
-| Type | [Inter variable](../../src/tv/Inter-LICENSE.txt) with system sans-serif fallback. Body 29 px at weight 480. Secondary text 23–26 px. Actions 28 px at 580. |
+| Type | [Inter variable](../../android/app/src/main/assets/Inter-LICENSE.txt) with system sans-serif fallback. Body 29 px at weight 480. Secondary text 23–26 px. Actions 28 px at 580. |
 | Titles | Featured lesson 112 px, reduced to 76 px for long titles. Player title 37 px. Current line 61 px in Watch and 73 px in Karaoke, with smaller type for long lines. |
 | Artwork | Shelf covers 257 px square with an 18 px radius and 32 px gaps. The starter cover is 508 px square. Embedded video stays at 16∶9. Both use a 26 px radius. |
 | Controls | Default height 68 px. Play 82 px. Answer buttons at least 85 px high with a 19 px radius. Mode tabs sit in a single 68 px track. |

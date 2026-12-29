@@ -34,6 +34,8 @@ Choose **Search music** in the [web app](https://learn-through-lyrics.vercel.app
 
 ## Practice on the web
 
+Prefer the previous layout? Choose **Legacy** in the header. Choose **Modern** to switch back. The browser remembers your choice, and you can switch mid-lesson without losing your place.
+
 To [add a recording](docs/documentation.md#add-a-recording), paste a YouTube link and upload matching CSV, SRT or VTT subtitles up to 5 MB. The app accepts regular watch links, `youtu.be` links, Shorts and embed URLs. The import screen lets you copy the link, open vidscript.co and choose the subtitle language. For CSV, use `Start`, `Duration` and `Text` columns with times in seconds.
 
 | Goal | What to try |

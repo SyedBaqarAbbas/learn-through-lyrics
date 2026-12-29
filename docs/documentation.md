@@ -42,15 +42,27 @@ Start,Duration,Text
 
 **Focus Mode** hides the surrounding controls and transcript. Press Escape to return.
 
-Multiple Choice and Typing share your answers and score. Switch between them at any time. The difficulty selector tells you whether your change applies to the next question or the next round. Beginner hides 10% of words, Intermediate 25%, Advanced 50% and Expert 100%, with at least one blank per question.
+### Change difficulty or restart
+
+Multiple Choice and Typing share your answers and score on the web. Switch modes mid-question to try typing a word you just heard. The difficulty selector shows when a change takes effect. **Next question difficulty** keeps the current blanks in place. **Next round difficulty** applies when you play again.
+
+Beginner starts a fresh quiz with one blank, then hides 10% of words. Intermediate hides 25%, Advanced 50% and Expert 100%. Each question has at least one blank.
+
+Choose **Restart quiz** to start over. Confirming clears this attempt’s answers, mistakes and score. To keep the original attempt, choose **New attempt** under **Recent lessons** instead.
+
+### Understand your score
+
+You earn **10 points for completing a question**, whether it has one blank or several. Each wrong submission costs 2 points, down to zero. Submission accuracy counts each answer, including retries.
+
+In Typing, choose **Preview line · Unscored** before your first guess to see the whole line. This marks every blank in the line as assisted. The preview itself leaves your score unchanged. Choose **Back to Typing** and complete the line to earn the usual 10 points.
 
 ## Review missed words
 
 [Remember the tricky words](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/review.html) by practicing just the ones you missed.
 
 1. At the end of a quiz, find **Words to Revise**. Compare your guesses with the original line. Use **Replay phrase** when audio is available.
-2. Select **Type missed words** and fill each gap. The review keeps your original results intact. Submission accuracy counts retries, and the results show where you used help.
-3. For a fresh round that preserves your first attempt, go to **Recent lessons** and choose **New attempt**.
+2. Select **Type missed words** and fill each gap. The review keeps your original results intact and shows where you used help.
+3. If you stop partway through, choose **Continue** on Home to resume your latest unfinished practice.
 
 In the English starter, choose **Review missed words** for another try or **Continue English practice** for the next pair of questions.
 
@@ -60,6 +72,7 @@ Lessons and progress stay in the browser you used and are specific to that site.
 
 - **Download Project** saves a JSON file with the video link, subtitles and progress. It does not include the recording.
 - **Restore Backup** at the bottom of Home imports that file. If the lesson already exists, choose **Keep both** to preserve both attempts. **Replace local** permanently removes the current local progress.
+- To continue on [Android TV](https://github.com/SyedBaqarAbbas/learn-through-lyrics/blob/main/docs/android-tv.md#bring-a-lesson-from-a-phone-or-computer), choose **Add lesson** on the TV and send a JSON backup up to 1 MB. The TV offers **Save and resume** for compatible unfinished quizzes. The TV copy and browser copy keep separate progress.
 
 ## Keyboard shortcuts
 
@@ -81,6 +94,7 @@ Most playback shortcuts work outside text fields and menus. Use F2 to replay whi
 | Problem | What to try |
 | --- | --- |
 | The video won’t play | Choose **Retry**. If embedding is blocked, try a different recording. When offered, **Practice text** lets you keep going without audio. |
+| **No video** is disabled | The control is marked **Coming soon**. For practice without playback, try the [English starter](https://learn-through-lyrics.vercel.app/#starter). |
 | The CSV is rejected | Check the reported rows. Start times must be zero or later, durations must be positive, and lines must fit the recording. |
 | The lyrics drift out of sync | Look for an intro, a live version or a different edit. Use subtitles from the same recording. |
 | A word has no definition | The offline glossary covers only some words. Follow the dictionary link when available. |

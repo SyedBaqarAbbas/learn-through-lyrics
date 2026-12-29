@@ -56,9 +56,11 @@ VITE_MUSIC_API_URL=/api/music npm run build
 npm run preview
 ```
 
-GitHub Pages serves the static files only. Leave `VITE_MUSIC_API_URL` unset to hide the experiment. Saved projects, including imported lyrics, still work without the API.
+For a static host, leave `VITE_MUSIC_API_URL` unset to hide search. Manual imports and saved projects still work without the API. For search, set this variable to the public API base when you build the app.
 
 ### Connecting GitHub Pages to a separate API
+
+In this repository’s Pages build, the API setting only affects the copy at `app/backup.html`. The guides and the `app/` redirect still send learners to Vercel. To configure search there, use the [Vercel settings](#vercel).
 
 1. On a host with Node.js 24 or newer, check out this repository and run `npm ci --omit=dev`. The standalone server runs TypeScript directly. Keep the `server/` and `src/` directories available.
 2. Run `LTL_APP_ORIGIN=https://USERNAME.github.io npm run music-api`. Use the site's exact origin without a repository path or trailing slash. The server listens on `127.0.0.1:8787` by default. Set `PORT` to change the port.

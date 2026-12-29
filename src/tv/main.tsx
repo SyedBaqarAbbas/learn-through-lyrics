@@ -39,8 +39,10 @@ export function TvApp() {
     if (screen !== 'home') {
       returnFocus.current = screen === 'search' ? '.home header button' : '[data-add-lesson]';
       setScreen('home');
-    } else if (remove) setRemove(null);
-    else if (lesson) setLesson(null);
+    } else if (remove) {
+      returnFocus.current = `.tile:nth-child(${projects.indexOf(remove) + 1}) .project`;
+      setRemove(null);
+    } else if (lesson) setLesson(null);
     else return false;
     return true;
   }
@@ -93,7 +95,7 @@ export function TvApp() {
     <p>This deletes the lesson and your progress from this TV.</p>
     <div data-row>
       <button onClick={back}>Cancel</button>
-      <button onClick={async () => { await deleteProject(remove.id); back(); }}>Remove</button>
+      <button onClick={async () => { await deleteProject(remove.id); setRemove(null); }}>Remove</button>
     </div>
   </div></main>;
   return <main className="home">

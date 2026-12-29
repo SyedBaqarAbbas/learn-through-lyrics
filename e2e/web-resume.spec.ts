@@ -111,7 +111,7 @@ for (const width of [1280, 375]) {
     const original = page.getByRole('button', { name: `Open ${backup.project.tracks[0].filename}` });
     const changed = { ...backup.project, title: 'Another lesson' };
     const warning = page.getByRole('contentinfo').getByRole('alert');
-    const retry = page.getByRole('button', { name: 'Choose another file' });
+    const retry = page.getByRole('button', { name: 'Choose another backup file' });
     const chooseAgain = async (text: string) => {
       await expect(retry).toBeFocused();
       const previousRetry = await retry.elementHandle();

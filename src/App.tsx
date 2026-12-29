@@ -209,6 +209,7 @@ export function App() {
       setShowRestartModal(false);
     }
     setIsCopyrightModalOpen(false);
+    setBackupError(null);
     setNoVideo(false);
     // Import and Cancel stay in the same lesson until we return Home.
     if (view === 'home') setPracticeWithoutAudio(false);
@@ -981,6 +982,7 @@ export function App() {
               </div>
             )}
             <SubtitleImportPanel
+              onFileSelected={() => setBackupError(null)}
               youtubeUrl={pendingVideo.youtubeUrl}
               getRecordingDurationMs={() => playerDurationMs(previewPlayerRef.current) ?? pendingVideo.durationMs}
               onTrackImported={(track, title) => createProject({ ...pendingVideo, title: title || pendingVideo.title }, track)}
@@ -1280,7 +1282,7 @@ export function App() {
               onClick={() => backupInput.current?.click()}
               className="rounded-lg bg-slate-800 px-3 py-2 font-semibold text-indigo-200 hover:bg-slate-700 focus-visible:ring-2 focus-visible:ring-indigo-400 cursor-pointer"
             >
-              Choose another file
+              Choose another backup file
             </button>
           </div>
         )}

@@ -14,6 +14,7 @@ interface SubtitleImportPanelProps {
   youtubeUrl: string;
   getRecordingDurationMs?: () => number | undefined;
   onTrackImported: (track: SubtitleTrack, title: string) => void | Promise<void>;
+  onFileSelected?: () => void;
   onCancel?: () => void;
 }
 
@@ -36,12 +37,14 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
   youtubeUrl,
   getRecordingDurationMs,
   onTrackImported,
+  onFileSelected,
   onCancel,
 }) => {
   const [title, setTitle] = useState('');
   const [copied, setCopied] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState('en');
   const [customLanguage, setCustomLanguage] = useState('');
+  const subtitleInput = React.useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -61,6 +64,7 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
   };
 
   const processFile = async (file: File) => {
+    onFileSelected?.();
     setError(null);
     setIsProcessing(true);
 
@@ -247,6 +251,7 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
         }`}
       >
         <input
+          ref={subtitleInput}
           type="file"
           accept=".csv,.srt,.vtt"
           onChange={handleFileChange}
@@ -277,9 +282,16 @@ export const SubtitleImportPanel: React.FC<SubtitleImportPanelProps> = ({
       </div>
 
       {error && (
-        <div role="alert" className="flex items-center gap-2 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-xs">
+        <div role="alert" className="flex flex-wrap items-center gap-2 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-xs">
           <AlertCircleIcon className="w-4 h-4 shrink-0" />
           <span className="whitespace-pre-line">{error}</span>
+          <button
+            type="button"
+            onClick={() => subtitleInput.current?.click()}
+            className="rounded-lg bg-slate-800 px-3 py-2 font-semibold text-indigo-200 hover:bg-slate-700 focus-visible:ring-2 focus-visible:ring-indigo-400 cursor-pointer"
+          >
+            Choose another subtitle file
+          </button>
         </div>
       )}
     </div>

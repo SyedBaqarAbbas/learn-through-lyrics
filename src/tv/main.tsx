@@ -1,4 +1,4 @@
-import { credits, tvExercise } from './home';
+import { credits, lineCount, tvExercise } from './home';
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Play, Clock, Trash2, BookOpen, Plus, Search, AudioLines } from 'lucide-react';
@@ -123,7 +123,7 @@ export function TvApp() {
         {projects.map(project => {
           const { title, artist, detail, language } = credits(project);
           const attempt = library?.attempts.get(project.id);
-          const status = library?.statuses.get(project.id)?.text ?? project.tracks[0].cues.length + ' lines';
+          const status = library?.statuses.get(project.id)?.text ?? lineCount(project.tracks[0].cues.length);
           return <div key={project.id} className="tile">
             <button className="project" onClick={() => open(project)}>
               <Artwork videoId={project.youtubeVideoId}/>

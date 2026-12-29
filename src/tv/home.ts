@@ -34,6 +34,10 @@ export function tvExercise(project: VideoProject, saved: TvProgress) {
   return current;
 }
 
+export function lineCount(count: number) {
+  return count === 1 ? '1 line' : count + ' lines';
+}
+
 // Only music imports use the title — byline convention.
 export function credits(project: VideoProject) {
   const identity = lessonIdentity(project);

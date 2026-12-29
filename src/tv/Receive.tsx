@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, RefreshCw } from 'lucide-react';
 import type { VideoProject } from '../types/transcript';
+import { lineCount } from './home';
 import { importLesson, saveLesson, type LessonPreview } from './importLesson';
 
 const channel = new Promise<MessagePort>(resolve => {
@@ -72,7 +73,7 @@ export function Receive({ exit, open }: { exit: () => void; open: (project: Vide
       <div>
         <span className="eyebrow">Lesson received</span>
         <h1>{project.title}</h1>
-        <p>{project.tracks[0].cues.length} lines · YouTube · {project.youtubeVideoId}</p>
+        <p>{lineCount(project.tracks[0].cues.length)} · YouTube · {project.youtubeVideoId}</p>
         <strong>{message}</strong>
         <p>{progress && 'Start fresh opens Watch at line 1 with zero points. '}
           This saves a separate copy. Existing TV lessons stay unchanged. Progress won’t sync.</p>

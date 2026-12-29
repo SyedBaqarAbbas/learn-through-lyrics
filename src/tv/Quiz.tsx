@@ -113,7 +113,9 @@ export function Quiz({ actions, isStarter, index, cues, mode, round, retryWord, 
   const gapText = revealed ? item.targetWord : initial + '____';
   const guidance = typing && initial && !revealed && !solved
     ? <small id="word-guidance">Enter the whole {question.isPhrase ? 'phrase' : 'word'}, including “{initial}”.</small>
-    : null;
+    : typing && !disabled && canHint && !bank && !typed && !revealed
+      ? <small id="word-guidance">With a remote, move right to Letters (assisted) and press OK.</small>
+      : null;
   const starterQuiz = isStarter && !typing;
   return <section className="exercise controls" ref={panel}>
     <span className="points">{round.assisted && !drill && "Assisted · "}{points(round)} pts</span>

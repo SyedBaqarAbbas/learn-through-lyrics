@@ -3,7 +3,7 @@ import { starter } from './starter';
 import { noVideoEnabled } from '../config/features';
 import { practiceLines, prepareQuizCues } from '../features/exercises/exerciseGenerator';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, AudioLines, Pause, Play, Repeat1, ListRestart, RotateCcw, SkipBack, SkipForward, Minus, Signal, VideoOff, Film } from 'lucide-react';
+import { ChevronLeft, AudioLines, Pause, Play, Repeat1, ListRestart, RotateCcw, SkipBack, SkipForward, Signal, VideoOff, Film } from 'lucide-react';
 import { useLearningStore, type DifficultyLevel, type LearningMode } from '../stores/useLearningStore';
 import { QUIZ_VERSION } from '../features/persistence/webProgress';
 import { saveProgress } from '../features/persistence/db';
@@ -20,6 +20,7 @@ import {
   restoreRounds, revealAnswer, reviewTargets, selectDifficulty, submit, submitDrill,
 } from './round';
 import type { ReviewTarget, Round, TvProgress } from './round';
+import { SpeedPicker } from './SpeedPicker';
 import { RestartDialog } from './RestartDialog';
 import { Media } from './Media';
 import { Quiz } from './Quiz';
@@ -466,9 +467,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
           if (!repeat) { setLoopIndex(index); start(cue); }
           else playback.cancelSeek();
         }}><Repeat1/></button>}
-        <button aria-label="Slower" disabled={unavailable || !playback.canSlow}
-          onClick={() => playback.changeSpeed(-1)}><Minus/></button>
-        <button disabled={unavailable} onClick={() => playback.changeSpeed(1)}>{speed}×</button>
+        <SpeedPicker speed={speed} speeds={playback.speeds} select={playback.selectSpeed} disabled={unavailable}/>
         {review && <button autoFocus={!!replay} onClick={() => {
           const next = nextRound ?? round;
           if (drill && next.drill) updateRound({ ...next, drill: { ...next.drill, active: false } });

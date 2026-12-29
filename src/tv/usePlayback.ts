@@ -156,11 +156,11 @@ export function usePlayback(cue: SubtitleCue, practice: boolean, repeat: boolean
     else if (playerState === 'ended') start(first);
     else play();
   }
-  function changeSpeed(direction: -1 | 1) {
-    const next = speeds[(speeds.indexOf(speed) + direction + speeds.length) % speeds.length];
+  function selectSpeed(next: number) {
+    if (!speeds.includes(next)) return;
     player.current?.setPlaybackRate(next);
     setSpeed(next);
   }
   return { cancelSeek: () => lineSeek.cancel(), state, ready, start, toggle, pause, play, playing, started, finished, duration, speed,
-    canSlow: speed > speeds[0], changeSpeed, continuous, resumeAfterClip, getCurrentTimeMs, switchSource };
+    speeds, selectSpeed, continuous, resumeAfterClip, getCurrentTimeMs, switchSource };
 }

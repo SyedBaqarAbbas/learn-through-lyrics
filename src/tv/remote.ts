@@ -37,7 +37,8 @@ export function handleRemote(event: KeyboardEvent) {
   }
   if (!key.startsWith('Arrow')) return;
   event.preventDefault();
-  const rows = Array.from(document.querySelectorAll('[data-row]'))
+  const scope = active?.closest('dialog') ?? document;
+  const rows = Array.from(scope.querySelectorAll('[data-row]'))
     .map(row => Array.from(row.querySelectorAll<HTMLElement>(':is(button:enabled, input:enabled, [data-scroll])')))
     .map(row => row.filter(node => node.getAttribute('aria-disabled') !== 'true'))
     .filter(row => row.length > 0);

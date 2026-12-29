@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useTvDialog } from './useTvDialog';
 import type { DifficultyLevel } from '../stores/useLearningStore';
 
 interface Props {
@@ -11,15 +11,7 @@ interface Props {
 }
 
 export function RestartDialog({ level, mode, last, apply, confirm, cancel }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const dismiss = useEffectEvent(cancel);
-  useEffect(() => {
-    const previous = window.tvBack;
-    const el = dialog.current!;
-    el.showModal();
-    window.tvBack = () => { el.close(); dismiss(); return true; };
-    return () => { el.close(); window.tvBack = previous; };
-  }, []);
+  const dialog = useTvDialog(cancel);
   const name = level[0].toUpperCase() + level.slice(1);
   return <dialog ref={dialog} aria-labelledby="restart-title" aria-describedby="restart-detail" className="restart-dialog"
     onCancel={e => { e.preventDefault(); window.tvBack?.(); }}>

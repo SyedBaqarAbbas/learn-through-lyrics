@@ -57,15 +57,17 @@ main button:enabled:active { transform: scale(.96) }
 .artwork svg { width: 30%; height: 30%; stroke-width: 1.5 }
 .artwork img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
 .dialog:not(.preview) { justify-content: center; align-items: center; text-align: center; background: #101115 }
-.confirmation, .restart-dialog {
+.confirmation, :is(.restart-dialog,.speed-picker) {
   color: var(--paper); background: #252529ed; border: 0; border-radius: 1.6rem; width: 46rem;
   text-align: center; padding: 3rem; box-shadow: 0 1.2rem 4rem #0004;
 }
-.dialog h1, .restart-dialog h2 { font-size: 2.45rem }
-.dialog p, .restart-dialog p { margin: 1rem auto 1.85rem; line-height: 1.4 }
-.dialog [data-row], .restart-dialog [data-row] { justify-content: center }
+.dialog h1, :is(.restart-dialog,.speed-picker) h2 { font-size: 2.45rem }
+.dialog p, :is(.restart-dialog,.speed-picker) p { margin: 1rem auto 1.85rem; line-height: 1.4 }
+.dialog [data-row], :is(.restart-dialog,.speed-picker) [data-row] { justify-content: center }
 .confirmation button:last-child:not(:focus), .restart-dialog button:last-child:not(:focus), [role=alert] { color: var(--negative) }
-.restart-dialog::backdrop { background: #0807108a; backdrop-filter: blur(.45rem) }
+:is(.restart-dialog,.speed-picker)::backdrop { background: #0807108a; backdrop-filter: blur(.45rem) }
+.transport .speed-picker { width: 39rem }
+.transport .speed-picker button { font-size: 1.3rem; padding: .5rem 1rem; width: 5.5rem; min-height: 3rem }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important }
 }

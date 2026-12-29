@@ -117,10 +117,19 @@ it('returns Up from Missing word to Type with the draft and attempt intact', () 
   view.unmount();
 });
 
-it('keeps each lesson speed with its quiz attempt when reopened', () => {
+it('keeps each lesson speed with its quiz attempt when reopened', ({ onTestFinished }) => {
+  const prototype = HTMLDialogElement.prototype;
+  Object.assign(prototype, {
+    showModal(this: HTMLDialogElement) { this.open = true; },
+    close(this: HTMLDialogElement) { this.open = false; },
+  });
+  onTestFinished(() => {
+    Reflect.deleteProperty(prototype, 'showModal');
+    Reflect.deleteProperty(prototype, 'close');
+  });
   const first = open('first');
   fireEvent.click(button('1×'));
-  fireEvent.click(button('1.25×'));
+  fireEvent.click(button('1.5×'));
   fireEvent.click(button('blue'));
   const fast = latest();
   expect(fast).toMatchObject({ playbackSpeed: 1.5, totalAttempts: 1 });
@@ -128,7 +137,8 @@ it('keeps each lesson speed with its quiz attempt when reopened', () => {
 
   const second = open('second');
   expect(second.audio.playbackRate).toBe(1);
-  fireEvent.click(button('Slower'));
+  fireEvent.click(button('1×'));
+  fireEvent.click(button('0.75×'));
   const slow = latest();
   expect(slow.playbackSpeed).toBe(0.75);
   second.unmount();
@@ -140,6 +150,7 @@ it('keeps each lesson speed with its quiz attempt when reopened', () => {
     expect(latest()).toMatchObject({ rounds: saved.rounds, score: saved.score, activeCueIndex: saved.activeCueIndex });
     if (saved === slow) {
       fireEvent.click(button('0.75×'));
+      fireEvent.click(button('1×'));
       expect(resumed.audio.playbackRate).toBe(1);
     }
     resumed.unmount();
@@ -157,8 +168,10 @@ it.each([undefined, 9, 1.5])('falls back to normal for missing or unavailable sp
   act(() => result.current.ready(adapter));
   expect(result.current.speed).toBe(1);
   expect(adapter.setPlaybackRate).toHaveBeenCalledWith(1);
-  act(() => result.current.changeSpeed(-1));
-  expect(result.current.canSlow).toBe(false);
+  expect(result.current.speeds).toEqual([0.75, 1, 1.25]);
+  act(() => result.current.selectSpeed(0.5));
+  expect(adapter.setPlaybackRate).toHaveBeenCalledTimes(1);
+  act(() => result.current.selectSpeed(0.75));
   expect(adapter.setPlaybackRate).toHaveBeenLastCalledWith(0.75);
 });
 

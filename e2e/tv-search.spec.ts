@@ -52,7 +52,7 @@ test('adds a song, reopens it after reload, and preserves a single lesson with p
   await expect(lesson).toBeVisible();
   await press(page, 'ArrowDown', 'Enter');
   await expect(page.getByText('Line 1 of 2')).toBeVisible();
-  await press(page, 'ArrowRight', 'ArrowRight', 'Enter');
+  await press(page, 'ArrowRight', 'Enter');
   await expect(page.getByText('Line 2 of 2')).toBeVisible();
   await press(page, 'Escape');
   await enterSearch(page);

@@ -1,0 +1,52 @@
+.song-search, .receive {
+  background: radial-gradient(ellipse at top left, #11333d, transparent 68%), #0b0d10;
+  gap: 1.1rem;
+}
+.back { padding-inline: .65rem 1rem; margin-left: -.95rem; background: transparent; gap: .2rem }
+.song-search header { justify-content: space-between; margin-inline: -7rem }
+.song-search { padding-inline: calc(var(--side) + 7rem) }
+.song-search h1 { font-size: 3.25rem }
+.song-search form button:last-child { padding-inline: .85rem }
+.song-search [role=status] { font-size: 1.22rem; margin-left: .35rem }
+.song-search [aria-pressed=false] { background: transparent }
+.keys [data-row] { justify-content: center; margin-block: .85rem }
+.keys button { min-width: 4rem; border-radius: .9rem }
+.artists h2 { margin-block: 1.35rem; font-size: 1.75rem }
+.artists [data-row] { gap: 2.6rem }
+.artists button {
+  background: transparent; flex-direction: column; padding: .6rem; border-radius: 1.3rem; width: 12.2rem;
+}
+.artists b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-weight: 550 }
+.artists .artwork { width: 100%; aspect-ratio: 1; border-radius: 50% }
+.matches { min-height: 0; overflow-y: auto; margin: -.75rem; padding: .75rem; scroll-padding: .8rem }
+.matches [data-row] + [data-row] { margin-top: .45rem }
+.matches button {
+  width: 100%; padding: .66rem 1.55rem .66rem .76rem; border-radius: 1rem;
+  background: transparent; font-size: 1.24rem;
+}
+main .matches button:enabled:focus { transform: scale(1.012) }
+.matches .artwork { width: 5.1rem; height: 5.1rem; border-radius: .65rem }
+.credit { flex: 1; min-width: 0; text-align: left; margin-inline: .65rem }
+.credit > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.credit b { font-size: 1.49rem; font-weight: 610 }
+.credit span, .duration { font-weight: 440; opacity: .76 }
+.duration { margin-right: 1.65rem; font-variant-numeric: tabular-nums }
+.receive { background: radial-gradient(ellipse at top left, #193331, transparent 69%), #0b0d10 }
+.pairing {
+  margin: auto; width: 74rem; display: flex; align-items: center; justify-content: space-between;
+  padding-bottom: 3.5rem;
+}
+.pairing > div { max-width: 41rem }
+.receive h1 { font-size: 3.55rem; margin-top: .35em; letter-spacing: -.05em }
+.receive img { width: 25rem; border-radius: 1.45rem }
+.receive p, .receive strong { display: block; margin: 1.35rem 0; line-height: 1.38; max-width: 100%; overflow-wrap: anywhere }
+.receive strong { font-size: 1.88rem; font-weight: 570 }
+.receive .small { margin-block: .6rem; font-size: 1.2rem }
+.receive div[data-row] { margin-top: 2.15rem }
+.preview { justify-content: center; padding-inline: 18rem }
+.preview h1 { -webkit-line-clamp: 2; -webkit-box-orient: vertical; display: -webkit-box; overflow: hidden }
+@media (min-aspect-ratio: 2/1) {
+  .song-search { padding-block: 1.5rem; gap: .75rem; overflow-y: auto }
+  .song-search h1 { display: none }
+  .matches { flex-shrink: 0 }
+}

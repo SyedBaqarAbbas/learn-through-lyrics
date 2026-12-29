@@ -6,7 +6,7 @@ test.describe('LTL Learning Through Lyrics End-to-End Flow', () => {
     // 1. Open LTL
     await mockTvPlayer(page);
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: /Master Any Language/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Find a song' })).toBeVisible();
 
     // 2. Paste YouTube URL
     await page.getByRole('button', { name: 'Paste link' }).click();

@@ -31,7 +31,7 @@ export const WatchMode: React.FC<WatchModeProps> = ({
   const currentTimeMs = useLearningStore((state) => state.currentTimeMs);
 
   return (
-    <div className="w-full space-y-4">
+    <div className="watch-lyrics w-full space-y-4">
       {/* Active Subtitle Display Box */}
       <div className="relative p-6 sm:p-8 bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl flex flex-col items-center justify-center text-center min-h-[140px] transition-all">
         {subtitlesVisible ? (

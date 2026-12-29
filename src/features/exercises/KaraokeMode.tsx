@@ -30,7 +30,7 @@ export const KaraokeMode: React.FC<KaraokeModeProps> = ({
   const currentTimeMs = useLearningStore((state) => state.currentTimeMs);
 
   return (
-    <div className="w-full space-y-6">
+    <div className="karaoke-lyrics w-full space-y-6">
       {/* Main Karaoke View Container */}
       <div className="relative p-8 sm:p-12 bg-slate-900/90 border border-indigo-500/30 rounded-3xl shadow-2xl overflow-hidden flex flex-col items-center justify-center text-center gap-6 min-h-[220px]">
         {/* Glow ambient effect */}

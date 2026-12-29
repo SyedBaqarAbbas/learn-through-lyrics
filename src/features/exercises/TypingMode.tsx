@@ -246,7 +246,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
   return (
     <div className="w-full space-y-3">
       {/* Sentence Box */}
-      <div className="p-2 sm:p-4 bg-slate-900/90 border border-slate-800 rounded-3xl shadow-2xl flex flex-col items-center justify-center text-center gap-1 sm:gap-3">
+      <div className="question p-2 sm:p-4 bg-slate-900/90 border border-slate-800 rounded-3xl shadow-2xl flex flex-col items-center justify-center text-center gap-1 sm:gap-3">
         <div className="flex flex-wrap items-center justify-between w-full text-xs text-slate-400 pb-2 border-b border-slate-800/80 gap-2">
           <span className="flex flex-wrap items-center gap-2">
             <span className={`px-2.5 py-0.5 rounded-lg font-bold text-xs capitalize border ${
@@ -272,7 +272,7 @@ export const TypingMode: React.FC<TypingModeProps> = ({
           <QuizScore score={score} correctAnswers={correctAnswers} totalAttempts={totalAttempts} />
         </div>
 
-        <p className="whitespace-pre-wrap w-full max-lg:max-h-24 max-lg:overflow-y-auto wrap-anywhere text-xl sm:text-2xl font-extrabold text-slate-100 leading-relaxed tracking-wide">
+        <p className="question-line whitespace-pre-wrap w-full max-lg:max-h-24 max-lg:overflow-y-auto wrap-anywhere text-xl sm:text-2xl font-extrabold text-slate-100 leading-relaxed tracking-wide">
           {displayedWords.map((word, index) => {
             const solved = isAnswered || index < activeItem.wordIndex;
             const active = index === activeItem.wordIndex;

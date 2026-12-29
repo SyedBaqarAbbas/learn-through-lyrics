@@ -1,3 +1,10 @@
+import './design/web.css';
+import './design/home.css';
+import './design/workspace.css';
+import { PanelsTopLeft, Play } from 'lucide-react';
+import fontLicense from '../android/app/src/main/assets/Inter-LICENSE.txt?url';
+import mark from '../docs/site/art/mark.svg';
+import { useWebDesign } from './design/useWebDesign';
 import { LineSeek } from './features/video/lineSeek';
 import { Activity, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { PRODUCT_NAME, PRODUCT_FULL_NAME } from './config/branding';
@@ -59,6 +66,8 @@ function playerDurationMs(player: VideoPlayerAdapter | null) {
 }
 
 export function App() {
+  const { design, changeDesign } = useWebDesign();
+  const modern = design === 'modern';
   const [practiceWithoutAudio, setPracticeWithoutAudio] = useState(false);
   const [noVideo, setNoVideo] = useState(false);
   const [playerError, setPlayerError] = useState<string | null>(null);
@@ -715,7 +724,7 @@ export function App() {
 
   // Keep native Tab order aligned with the stacked layout without moving the player.
   const settings = (
-    <div inert={isFocusMode} className="flex flex-wrap items-center gap-3 text-xs max-lg:order-1">
+    <div inert={isFocusMode} className="practice-settings flex flex-wrap items-center gap-3 text-xs max-lg:order-1">
       {(mode === 'multiple-choice' || mode === 'typing') && (
         <div className="flex flex-wrap items-center gap-1.5 xl:max-w-80">
           <label htmlFor="quiz-difficulty" className="text-slate-400 font-medium">
@@ -770,7 +779,7 @@ export function App() {
   );
 
   const questionPanel = exercise && (
-    <div key="question-panel" ref={exercisePanel} className={`lg:col-start-2 lg:row-start-1 lg:row-span-2 min-w-0 space-y-2 ${isFocusMode ? 'scroll-mt-2' : 'scroll-mt-28'}`}>
+    <div key="question-panel" ref={exercisePanel} className={`question-area lg:col-start-2 lg:row-start-1 lg:row-span-2 min-w-0 space-y-2 ${isFocusMode ? 'scroll-mt-2' : 'scroll-mt-28'}`}>
       {!quizComplete && (
         <p className="text-xs font-semibold text-indigo-300">
           Question {Math.max(1, pendingIndex + (showPending ? 1 : 0))} of {quizCues.length}
@@ -828,31 +837,41 @@ export function App() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
+    <div data-design={design} data-view={view} className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
+      <link rel="license" href={fontLicense} />
       {/* App Header */}
-      <header inert={isFocusMode || showRestartModal} className="sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-slate-800/80 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-xl">
+      <header inert={isFocusMode || showRestartModal} className="web-bar sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-slate-800/80 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-xl">
         <button
           type="button"
-          aria-label="Home"
+          aria-label={modern && view === 'home' ? `${PRODUCT_FULL_NAME} Home` : 'Home'}
           onClick={() => setView('home')}
-          className="flex items-center gap-2 sm:gap-3 cursor-pointer group shrink-0 rounded-xl text-left focus-visible:outline-indigo-400"
+          className="web-brand flex items-center gap-2 sm:gap-3 cursor-pointer group shrink-0 rounded-xl text-left focus-visible:outline-indigo-400"
         >
-          <span className="p-2 bg-gradient-to-tr from-indigo-600 to-purple-600 rounded-xl text-white shadow-lg shadow-indigo-600/30 group-hover:scale-105 transition">
-            <YoutubeIcon className="w-5 h-5" />
-          </span>
-          <span>
-            <span className="flex items-center gap-2">
-              <span className={`text-xl font-extrabold tracking-tight text-white ${view === 'home' ? '' : 'hidden sm:block'}`}>{PRODUCT_NAME}</span>
-              {view !== 'home' && (
-                <span className="text-sm font-semibold text-indigo-200 group-hover:underline">Home</span>
-              )}
-            </span>
-            <span className="text-[11px] text-slate-400 hidden sm:block">{PRODUCT_FULL_NAME}</span>
-          </span>
+          {modern ? (
+            <>
+              <img src={mark} width={30} height={30} alt="" />
+              <span>{view === 'home' ? PRODUCT_FULL_NAME : 'Home'}</span>
+            </>
+          ) : (
+            <>
+              <span className="p-2 bg-gradient-to-tr from-indigo-600 to-purple-600 rounded-xl text-white shadow-lg shadow-indigo-600/30 group-hover:scale-105 transition">
+                <YoutubeIcon className="w-5 h-5" />
+              </span>
+              <span>
+                <span className="flex items-center gap-2">
+                  <span className={`text-xl font-extrabold tracking-tight text-white ${view === 'home' ? '' : 'hidden sm:block'}`}>{PRODUCT_NAME}</span>
+                  {view !== 'home' && (
+                    <span className="text-sm font-semibold text-indigo-200 group-hover:underline">Home</span>
+                  )}
+                </span>
+                <span className="text-[11px] text-slate-400 hidden sm:block">{PRODUCT_FULL_NAME}</span>
+              </span>
+            </>
+          )}
         </button>
 
         {/* Action Controls & Navigation */}
-        <div className="flex flex-wrap justify-end items-center gap-1.5 lg:gap-3">
+        <div className="web-actions flex flex-wrap justify-end items-center gap-1.5 lg:gap-3">
           <a
             href={import.meta.env.MODE === 'pages' ? '../docs/' : 'https://syedbaqarabbas.github.io/learn-through-lyrics/docs/'}
             target="_blank"
@@ -867,6 +886,12 @@ export function App() {
             className="text-xs text-slate-300 hover:text-white px-2.5 py-1 rounded-xl border border-slate-700 transition cursor-pointer font-medium"
           >
             Legal Notice
+          </button>
+          <button type="button" className="design-switch text-xs text-slate-300 hover:text-white px-2.5 py-1 rounded-xl border border-slate-700 cursor-pointer font-medium"
+            title={modern ? 'Switch to the legacy design' : 'Switch to the modern design'}
+            onClick={() => changeDesign(modern ? 'legacy' : 'modern')}>
+            {modern && <PanelsTopLeft aria-hidden="true" size={16} />}
+            {modern ? 'Legacy' : 'Modern'}
           </button>
 
           {view === 'workspace' && project && (
@@ -896,25 +921,38 @@ export function App() {
       </header>
 
       {/* Main Content Area */}
-      <main inert={showRestartModal} className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+      <main inert={showRestartModal} className="web-main flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
         {/* Keep the search form and results ready for Cancel and browser Back. */}
         <Activity mode={view === 'home' ? 'visible' : 'hidden'}>
-          <div className="space-y-6 sm:space-y-8 py-1 sm:py-6">
+          <div className="home-screen space-y-6 sm:space-y-8 py-1 sm:py-6" data-saved={hasLessons} data-resume={!!resume}>
             {resume && identity && (
               <button type="button" onClick={() => handleSelectRecentProject(resume)}
-                className="block w-full max-w-3xl mx-auto rounded-2xl border border-indigo-500/60 bg-indigo-950/70 p-4 text-left hover:bg-indigo-900 focus-visible:ring-2 focus-visible:ring-indigo-300">
-                <span className="block text-sm font-bold text-indigo-300">Continue</span>
-                <span className="block text-xl font-bold wrap-anywhere">{identity.title}</span>
+                className="resume-entry block w-full max-w-3xl mx-auto rounded-2xl border border-indigo-500/60 bg-indigo-950/70 p-4 text-left hover:bg-indigo-900 focus-visible:ring-2 focus-visible:ring-indigo-300">
+                {modern && (
+                  <>
+                    <img className="resume-glow" alt="" src={`https://img.youtube.com/vi/${resume.youtubeVideoId}/hqdefault.jpg`} />
+                    <img className="resume-art" alt="" src={`https://img.youtube.com/vi/${resume.youtubeVideoId}/hqdefault.jpg`}
+                      onError={event => { event.currentTarget.hidden = true; }} key={resume.youtubeVideoId} />
+                  </>
+                )}
+                <span className="resume-label block text-sm font-bold text-indigo-300">{modern && <Play size={15} fill="currentColor" aria-hidden="true" />}Continue</span>
+                <span className="resume-title block text-xl font-bold wrap-anywhere">{identity.title}</span>
                 <span className="block text-sm text-slate-300 wrap-anywhere">{[identity.language, library.attempts.get(resume.id), identity.detail].filter(Boolean).join(' · ')}</span>
                 <span className="block mt-2 font-semibold">{library.statuses.get(resume.id)?.text}</span>
               </button>
             )}
-            <div className={`text-center ${hasLessons ? "space-y-2" : "space-y-3"} sm:space-y-4 max-w-3xl mx-auto`}>
-              <h1 className={resume ? "sr-only" : `${hasLessons ? "max-sm:sr-only" : ""} text-[22px] sm:text-4xl text-balance font-black text-slate-100 tracking-tight leading-tight`}>
-                Master Any Language Through <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">Song Lyrics & Videos</span>
-              </h1>
-              {library && <StarterLesson hasLessons={hasLessons} />}
-              <ProjectStarter library={library} onResume={resumeProject} onImport={startImport} onCreate={openSearchResult} />
+            <div className={`home-tools text-center ${hasLessons ? "space-y-2" : "space-y-3"} sm:space-y-4 max-w-3xl mx-auto`}>
+              <div className={modern ? 'starter-block' : `contents ${hasLessons ? 'space-y-2' : 'space-y-3'} sm:space-y-4`}>
+                {modern ? (
+                  <h1>{resume ? 'Your lessons' : 'A trip to the sea'}</h1>
+                ) : (
+                  <h1 className={resume ? "sr-only" : `${hasLessons ? "max-sm:sr-only" : ""} text-[22px] sm:text-4xl text-balance font-black text-slate-100 tracking-tight leading-tight`}>
+                    Master Any Language Through <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">Song Lyrics & Videos</span>
+                  </h1>
+                )}
+                {library && <StarterLesson hasLessons={hasLessons} modern={modern} />}
+              </div>
+              <ProjectStarter modern={modern} library={library} onResume={resumeProject} onImport={startImport} onCreate={openSearchResult} />
 
             </div>
 
@@ -939,7 +977,7 @@ export function App() {
 
         {view === 'workspace' && audio.picker}
         {playerError && view !== 'home' && (
-          <section className="max-w-2xl mx-auto space-y-4 text-center">
+          <section className="media-error max-w-2xl mx-auto space-y-4 text-center">
             <h2 role="alert" className="text-lg font-semibold text-amber-300">{playerError}</h2>
             <div className="flex justify-center gap-3">
               <button className="rounded-xl bg-indigo-600 px-4 py-2" onClick={retryRecording}>Retry</button>
@@ -973,7 +1011,7 @@ export function App() {
 
         {/* VIEW 2: IMPORT SUBTITLES */}
         {view === 'import' && pendingVideo && !playerError && (
-          <div className="py-6 space-y-6 max-w-3xl mx-auto">
+          <div className="import-page py-6 space-y-6 max-w-3xl mx-auto">
             {!practiceWithoutAudio && (
               <div className="max-w-md mx-auto space-y-2 text-center">
                 <p>Play the video to check it works before importing subtitles.</p>
@@ -993,14 +1031,18 @@ export function App() {
 
         {/* VIEW 3: LEARNING WORKSPACE */}
         {view === 'workspace' && project && !playerError && (
-          <div className={exerciseFirst ? 'grid grid-cols-1 gap-6 [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-indigo-300 [&_:focus-visible]:scroll-mt-28' : 'space-y-6'}>
+          <div data-session={mode} className={exerciseFirst ? 'grid grid-cols-1 gap-6 [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-indigo-300 [&_:focus-visible]:scroll-mt-28' : 'space-y-6'}>
             {saveFailed && (
               <p role="alert" className="text-sm text-amber-300">
                 Progress could not be saved in this browser. Download the project to keep a backup.
               </p>
             )}
+            {modern && !noVideo && !practiceWithoutAudio && (
+              <img className="session-light" src={`https://img.youtube.com/vi/${project.youtubeVideoId}/hqdefault.jpg`}
+                alt="" key={project.youtubeVideoId} onError={event => { event.currentTarget.hidden = true; }} />
+            )}
             {/* Top Workspace Header Bar */}
-            <div inert={isFocusMode} className={`flex flex-col xl:flex-row xl:items-center justify-between gap-4 p-4 bg-slate-900/80 border border-slate-800 rounded-2xl shadow-lg ${exerciseFirst ? 'max-lg:contents' : ''}`}>
+            <div inert={isFocusMode} className={`session-header flex flex-col xl:flex-row xl:items-center justify-between gap-4 p-4 bg-slate-900/80 border border-slate-800 rounded-2xl shadow-lg ${exerciseFirst ? 'max-lg:contents' : ''}`}>
               <div className={`min-w-0 flex-1 ${exerciseFirst ? 'max-lg:order-1' : ''}`}>
                 <h2 className="text-base font-bold text-slate-100 line-clamp-2 wrap-anywhere">
                   {project.title || `YouTube Video (${project.youtubeVideoId})`}
@@ -1011,7 +1053,7 @@ export function App() {
               </div>
 
               {/* Learning Mode Tabs */}
-              <div className="flex flex-wrap items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 sm:max-w-sm">
+              <div className="practice-modes flex flex-wrap items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 sm:max-w-sm">
                 {(['watch', 'karaoke', 'multiple-choice', 'typing'] as LearningMode[]).map((m) => (
                   <button
                     key={m}
@@ -1024,6 +1066,7 @@ export function App() {
                       changeMode(m);
                     }}
                     data-mode={m}
+                    title={modern && (m === 'typing' || m === 'multiple-choice') ? 'Multiple Choice and Typing share progress and score' : undefined}
                     aria-pressed={mode === m}
                     className={`scroll-mt-24 max-sm:px-1 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-300 ${
                       mode === m
@@ -1073,9 +1116,9 @@ export function App() {
                     </button>
                   </div>
                 )}
-                <div className={`grid items-start lg:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4 lg:gap-6 ${isFocusMode ? 'w-full max-w-7xl mx-auto my-auto' : ''}`}>
+                <div className={`player-layout grid items-start lg:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4 lg:gap-6 ${isFocusMode ? 'w-full max-w-7xl mx-auto my-auto' : ''}`}>
                   {stackedExercise && questionPanel}
-                  <div className="min-w-0 space-y-3">
+                  <div className="media-column min-w-0 space-y-3">
                     {silent ? <AudioPanel/> : practiceWithoutAudio ? (
                       <div className="rounded-xl bg-slate-900 p-4">
                         <p className="font-semibold">Text only · Practice without audio</p>
@@ -1112,7 +1155,7 @@ export function App() {
 
                   {/* Place the active lyric beside the player, leaving speed and replay directly below it. */}
                   {!exercise && (
-                    <div className="lg:col-start-2 lg:row-start-1 lg:row-span-2 min-w-0">
+                    <div className="lyric-column lg:col-start-2 lg:row-start-1 lg:row-span-2 min-w-0">
                       {mode === 'watch' && (
                         <WatchMode
                           currentCue={currentCue}
@@ -1165,7 +1208,7 @@ export function App() {
 
               {/* Synchronized Transcript */}
               <div inert={isFocusMode} className={exerciseFirst ? 'min-w-0 max-lg:order-2' : 'min-w-0'}>
-                <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+                <div className="track-lines bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
                   <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                     <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
                       <SubtitlesIcon className="w-4 h-4 text-indigo-400" />
@@ -1239,7 +1282,7 @@ export function App() {
       )}
 
       {/* Global Footer */}
-      <footer inert={isFocusMode || showRestartModal} className="border-t border-slate-800 px-4 py-5 text-xs text-slate-400">
+      <footer inert={isFocusMode || showRestartModal} className="web-footer border-t border-slate-800 px-4 py-5 text-xs text-slate-400">
         <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-center sm:justify-between gap-3">
           <p className="text-center">For non-commercial learning only. Please respect copyright.</p>
           <div className="flex flex-wrap items-center justify-center gap-2">
@@ -1256,6 +1299,7 @@ export function App() {
                 onClick={async () => {
                   if (confirm('Clear all lessons, progress and settings saved in this browser?')) {
                     await clearAllLocalData();
+                    changeDesign('modern');
                     setProject(null);
                     setView('home');
                     refreshProjects();

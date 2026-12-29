@@ -10,6 +10,12 @@ If you can sing the chorus but lose the words in the verse, start with the line 
 - **Have a song in mind?** [Bring a song you love](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/start.html). You can use an interview or a scene, too.
 - **Already have a lesson?** Choose **Continue** on Home to resume unfinished practice, or pick a recording under **Recent lessons**.
 
+## Switch layouts
+
+Choose **Legacy** in the [header](images/01_home_view.png) for the previous layout, or **Modern** to return. Switching keeps your place, even halfway through typing an answer. In Focus Mode, press Escape first.
+
+Your choice stays in this browser. If the browser blocks local storage, the app opens in Modern after a reload.
+
 ## Add a recording
 
 1. Copy the URL of a public YouTube video that allows embedded playback.
@@ -35,12 +41,12 @@ Start,Duration,Text
 
 | Mode | What to do |
 | --- | --- |
-| **Watch** | Select a timestamp in the transcript. Try **0.75x** and **Repeat 3x**. Pause and select an underlined word to check its meaning. |
-| **Karaoke** | Follow the highlighted words aloud. Return to **1x** when you can keep up. Word timing is estimated from each line’s duration. |
-| **Multiple Choice** | Listen for the missing word and select an answer. Replay the line if needed. Choose **Next Line** when prompted. |
-| **Typing** | Type the original word and press Enter. If you use **Reveal Answer**, type the revealed word to continue. |
+| [**Watch**](images/04_workspace_watch_mode.png) | Select a timestamp in the transcript. Try **0.75x** and **Repeat 3x**. Pause and select an underlined word to check its meaning. |
+| [**Karaoke**](images/05_workspace_karaoke_mode.png) | Follow the highlighted words aloud. Return to **1x** when you can keep up. Word timing is estimated from each line’s duration. |
+| [**Multiple Choice**](images/06_workspace_multiple_choice.png) | Listen for the missing word and select an answer. Replay the line if needed. Choose **Next Line** when prompted. |
+| [**Typing**](images/07_workspace_typing_mode.png) | Type the original word and press Enter. If you use **Reveal Answer**, type the revealed word to continue. |
 
-**Focus Mode** hides the surrounding controls and transcript. Press Escape to return.
+[**Focus Mode**](images/09_focus_mode.png) hides the surrounding controls and transcript. Press Escape to return.
 
 ### Change difficulty or restart
 

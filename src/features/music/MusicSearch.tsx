@@ -10,6 +10,7 @@ import { searchResults, type SearchResult } from './searchResults';
 const initialCount = 8;
 
 interface MusicSearchProps {
+  modern?: boolean;
   checks: RecordingChecks;
   library?: HomeLibrary;
   onResume: (project: VideoProject) => Promise<void>;
@@ -38,7 +39,7 @@ export function SearchInstead({ onClick }: { onClick: () => void }) {
   );
 }
 
-export function MusicSearch({ checks, library, onResume, apiUrl, autoFocus, onLinkChange, onImportLink, onSelect }: MusicSearchProps) {
+export function MusicSearch({ modern, checks, library, onResume, apiUrl, autoFocus, onLinkChange, onImportLink, onSelect }: MusicSearchProps) {
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<SearchKind>('songs');
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -155,7 +156,7 @@ export function MusicSearch({ checks, library, onResume, apiUrl, autoFocus, onLi
   }
 
   return (
-    <div className="max-w-2xl mx-auto space-y-4 text-left">
+    <div className="music-search max-w-2xl mx-auto space-y-4 text-left">
       <form onSubmit={event => { event.preventDefault(); search(kind); }}
         className="flex items-center gap-2 p-2 bg-slate-900/90 rounded-2xl border border-slate-800 shadow-xl focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20">
         <Search className="w-5 h-5 text-slate-400 shrink-0 ml-2" />
@@ -164,7 +165,7 @@ export function MusicSearch({ checks, library, onResume, apiUrl, autoFocus, onLi
           ref={searchInput}
           autoFocus={autoFocus}
           aria-label="Song title or artist"
-          placeholder="Song title, artist or paste a public YouTube video URL"
+          placeholder={modern ? 'Song, artist or link' : 'Song title, artist or paste a public YouTube video URL'}
           value={query}
           onChange={event => {
             request.current?.abort();
@@ -184,7 +185,7 @@ export function MusicSearch({ checks, library, onResume, apiUrl, autoFocus, onLi
         </button>
       </form>
 
-      {!isLink && <div className="flex items-center gap-2 text-sm">
+      {!isLink && <div className="search-filter flex items-center gap-2 text-sm">
         {(['songs', 'videos'] as const).map(filter => (
           <button key={filter} type="button" aria-pressed={kind === filter}
             onClick={() => {
@@ -200,7 +201,7 @@ export function MusicSearch({ checks, library, onResume, apiUrl, autoFocus, onLi
         <span className="ml-auto text-xs text-slate-400">YouTube Music</span>
       </div>}
 
-      <p role="status" className="text-sm text-slate-400">
+      <p role="status" data-prompt={!searching && !message && !isLink && kind === 'songs' && !results.length} className="text-sm text-slate-400">
         {searching ? 'Searching YouTube Music…' : message || (isLink
           ? 'On the next screen, you’ll need to upload a CSV, SRT or VTT subtitle file.'
           : kind === 'songs'
@@ -230,7 +231,7 @@ export function MusicSearch({ checks, library, onResume, apiUrl, autoFocus, onLi
       )}
 
       {results.length > 0 && (
-        <ul className="rounded-2xl border border-slate-800 bg-slate-900/80 divide-y divide-slate-800 overflow-hidden">
+        <ul className="search-results rounded-2xl border border-slate-800 bg-slate-900/80 divide-y divide-slate-800 overflow-hidden">
           {(expanded ? results : results.slice(0, initialCount)).map((item, index) => {
             const selected = selection?.id === item.videoId;
             const loading = selected && !selection.error && !selection.saved;

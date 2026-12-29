@@ -51,7 +51,7 @@ export const YouTubeUrlForm: React.FC<YouTubeUrlFormProps> = ({ onSubmit, unavai
   };
 
   return (
-    <form onSubmit={handleSubmit} className="w-full max-w-2xl mx-auto space-y-3">
+    <form onSubmit={handleSubmit} className="video-link w-full max-w-2xl mx-auto space-y-3">
       <div className="relative flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2 bg-slate-900/90 rounded-2xl border border-slate-800/80 shadow-xl focus-within:border-indigo-500/50 focus-within:ring-2 focus-within:ring-indigo-500/20 transition-all">
         <div className="flex items-center pl-3 pr-1 text-slate-400 gap-2.5">
           <YoutubeIcon className="w-5 h-5 text-red-500 shrink-0" />

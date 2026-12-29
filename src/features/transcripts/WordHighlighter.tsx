@@ -51,7 +51,8 @@ export const WordHighlighter: React.FC<WordHighlighterProps> = ({
         const isActive = idx === activeIndex;
         const isSpoken = idx < activeIndex;
 
-        const style = isActive ? activeWordClassName : isSpoken ? spokenWordClassName : wordClassName;
+        const style = isActive ? 'word-active ' + activeWordClassName
+          : isSpoken ? 'word-spoken ' + spokenWordClassName : 'word-upcoming ' + wordClassName;
 
         return (
           <React.Fragment key={idx}>

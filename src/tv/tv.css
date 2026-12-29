@@ -1,4 +1,5 @@
 @import './library.css';
+@import './discovery.css';
 
 @font-face {
   font-family: Inter; src: url('./inter.woff2') format('woff2');
@@ -53,7 +54,7 @@ main button:enabled:active { transform: scale(.96) }
 }
 .artwork svg { width: 30%; height: 30%; stroke-width: 1.5 }
 .artwork img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
-.dialog { justify-content: center; align-items: center; text-align: center; background: #101115 }
+.dialog:not(.preview) { justify-content: center; align-items: center; text-align: center; background: #101115 }
 .confirmation, .restart-dialog {
   color: var(--paper); background: #252529ed; border: 0; border-radius: 1.6rem; width: 46rem;
   text-align: center; padding: 3rem; box-shadow: 0 1.2rem 4rem #0004;
@@ -121,14 +122,6 @@ input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
 .letter-bank { grid-column: 1 / -1; margin-top: .6vw }
 .letter-bank b { color: white }
 .letter-bank button { flex: 1; padding-inline: .25em; min-width: 0 }
-.receive { flex-direction: row; align-items: center; justify-content: space-between }
-.receive > div { flex: 1; max-width: 50vw }
-.receive h1 { font-size: 2.55rem; margin-top: .3em }
-.receive img { width: 31vw; border-radius: 1.5vw }
-.receive p, .receive strong { display: block; margin: 1.4vw 0; font-size: 1.18rem }
-.receive .small { font-size: .95rem }
-.receive [data-row] { margin-top: 2.6vw; gap: 1.5vw }
-
 .exercise h2 { max-height: 15vw; overflow: hidden }
 .exercise h2.long { font-size: 1.22rem }
 .lyrics h2 { max-height: 18vw; overflow: hidden }
@@ -197,24 +190,3 @@ input { background: #eee; color: #171729; min-width: 0; width: 100%; flex: 1 }
 .review-message { display: grid; place-content: center; justify-items: center; gap: .65vw; background: #1b1e35; border-radius: 1.15vw }
 .review-message svg { color: var(--positive); width: 3vw; height: 3vw }
 .result-actions { justify-content: center; gap: 1.6vw; margin-top: .6vw }
-
-.song-search { gap: 2.6vh }
-.song-search h1 { font-size: 1.5rem }
-.song-search header span { margin-left: auto }
-.song-search input { background: var(--panel); color: white; font-weight: 400 }
-.song-search input::placeholder { color: var(--muted) }
-.song-search input:focus { background: white; color: #112233 }
-.song-search input:focus::placeholder { color: #555970 }
-.song-search [role=status] { margin-left: .6vw; font-size: .96rem }
-.matches { flex: 1; min-height: 0; overflow-y: auto; margin: -.65vw; padding: .65vw; scroll-padding: .9vw }
-.matches [data-row] + [data-row] { margin-top: 1.15vw }
-.matches button { width: 100%; padding: .58vw 1.45vw .58vw .7vw }
-.matches .cover {
-  display: grid; place-items: center; width: 5.3vw; height: 5.3vw; position: relative;
-  background: #121427; border-radius: .62vw; overflow: hidden; color: var(--positive);
-}
-.matches img { position: absolute; width: 100%; height: 100%; object-fit: cover }
-.credit { flex: 1; min-width: 0; text-align: left; margin: 0 .7vw }
-.credit > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.credit span, .duration { font-weight: 400; font-size: .93rem; opacity: .82 }
-.duration { margin-right: 2vw; font-variant-numeric: tabular-nums }

@@ -370,7 +370,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
 
   if (summary) return <main className="lesson">
     {header}
-    <QuizSummary typing={mode === 'typing'} canReplay={!quiet}
+    <QuizSummary project={project!} typing={mode === 'typing'} canReplay={!quiet}
       isStarter={project!.id === starter.id} questions={questions.length} round={round} exit={exit}
       targets={targets} focusIndex={replayFocus.current}
       replay={target => {

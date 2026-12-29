@@ -178,7 +178,9 @@ test('groups wrong guesses by word and scrolls the full review with the D-pad', 
     await expect(phrases.nth(i)).toBeFocused();
   }
   await expect(review.getByText('first guess')).toBeInViewport({ ratio: 1 });
-  await press(page, 'ArrowUp', 'ArrowLeft', 'ArrowLeft');
+  await press(page, 'ArrowUp');
+  await expect(page.getByRole('button', { name: 'Type', exact: true })).toBeFocused();
+  await press(page, 'ArrowLeft', 'ArrowLeft', 'ArrowLeft');
   await expect(page.getByRole('button', { name: 'Watch', exact: true })).toBeFocused();
   await press(page, 'Enter');
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeFocused();

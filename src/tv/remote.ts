@@ -82,7 +82,7 @@ export function handleRemote(event: KeyboardEvent) {
   }
   const next = rows[index + (key === 'ArrowDown' ? 1 : -1)];
   if (!next) return;
-  if (key === 'ArrowUp' && active.closest('.exercise')) {
+  if (key === 'ArrowUp' && active.closest('.exercise, .review')) {
     const mode = next.find(node => node.matches('header button[aria-pressed="true"]'));
     if (mode) {
       mode.focus();

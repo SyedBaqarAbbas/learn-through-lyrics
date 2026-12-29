@@ -1,6 +1,7 @@
 @import './library.css';
 @import './discovery.css';
 @import './lesson.css';
+@import './results.css';
 
 @font-face {
   font-family: Inter; src: url('./inter.woff2') format('woff2');
@@ -68,44 +69,3 @@ main button:enabled:active { transform: scale(.96) }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important }
 }
-.summary { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1.5vw; padding-top: 1vw }
-.result, .result dl, .review-title, .review-title span, .summary h3, .review h4, .guesses, .guesses s {
-  display: flex; align-items: center; gap: .65em;
-}
-.result, .review-title { justify-content: space-between }
-.result { position: relative; background: linear-gradient(110deg,#302a4c,#21253d); padding: 1vw 2.2vw; border-radius: 1.4vw }
-.result h2 { font-size: 1.8rem; line-height: 1.2; margin-top: .35em; letter-spacing: -.035em }
-.result p { margin: .3em 0 0; color: var(--muted); font-size: .94rem }
-.result dl { margin: 0; gap: 0 }
-.result dl div { display: flex; flex-direction: column-reverse; align-items: center; padding: 0 1.8vw; border-left: 1px solid #ffffff29 }
-.result dl div:last-child { padding-right: 0 }
-.result dt, .review-title span, .review article > div + div > span { color: var(--muted); font-size: .94rem }
-.result dt { text-align: center }
-.result dd { margin: 0; font-size: 1.62rem; font-weight: 700; font-variant-numeric: tabular-nums }
-.result dl div:nth-child(2) dd { color: var(--positive) }
-.summary h3, .review h4 { margin: 0; font-size: 1.23rem }
-.review-title svg { color: var(--positive) }
-.review, .review-message { flex: 1; min-height: 0 }
-.review { overflow-y: auto; border-radius: 1.15vw; background: #1b1e35 }
-.review article:focus-within { background: #292f4c }
-.review article {
-  display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) auto 9rem; align-items: center;
-  gap: 2vw; padding: 1.25vw 1.8vw; min-height: 50%; overflow-wrap: anywhere;
-}
-.review article > button { padding-inline: .4em }
-.review-meaning { display: flex; align-items: center; gap: .75em; min-width: 0; color: var(--positive) }
-.review-meaning strong { max-width: 20vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.review-meaning span { color: inherit; font-size: 1.08rem }
-.review article > span { color: var(--muted); text-align: center }
-.review article:only-child { min-height: 100% }
-.review article:only-child h4 { font-size: 1.55rem }
-.review article:only-child p { font-size: 1.26rem }
-.review article + article { border-top: 1px solid #ffffff24 }
-.review h4 { color: var(--positive); gap: .4em }
-.review p { font-size: 1.09rem; color: #e2e3ef; margin-top: .25em }
-.guesses { flex-wrap: wrap; margin-top: .35em; gap: .4em }
-.guesses s { max-width: 100%; color: #ffb7be; background: #48273c; border-radius: .45em; padding: .18em .55em; gap: .3em; font-weight: 600 }
-.guesses svg { width: 1em; height: 1em }
-.review-message { display: grid; place-content: center; justify-items: center; gap: .65vw; background: #1b1e35; border-radius: 1.15vw }
-.review-message svg { color: var(--positive); width: 3vw; height: 3vw }
-.result-actions { justify-content: center; gap: 1.6vw; margin-top: .6vw }

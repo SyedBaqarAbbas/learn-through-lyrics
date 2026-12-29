@@ -1,4 +1,4 @@
-import { tvExercise } from './home';
+import { credits, tvExercise } from './home';
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Play, Clock, Trash2, BookOpen, Plus, Search, AudioLines } from 'lucide-react';
@@ -14,7 +14,7 @@ import type { TvProgress } from './round';
 import { homeLibrary, lessonIdentity, type HomeLibrary } from '../features/persistence/home';
 import { starter } from './starter';
 import { handleRemote } from './remote';
-import { Artwork, credits } from './Artwork';
+import { Artwork } from './Artwork';
 import './tv.css';
 
 export function TvApp() {

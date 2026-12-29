@@ -1,7 +1,7 @@
 import { practiceLines } from '../features/exercises/exerciseGenerator';
 import type { VideoProject } from '../types/transcript';
 import { pendingReviews, questionIndex, restoreRounds, reviewTargets, type PracticeMode, type TvProgress } from './round';
-import { exerciseStatus } from '../features/persistence/home';
+import { exerciseStatus, lessonIdentity } from '../features/persistence/home';
 
 export function tvExercise(project: VideoProject, saved: TvProgress) {
   if (saved.mode !== 'multiple-choice' && saved.mode !== 'typing') return;
@@ -32,4 +32,12 @@ export function tvExercise(project: VideoProject, saved: TvProgress) {
     if (alternate.unfinished) return alternate;
   }
   return current;
+}
+
+// Only music imports use the title — byline convention.
+export function credits(project: VideoProject) {
+  const identity = lessonIdentity(project);
+  const split = project.tracks[0].format === 'lrc' ? identity.title.lastIndexOf(' — ') : -1;
+  return split <= 0 ? { ...identity, artist: '' }
+    : { ...identity, title: identity.title.slice(0, split), artist: identity.title.slice(split + 3) };
 }

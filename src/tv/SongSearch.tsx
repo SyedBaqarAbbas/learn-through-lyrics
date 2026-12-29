@@ -1,3 +1,4 @@
+import { credits } from './home';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, Check, Keyboard, Plus, Search } from 'lucide-react';
 import type { SearchResult } from '../features/music/searchResults';
@@ -5,7 +6,7 @@ import { retryLabels, type RecordingChecks } from '../features/music/useRecordin
 import { searchQuery, type SearchKind } from '../features/music/api';
 import { saveProject } from '../features/persistence/db';
 import type { VideoProject } from '../types/transcript';
-import { Artwork, credits } from './Artwork';
+import { Artwork } from './Artwork';
 import { createLesson } from './importLesson';
 import { findLyrics, searchMusic } from './music';
 

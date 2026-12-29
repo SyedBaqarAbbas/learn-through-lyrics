@@ -16,7 +16,7 @@ test('opens, plays, moves between lines and returns with the remote', async ({ p
   await press(page, 'Enter');
   await expect(button('Pause')).toBeFocused();
   await expect(page.locator('.now')).toBeVisible();
-  await press(page, 'Enter', 'ArrowRight', 'ArrowRight');
+  await press(page, 'Enter', 'ArrowRight');
   await expect(button('Next line')).toBeFocused();
   await press(page, 'Enter');
   await expect(page.getByText('Line 2 of 6')).toBeVisible();
@@ -77,7 +77,7 @@ test('accepts an incoming project, reopens it from storage and removes it', asyn
   const open = page.getByRole('button', { name: 'Open lesson', exact: true });
   await importLesson(page, 'Start,Duration,Text\n0,3,First line\n3,4,Second line');
   await expect(play).toBeFocused();
-  await press(page, 'ArrowRight', 'ArrowRight', 'Enter');
+  await press(page, 'ArrowRight', 'Enter');
   await expect(page.getByText('Line 2 of 2')).toBeVisible();
   await page.reload();
   const lesson = page.getByRole('button', { name: /^My video.*Example.csv/ });

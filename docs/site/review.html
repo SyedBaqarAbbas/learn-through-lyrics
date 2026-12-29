@@ -1,19 +1,29 @@
-<ol class="steps">
-  <li>
-    <h2>Listen for the difference</h2>
-    <p>At the end of a <a href="listen.html">Multiple Choice or Typing quiz</a>, find <strong>Words to Revise</strong>. Compare your guess with the original line. Choose <strong>Replay phrase</strong> when audio is available and listen for the sound that changed the word.</p>
-  </li>
-  <li>
-    <h2>Try only the words you missed</h2>
-    <p>Select <strong>Type missed words</strong>. Each sentence comes back with a gap. Type the word and choose <strong>Check answer</strong>. Your original results stay visible after review, so you can see what you fixed.</p>
-    <p>In the two-question starter, choose <strong>Review missed words</strong> instead. You’ll get another set of choices for each correction.</p>
-  </li>
-  <li>
-    <h2>Pick up where you stopped</h2>
-    <p>On your next visit, choose <strong>Continue</strong> for your latest unfinished practice, or open a specific recording in <strong>Recent lessons</strong>. Use <strong>New attempt</strong> for a fresh run alongside the saved one.</p>
-    <details>
-      <summary>Moving to a different device?</summary>
-      <p id="backup">Use <strong>Download Project</strong> in the lesson to save a JSON file. On the other device, choose <strong>Restore Backup</strong> at the bottom of Home. Repeat for each lesson you want to keep. The backup includes the video link, subtitles and progress, but no media files.</p>
-    </details>
-  </li>
-</ol>
+<div class="example">
+  <img src="art/review.webp" width="960" height="540" alt="">
+  <form class="recall" hidden>
+    <label id="recall-prompt" for="word">We <span aria-hidden="true">_____</span><span class="sr">blank</span> the last train to the sea.</label>
+    <div class="controls">
+      <input id="word" type="text" aria-label="Missing word" aria-describedby="recall-prompt" placeholder="Missing word" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="32">
+      <button class="button">Check</button>
+    </div>
+    <p class="feedback" role="status">Can you remember the word without the audio?</p>
+  </form>
+  <noscript><p>What’s the past tense of “catch”? We caught the last train to the sea.</p></noscript>
+</div>
+
+<div class="steps">
+  <h2>Hear what changed</h2>
+  <p>After a quiz, find <strong>Words to Revise</strong>. Compare your guess with the original line. Choose <strong>Replay phrase</strong> when audio is available.</p>
+  <h2>Try just the gaps</h2>
+  <p>Choose <strong>Type missed words</strong>, fill each gap and select <strong>Check answer</strong>. Your original score stays intact. In the English starter, use <strong>Review missed words</strong>.</p>
+  <details>
+    <summary>Come back tomorrow</summary>
+    <p>Choose <strong>Continue</strong> on Home for your last unfinished exercise. In <strong>Recent lessons</strong>, use <strong>New attempt</strong> to keep the original and start again.</p>
+  </details>
+  <details id="backup">
+    <summary>Move a lesson or recover a save</summary>
+    <p>In the original browser, open each lesson and choose <strong>Download Project</strong>. The JSON file holds the video link, subtitles and progress. It leaves out the recording.</p>
+    <p>Saved on the old GitHub Pages site? <a href="../app/backup.html">Open your old library</a> in that browser to download the file.</p>
+    <p>On the new device, choose <strong>Restore Backup</strong> at the bottom of <a href="{{app}}">Home</a>. Choose <strong>Keep both</strong> to preserve an existing attempt. You can also <a href="tv.html#transfer">send the file to Android TV</a>.</p>
+  </details>
+</div>

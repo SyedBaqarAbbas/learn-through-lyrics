@@ -1,6 +1,6 @@
 # Learning Through Lyrics · Web user guide
 
-[Try a listening sample](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/) · [Open the app](https://learn-through-lyrics.vercel.app/) · [Set up Android TV](https://github.com/SyedBaqarAbbas/learn-through-lyrics/blob/main/docs/android-tv.md)
+[Try a listening sample](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/) · [Open the app](https://learn-through-lyrics.vercel.app/) · [Explore Android TV](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/tv.html)
 
 If you can sing the chorus but lose the words in the verse, start with the line that trips you up. Replay it slowly, try it without subtitles, then check what you heard.
 
@@ -21,7 +21,7 @@ If you can sing the chorus but lose the words in the verse, start with the line 
 
 ### CSV format reference
 
-Use a row for each line. Give the start time and duration in seconds. Put quotes around text that contains a comma.
+[Download the example CSV](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/example.csv) and replace the sample lines with your own. Use a row for each line. Give the start time and duration in seconds. Put quotes around text that contains a comma.
 
 ```csv
 Start,Duration,Text
@@ -67,6 +67,8 @@ In Typing, choose **Preview line · Unscored** before your first guess to see th
 In the English starter, choose **Review missed words** for another try or **Continue English practice** for the next pair of questions.
 
 ## Saved projects
+
+[Move a lesson between devices](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/review.html#backup) or [send it to your TV](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/tv.html#transfer).
 
 Lessons and progress stay in the browser you used and are specific to that site. To move lessons previously saved on GitHub Pages, open `https://syedbaqarabbas.github.io/learn-through-lyrics/app/backup.html` in the original browser, download each project and restore it on Vercel. Before clearing site data or switching browsers, devices or sites, back up each lesson you want to keep.
 

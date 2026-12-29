@@ -4,19 +4,19 @@
 
 Replay the line you keep missing, fill in the gaps and come back to just the words that gave you trouble.
 
-[Try two English questions](https://learn-through-lyrics.vercel.app/#starter) without audio or files, [open the app](https://learn-through-lyrics.vercel.app/) or [listen to a sample](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/).
+[Try a four-second listening exercise](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/) from *The Last Train*. Prefer to practice in silence? [Try two English questions](https://learn-through-lyrics.vercel.app/#starter).
 
-1. [Bring a song you love](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/start.html) with a YouTube link and timed subtitles.
-2. [Catch a fast line](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/listen.html) by slowing it down and trying it again at full speed.
-3. [Remember the tricky words](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/review.html) with a short review of your missed answers.
+1. [Pick a song](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/start.html) with synced lyrics or bring your own subtitles.
+2. [Catch a fast line](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/listen.html) at 0.75× speed, then hide the words.
+3. [Check your recall](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/review.html) and practice just the words you missed.
 
-See the [full user guide](docs/documentation.md) for controls, file formats and troubleshooting.
+[Open the web app](https://learn-through-lyrics.vercel.app/) or see the [full user guide](docs/documentation.md) for controls, file formats and troubleshooting.
 
 ---
 
 ## Android TV
 
-[Install Learning Through Lyrics on Android TV](docs/android-tv.md#build-and-install-a-personal-apk) and try **The Last Train** offline with your remote. To add a song, choose **Search music** and select **Add to library** to save it with synced lyrics under **My lessons**.
+[Explore the TV screens](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/tv.html) or [install Learning Through Lyrics on Android TV](docs/android-tv.md#build-and-install-a-personal-apk) and try **The Last Train** offline with your remote. To add a song, choose **Search music** and select **Add to library** to save it with synced lyrics under **My lessons**.
 
 Highlight **Quiz** or **Type** to [preview your progress](docs/android-tv.md#resume-a-lesson-or-change-difficulty). On TV, each mode keeps its own answers, level and score. Use **Letters** to spell with the remote or **Meaning** to look up a missed word during review.
 
@@ -89,6 +89,9 @@ npm run build
 # 8. Build and preview the GitHub Pages layout instead
 npm run build:pages
 npm run preview
+
+# 9. Build and test the Pages site in Chromium
+npm run test:pages
 ```
 
 ---

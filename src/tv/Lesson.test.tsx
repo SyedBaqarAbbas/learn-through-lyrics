@@ -352,6 +352,50 @@ it('keeps Letters across Type questions and missed words while clearing each dra
   view.unmount();
 }, 10000);
 
+it.each([false, true])('respects Keep Letters = %s when leaving a solved review before auto-advance', keep => {
+  const first = open('review-letters');
+  const saved = latest();
+  first.unmount();
+  saved.rounds!.typing.textOnly = true;
+  const view = open('review-letters', saved);
+  fireEvent.click(button('Type'));
+  vi.useFakeTimers();
+  try {
+    for (const word of ['red', 'blue']) {
+      for (const attempt of ['gray', word]) {
+        fireEvent.change(screen.getByRole('textbox'), { target: { value: attempt } });
+        fireEvent.click(button('Check'));
+      }
+      act(() => vi.advanceTimersByTime(450));
+    }
+
+    fireEvent.click(button('Retry 2 missed words'));
+    fireEvent.click(button('Letters'));
+    if (keep) fireEvent.click(button('Keep Letters on for later questions'));
+    fireEvent.click(button('r'));
+    // Leaving an unfinished word must preserve both the draft and its Letters.
+    fireEvent.click(button('Back to results'));
+    fireEvent.click(button('Resume 2 missed words'));
+    expect(view.container.querySelector('.letter-bank b')).toHaveTextContent(/^r$/);
+    for (const letter of 'ed') fireEvent.click(button(letter));
+    fireEvent.click(button('Check'));
+    expect(screen.getByRole('status')).toHaveTextContent('Correct!');
+    fireEvent.click(button('Back to results'));
+    fireEvent.click(button('Resume 1 missed word'));
+    expect(screen.getByText('Missed word 2 of 2')).toBeVisible();
+    if (keep) {
+      expect(button('b')).toHaveFocus();
+      expect(view.container.querySelector('.letter-bank b')).toHaveTextContent(/^____$/);
+    } else {
+      expect(view.container.querySelector('.letter-bank')).toBeNull();
+      expect(screen.getByRole('textbox')).toHaveFocus();
+    }
+  } finally {
+    view.unmount();
+    vi.useRealTimers();
+  }
+});
+
 it('keeps rapid Down and OK inside correct feedback through Quiz and missed-word review', () => {
   const first = open('remote-colors');
   const saved = latest();

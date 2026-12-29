@@ -1,5 +1,6 @@
 import './design/web.css';
 import './design/home.css';
+import './design/workspace.css';
 import { PanelsTopLeft, Play } from 'lucide-react';
 import fontLicense from '../android/app/src/main/assets/Inter-LICENSE.txt?url';
 import mark from '../docs/site/art/mark.svg';
@@ -723,7 +724,7 @@ export function App() {
 
   // Keep native Tab order aligned with the stacked layout without moving the player.
   const settings = (
-    <div inert={isFocusMode} className="flex flex-wrap items-center gap-3 text-xs max-lg:order-1">
+    <div inert={isFocusMode} className="practice-settings flex flex-wrap items-center gap-3 text-xs max-lg:order-1">
       {(mode === 'multiple-choice' || mode === 'typing') && (
         <div className="flex flex-wrap items-center gap-1.5 xl:max-w-80">
           <label htmlFor="quiz-difficulty" className="text-slate-400 font-medium">
@@ -778,7 +779,7 @@ export function App() {
   );
 
   const questionPanel = exercise && (
-    <div key="question-panel" ref={exercisePanel} className={`lg:col-start-2 lg:row-start-1 lg:row-span-2 min-w-0 space-y-2 ${isFocusMode ? 'scroll-mt-2' : 'scroll-mt-28'}`}>
+    <div key="question-panel" ref={exercisePanel} className={`question-area lg:col-start-2 lg:row-start-1 lg:row-span-2 min-w-0 space-y-2 ${isFocusMode ? 'scroll-mt-2' : 'scroll-mt-28'}`}>
       {!quizComplete && (
         <p className="text-xs font-semibold text-indigo-300">
           Question {Math.max(1, pendingIndex + (showPending ? 1 : 0))} of {quizCues.length}
@@ -976,7 +977,7 @@ export function App() {
 
         {view === 'workspace' && audio.picker}
         {playerError && view !== 'home' && (
-          <section className="max-w-2xl mx-auto space-y-4 text-center">
+          <section className="media-error max-w-2xl mx-auto space-y-4 text-center">
             <h2 role="alert" className="text-lg font-semibold text-amber-300">{playerError}</h2>
             <div className="flex justify-center gap-3">
               <button className="rounded-xl bg-indigo-600 px-4 py-2" onClick={retryRecording}>Retry</button>
@@ -1010,7 +1011,7 @@ export function App() {
 
         {/* VIEW 2: IMPORT SUBTITLES */}
         {view === 'import' && pendingVideo && !playerError && (
-          <div className="py-6 space-y-6 max-w-3xl mx-auto">
+          <div className="import-page py-6 space-y-6 max-w-3xl mx-auto">
             {!practiceWithoutAudio && (
               <div className="max-w-md mx-auto space-y-2 text-center">
                 <p>Play the video to check it works before importing subtitles.</p>
@@ -1030,14 +1031,18 @@ export function App() {
 
         {/* VIEW 3: LEARNING WORKSPACE */}
         {view === 'workspace' && project && !playerError && (
-          <div className={exerciseFirst ? 'grid grid-cols-1 gap-6 [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-indigo-300 [&_:focus-visible]:scroll-mt-28' : 'space-y-6'}>
+          <div data-session={mode} className={exerciseFirst ? 'grid grid-cols-1 gap-6 [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-indigo-300 [&_:focus-visible]:scroll-mt-28' : 'space-y-6'}>
             {saveFailed && (
               <p role="alert" className="text-sm text-amber-300">
                 Progress could not be saved in this browser. Download the project to keep a backup.
               </p>
             )}
+            {modern && !noVideo && !practiceWithoutAudio && (
+              <img className="session-light" src={`https://img.youtube.com/vi/${project.youtubeVideoId}/hqdefault.jpg`}
+                alt="" key={project.youtubeVideoId} onError={event => { event.currentTarget.hidden = true; }} />
+            )}
             {/* Top Workspace Header Bar */}
-            <div inert={isFocusMode} className={`flex flex-col xl:flex-row xl:items-center justify-between gap-4 p-4 bg-slate-900/80 border border-slate-800 rounded-2xl shadow-lg ${exerciseFirst ? 'max-lg:contents' : ''}`}>
+            <div inert={isFocusMode} className={`session-header flex flex-col xl:flex-row xl:items-center justify-between gap-4 p-4 bg-slate-900/80 border border-slate-800 rounded-2xl shadow-lg ${exerciseFirst ? 'max-lg:contents' : ''}`}>
               <div className={`min-w-0 flex-1 ${exerciseFirst ? 'max-lg:order-1' : ''}`}>
                 <h2 className="text-base font-bold text-slate-100 line-clamp-2 wrap-anywhere">
                   {project.title || `YouTube Video (${project.youtubeVideoId})`}
@@ -1048,7 +1053,7 @@ export function App() {
               </div>
 
               {/* Learning Mode Tabs */}
-              <div className="flex flex-wrap items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 sm:max-w-sm">
+              <div className="practice-modes flex flex-wrap items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 sm:max-w-sm">
                 {(['watch', 'karaoke', 'multiple-choice', 'typing'] as LearningMode[]).map((m) => (
                   <button
                     key={m}
@@ -1110,9 +1115,9 @@ export function App() {
                     </button>
                   </div>
                 )}
-                <div className={`grid items-start lg:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4 lg:gap-6 ${isFocusMode ? 'w-full max-w-7xl mx-auto my-auto' : ''}`}>
+                <div className={`player-layout grid items-start lg:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4 lg:gap-6 ${isFocusMode ? 'w-full max-w-7xl mx-auto my-auto' : ''}`}>
                   {stackedExercise && questionPanel}
-                  <div className="min-w-0 space-y-3">
+                  <div className="media-column min-w-0 space-y-3">
                     {silent ? <AudioPanel/> : practiceWithoutAudio ? (
                       <div className="rounded-xl bg-slate-900 p-4">
                         <p className="font-semibold">Text only · Practice without audio</p>
@@ -1149,7 +1154,7 @@ export function App() {
 
                   {/* Place the active lyric beside the player, leaving speed and replay directly below it. */}
                   {!exercise && (
-                    <div className="lg:col-start-2 lg:row-start-1 lg:row-span-2 min-w-0">
+                    <div className="lyric-column lg:col-start-2 lg:row-start-1 lg:row-span-2 min-w-0">
                       {mode === 'watch' && (
                         <WatchMode
                           currentCue={currentCue}
@@ -1202,7 +1207,7 @@ export function App() {
 
               {/* Synchronized Transcript */}
               <div inert={isFocusMode} className={exerciseFirst ? 'min-w-0 max-lg:order-2' : 'min-w-0'}>
-                <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+                <div className="track-lines bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
                   <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                     <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
                       <SubtitlesIcon className="w-4 h-4 text-indigo-400" />

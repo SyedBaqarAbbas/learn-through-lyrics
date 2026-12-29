@@ -151,7 +151,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
   }
 
   return (
-    <div className="w-full max-w-3xl mx-auto p-6 sm:p-10 bg-slate-900/95 border border-slate-800 rounded-3xl shadow-2xl space-y-8 animate-in fade-in zoom-in-95 duration-300 relative overflow-hidden">
+    <div className="quiz-results w-full max-w-3xl mx-auto p-6 sm:p-10 bg-slate-900/95 border border-slate-800 rounded-3xl shadow-2xl space-y-8 animate-in fade-in zoom-in-95 duration-300 relative overflow-hidden">
       {/* Subtle Glowing Radial Background Effect */}
       <div className="absolute -top-24 -left-24 w-72 h-72 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute -bottom-24 -right-24 w-72 h-72 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -197,7 +197,7 @@ export const GameCompletionSummary: React.FC<GameCompletionSummaryProps> = ({
       </div>
 
       {/* Primary Metrics Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 relative z-10">
+      <div className="score-metrics grid grid-cols-2 sm:grid-cols-4 gap-4 relative z-10">
         <div className="p-4 bg-slate-950/70 border border-slate-800/80 rounded-2xl text-center space-y-1">
           <span className="text-xs text-slate-400 font-medium uppercase tracking-wider">Final Score</span>
           <p className="text-2xl sm:text-3xl font-extrabold text-indigo-400 font-mono">{score}</p>

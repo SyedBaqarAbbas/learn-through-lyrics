@@ -16,7 +16,7 @@ export function AudioSourceControl({ audio, noVideo, onToggleVideo }: SourceProp
   const Icon = noVideo ? Video : VideoOff;
   const comingSoon = !noVideo && !noVideoEnabled;
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+    <div className="source-controls flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       <VideoSourceButton type="button" onClick={onToggleVideo} disabled={audio.pending}
         comingSoon={comingSoon} aria-describedby={noVideo ? undefined : 'audio-file-info'}
         className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 font-semibold text-indigo-200 enabled:hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-indigo-300">

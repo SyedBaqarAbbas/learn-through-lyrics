@@ -1,0 +1,68 @@
+.home { position: relative; isolation: isolate; overflow: hidden; gap: 0 }
+.hero, .hero::after { position: absolute; inset: 0; z-index: -1 }
+.hero { background: #0b0b0d }
+.hero .artwork {
+  position: absolute; right: 0; top: -8.25rem; width: 58rem; height: 58rem;
+  -webkit-mask-image: linear-gradient(90deg, transparent, black 47%);
+}
+.hero .artwork img { filter: saturate(1.16) }
+.hero::after {
+  content: ''; z-index: 0;
+  background: linear-gradient(transparent 31%, #0b0b0d70 45%, #0b0b0d 66%),
+    linear-gradient(90deg, #0b0b0df5, #0b0b0da1 32%, transparent 71%),
+    linear-gradient(#09080a55, transparent 19%);
+}
+.home header { justify-content: center }
+.brand {
+  position: absolute; left: var(--side); display: flex; gap: .65rem; align-items: center;
+  font-size: 1.54rem; font-weight: 710; letter-spacing: -.046em;
+}
+.brand svg { height: 2rem; width: 2rem; stroke-width: 3 }
+.home header button { background: #231f22ab; min-height: 3.1rem; font-size: 1.22rem; padding-inline: 1.3rem }
+.feature { margin-top: 3.2rem; height: 19.8rem; width: 57rem; text-shadow: 0 .1em 1.2em #09090bab }
+.feature h1 {
+  font-size: 5.6rem; letter-spacing: -.058em; line-height: 1.12; margin-block: .55rem .45rem;
+  white-space: nowrap; text-overflow: ellipsis; overflow: hidden;
+}
+.feature h1.compact { font-size: 3.8rem; line-height: 6.27rem }
+.feature p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #ffffffcc }
+.feature .progress { font-size: 1.28rem; margin-top: .25rem }
+.feature [data-row] { margin-top: 1.9rem }
+.feature .progress + [data-row] { margin-top: .95rem }
+.feature button { padding-inline: 1.55rem }
+.feature button:first-child { min-width: 11.6rem }
+.feature .lucide-play { fill: currentColor; stroke: none }
+.library { position: relative }
+.library h2 { margin-bottom: 1.25rem; font-size: 1.88rem }
+.library > p { max-width: 50rem }
+.shelf {
+  margin: -1rem calc(-1 * var(--side)); padding: 1rem var(--side);
+  gap: 1.6rem; overflow-x: auto; scroll-padding-inline: var(--side);
+}
+.tile { width: 12.85rem; flex: none }
+.project, main .project:enabled:focus {
+  width: 100%; display: block; padding: 0; text-align: left;
+  background: transparent; box-shadow: none; transform: none; color: inherit;
+}
+.project .artwork {
+  width: 100%; aspect-ratio: 1; border-radius: .9rem;
+  transition: transform .22s var(--spring), box-shadow .22s;
+}
+.tile:focus-within .artwork { transform: scale(1.055); box-shadow: 0 0 0 .2rem white, 0 .6rem 1.3rem #0007 }
+.project:active .artwork { transform: scale(.98) }
+.project b, .project small, .shelf-info {
+  display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.project b { margin: .8rem 0 .12rem; font-size: 1.42rem; font-weight: 570 }
+.project small { font-size: 1.24rem; color: var(--muted); font-weight: 450 }
+.shelf-info {
+  position: absolute; top: .5rem; right: 0; max-width: 72%; opacity: 0;
+  font-size: 1.26rem; font-weight: 460; color: var(--muted);
+}
+.tile:focus-within .shelf-info { opacity: 1 }
+.tile-actions { position: relative; height: 0 }
+.tile-actions button {
+  position: absolute; bottom: 3.7rem; right: .2rem; opacity: 0; pointer-events: none;
+  font-size: 1.15rem; padding: 0; width: 2.8rem; min-height: 2.8rem; background: #141419c9;
+}
+.tile:hover .tile-actions button, .tile:focus-within .tile-actions button { opacity: 1; pointer-events: auto }

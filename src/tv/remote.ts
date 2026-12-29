@@ -47,6 +47,20 @@ export function handleRemote(event: KeyboardEvent) {
     return;
   }
   const row = rows[index];
+  const tile = active.closest('.tile');
+  if (tile) {
+    // One horizontal shelf. Down reveals the action for this specific lesson.
+    const removing = !!active.closest('.tile-actions');
+    if (key === 'ArrowDown' || (removing && key === 'ArrowUp')) {
+      tile.querySelector<HTMLButtonElement>(removing ? '.project' : '.tile-actions button')?.focus();
+      return;
+    }
+    if (key === 'ArrowLeft' || key === 'ArrowRight') {
+      const adjacent = key === 'ArrowLeft' ? tile.previousElementSibling : tile.nextElementSibling;
+      adjacent?.querySelector<HTMLButtonElement>('.project')?.focus();
+      return;
+    }
+  }
   if (key === 'ArrowRight' || key === 'ArrowLeft') {
     const nextIndex = row.indexOf(active) + (key === 'ArrowRight' ? 1 : -1);
     const wrap = active.closest('.letters');

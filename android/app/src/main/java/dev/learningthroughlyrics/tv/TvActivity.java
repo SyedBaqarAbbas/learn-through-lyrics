@@ -75,7 +75,7 @@ public final class TvActivity extends Activity {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         web = new WebView(this);
-        web.setBackgroundColor(0xff101124);
+        web.setBackgroundColor(0xff0b0b0d);
         WebSettings settings = web.getSettings();
         settings.setAllowContentAccess(false);
         settings.setAllowFileAccess(false);
@@ -118,10 +118,13 @@ public final class TvActivity extends Activity {
                     return musicResponse(uri);
                 }
                 if (path != null && (path.equals("/tv.html") || path.matches("/assets/[a-zA-Z0-9_.-]+"))) {
-                    String mime = path.endsWith(".js") ? "application/javascript"
+                    String mime = path.endsWith(".woff2") ? "font/woff2"
+                            : path.endsWith(".webp") ? "image/webp"
+                            : path.endsWith(".js") ? "application/javascript"
                             : path.endsWith(".css") ? "text/css" : "text/html";
                     try {
-                        return new WebResourceResponse(mime, "UTF-8", getAssets().open(path.substring(1)));
+                        boolean binary = mime.startsWith("image/") || mime.startsWith("font/");
+                        return new WebResourceResponse(mime, binary ? null : "UTF-8", getAssets().open(path.substring(1)));
                     } catch (IOException ignored) {
                         // Unknown paths must never fall through to a public network request.
                     }

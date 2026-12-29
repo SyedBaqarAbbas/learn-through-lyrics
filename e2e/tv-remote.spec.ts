@@ -93,6 +93,9 @@ test('Type offers assisted remote spelling at 720p and labels the result', async
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await button('Type').click();
   await expect(page.getByPlaceholder('Missing word')).toBeFocused();
+  const guidance = page.getByText('With a remote, move right to Letters (assisted) and press OK.');
+  await expect(guidance).toBeVisible();
+  await expect(guidance).toBeInViewport({ ratio: 1 });
   const press = (key: string) => page.keyboard.press(key);
   for (const key of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'Enter']) await press(key);
   await expect(button('a')).toBeFocused();

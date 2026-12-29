@@ -79,6 +79,13 @@ export function StarterLesson({ hasLessons }: { hasLessons: boolean }) {
     );
   }
 
+  // Consume the docs link once. Reloading or returning Home should not reopen the dialog.
+  useLayoutEffect(() => {
+    if (location.hash !== '#starter') return;
+    history.replaceState(history.state, '', location.pathname + location.search);
+    dialog.current?.showModal();
+  }, []);
+
   useLayoutEffect(() => {
     if (!confirming) return;
     const timer = window.setTimeout(() => {

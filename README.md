@@ -2,9 +2,15 @@
 
 > **Learn languages through the videos you love.**
 
-LTL turns YouTube videos into listening exercises. Paste a link and import CSV, SRT or VTT subtitles, or try experimental music search to create a project with synced lyrics in one step.
+Replay the line you keep missing, fill in the gaps and come back to just the words that gave you trouble.
 
-📖 **[Read the Full User Guide →](docs/documentation.md)**
+[Try two English questions](https://learn-through-lyrics.vercel.app/#starter) without audio or files, [open the app](https://learn-through-lyrics.vercel.app/) or [listen to a sample](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/).
+
+1. [Bring a song you love](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/start.html) with a YouTube link and timed subtitles.
+2. [Catch a fast line](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/listen.html) by slowing it down and trying it again at full speed.
+3. [Remember the tricky words](https://syedbaqarabbas.github.io/learn-through-lyrics/docs/review.html) with a short review of your missed answers.
+
+See the [full user guide](docs/documentation.md) for controls, file formats and troubleshooting.
 
 ---
 
@@ -20,7 +26,7 @@ Run `npm ci` and `npm run dev`, then choose **Search music**. Search for a song 
 
 **Songs** usually match studio timings best. **Videos** searches music videos. The service uses an unofficial YouTube Music search endpoint and looks up timed lyrics on [LRCLIB](https://lrclib.net/docs) for the selected recording. It checks the title, lead artist and duration before opening the workspace. If it cannot find a match, you can import subtitles for the selected video without copying the link.
 
-[Deploy to Vercel](docs/deployment.md#vercel) to host the app and music API together. Static hosts such as GitHub Pages keep search off unless you [configure a separate API](docs/deployment.md#experimental-music-search). Project data and progress stay in the browser.
+[Deploy to Vercel](docs/deployment.md#vercel) to host the app and music API together. Static hosts such as GitHub Pages keep search off unless you [configure a separate API](docs/deployment.md#experimental-music-search). Your browser stores lessons and progress separately for each site.
 
 ---
 
@@ -74,8 +80,12 @@ npm run test
 # 6. Run Playwright end-to-end integration tests
 npm run test:e2e
 
-# 7. Build static production bundle
+# 7. Build the app at the site root (also used by Vercel)
 npm run build
+
+# 8. Build and preview the GitHub Pages layout instead
+npm run build:pages
+npm run preview
 ```
 
 ---

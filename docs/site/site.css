@@ -116,7 +116,7 @@ footer a { font-weight: 500; padding-block: 8px; }
 }
 .pitch, .exercise { animation: enter .38s ease-out; }
 .pitch h1 { font-size: clamp(3.3rem, 5.65vw, 6rem); line-height: 1.01; font-weight: 660; }
-.pitch p {
+.pitch p, .feature p, .tour p {
   margin-block: 24px 32px;
   font-size: clamp(1.1rem, 1.4vw, 1.425rem);
   letter-spacing: -.021em;
@@ -128,24 +128,28 @@ footer a { font-weight: 500; padding-block: 8px; }
 .actions a:not(.button) { padding-block: 12px; }
 .guides { padding-top: 14px; }
 .covers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(16px, 1.7vw, 30px); margin-top: 24px; }
-.cover img, .example img { border-radius: var(--radius); }
-.cover img { transition: transform .32s ease, filter .32s; }
+.cover img, .screen img, .example img, .tour-stops img { border-radius: var(--radius); }
+.cover img, .screen img { transition: transform .32s ease, filter .32s; }
 .cover h3 { margin: 17px 0 4px; }
 .cover .icon { width: .8em; color: var(--quiet); }
 .cover p { font-size: clamp(.94rem, 1.2vw, 1.125rem); }
-.cover:focus-visible { outline-offset: 9px; border-radius: var(--radius); }
-.answers {
+.cover:focus-visible, .screen:focus-visible { outline-offset: 9px; border-radius: var(--radius); }
+.feature, .answers, .tour {
   display: grid;
   grid-template-columns: 4fr 6fr;
   gap: 8%;
   align-items: center;
 }
-.answers div > a, .example > a, .slow > button {
+.feature { margin-block: clamp(72px, 8vw, 140px); }
+.feature h2 { font-size: clamp(2.4rem, 4vw, 4rem); line-height: 1.03; letter-spacing: -.032em; }
+.feature a:not(.screen), .answers div > a, .example > a, .slow > button {
   display: inline-block;
   color: var(--peach);
   font-size: 1.07rem;
   padding-block: 9px;
 }
+.feature p { margin-bottom: 16px; }
+.screen img, .tour-stops img { box-shadow: 0 0 0 2px #ffffff30, 0 16px 48px #0006; }
 .answers { align-items: start; margin-bottom: clamp(72px, 8vw, 140px); }
 .answers h2 { margin-top: .45em; }
 .answers div > a { margin-top: 24px; }
@@ -224,13 +228,41 @@ kbd { font-family: inherit; font-weight: 650; }
 .recall input { background: #ffffff15; border-radius: 12px; min-width: 0; width: 60%; height: 52px; flex: 1; border: 0; padding-inline: 18px; }
 .recall input::placeholder { color: #bebec5; }
 
+/* Android TV. The native radio group handles arrow keys and works without JS. */
+.tour { margin-block: clamp(44px, 6vw, 120px) clamp(72px, 8vw, 140px); gap: 6%; }
+.tour h1 { font-size: clamp(2.6rem, 5.25vw, 5.4rem); }
+.tour .small { font-size: .9rem; margin-block: 16px 0; }
+.tour-stops {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.tour-stops label {
+  cursor: pointer;
+  position: relative;
+  color: var(--quiet);
+  text-align: center;
+  padding: 12px 0;
+  border-bottom: 2px solid var(--line);
+  font-weight: 550;
+}
+.tour-stops input { position: absolute; inset: 0; opacity: 0; cursor: pointer; margin: 0; width: 100%; height: 100%; }
+.tour-stops label:has(:focus-visible) { outline: 3px solid var(--peach); }
+.tour-stops label:has(:checked) { color: var(--white); border-color: currentColor; }
+.tour-stops figure { display: none; grid-area: 1 / 1 / 2 / -1; }
+.tour-stops label:has(:checked) + figure { display: block; animation: enter .3s ease-out; }
+.tour-stops figcaption { margin: 20px 0 10px; min-height: 3.1em; color: var(--quiet); }
+.television .next { margin-bottom: 60px; }
+
 @keyframes enter { from { opacity: 0; transform: translateY(6px); } }
 @media (hover: hover) {
-  .cover:hover img { transform: translateY(-4px) scale(1.012); filter: brightness(1.08); }
+  .cover:hover img, .screen:hover img { transform: translateY(-4px) scale(1.012); filter: brightness(1.08); }
   .open:hover, .button:hover, .play:hover { transform: scale(1.035); }
   .choices button:enabled:hover, .speed:hover { background: var(--white); color: var(--paper); }
   a:not(.button, .open, .cover, .brand):hover, .back:hover, summary:hover { color: var(--peach); }
-  .example > a:hover, .answers div > a:hover, #toggle:hover { text-decoration: underline; text-underline-offset: .24em; }
+  .example > a:hover, .feature a:hover, .answers div > a:hover, #toggle:hover { text-decoration: underline; text-underline-offset: .24em; }
 }
 
 @media (max-width: 1050px) {
@@ -242,7 +274,10 @@ kbd { font-family: inherit; font-weight: 650; }
   .actions { gap: 20px; }
   .hero::before { background: linear-gradient(#080709aa, transparent 30%, transparent 60%, var(--paper)), linear-gradient(90deg, #09090bd1, #09090b80 44%, transparent 70%); }
   .actions .button { min-height: 50px; padding-inline: 22px; }
-  .lesson, .answers { gap: 5%; }
+  .lesson, .feature, .answers { gap: 5%; }
+  .tour { grid-template-columns: 36% auto; }
+  .tour .button { font-size: .95rem; padding-inline: 20px; }
+  .tour-stops figcaption { min-height: 4.65em; }
   .wave { gap: 1px; }
   .player, .controls { gap: 10px; }
   .player { min-width: 172px; }
@@ -279,8 +314,14 @@ kbd { font-family: inherit; font-weight: 650; }
   .lesson, .answers, .tour { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .steps { grid-area: auto; }
   .example img { max-height: 320px; object-fit: cover; }
+  .tour h1 br { display: none; }
+  .tour p { margin: 16px 0 20px; }
+  .tour-stops figcaption { min-height: 3.1em; }
   .answers h2 { margin: 0; }
   .answers { gap: 14px; }
+  .feature { grid-template-columns: 1fr 1.3fr; }
+  .feature h2 { font-size: 2rem; }
+  .feature p { margin: 14px 0 6px; font-size: 1rem; }
   .cover p { font-size: .9rem; }
   .cover h3 { font-size: 1.03rem; }
 }
@@ -302,9 +343,15 @@ kbd { font-family: inherit; font-weight: 650; }
   .covers { grid-template-columns: 1fr; gap: 28px; margin-top: 18px; }
   .cover h3 { font-size: 1.25rem; margin-top: 12px; }
   .cover p { font-size: 1rem; }
+  .feature { grid-template-columns: 1fr; gap: 30px; }
+  .feature h2 { font-size: 2.2rem; }
+  .feature p { font-size: 1.05rem; }
   .guide h1 { font-size: 2.65rem; }
   .guide { padding-block: 28px 44px; }
   .next { flex-direction: column-reverse; }
+  .tour { margin-top: 30px; }
+  .tour-stops label { font-size: .9rem; }
+  .tour-stops figcaption { font-size: .94rem; min-height: 4.65em; }
   footer { font-size: .8rem; padding-block: 24px; }
   footer nav { gap: 16px; }
 }

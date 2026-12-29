@@ -24,6 +24,7 @@ await copyFile('android/app/src/main/assets/Inter-LICENSE.txt', 'dist/docs/Inter
 // Preserve the published Markdown and its relative image links.
 await copyFile('docs/documentation.md', 'dist/docs/documentation.md');
 await cp('docs/images', 'dist/docs/images', { recursive: true });
+await cp('docs/tv', 'dist/docs/tv', { recursive: true, filter: path => !path.endsWith('.md') });
 
 const guides = [
   {
@@ -59,6 +60,11 @@ const pages = [
     description: 'Try a four-second listening exercise, turn a YouTube song into a lesson and practice missed words on the web or Android TV.',
   },
   ...guides,
+  {
+    id: 'tv',
+    title: 'Learning on Android TV',
+    description: 'Explore the TV app, try the offline lesson with your remote and send a lesson from your phone or computer.',
+  },
 ];
 
 for (const { id, title, description } of pages) {

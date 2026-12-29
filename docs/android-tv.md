@@ -37,7 +37,8 @@ In **Quiz** and **Type**, playback pauses at the end of an unanswered clip. You 
 
 In **Type**, you can get help with spelling.
 
-- **Letters** lets you select each letter with OK. Press **Delete** to fix a mistake. Choose **Keyboard** or press Back to return to the text field with your draft intact.
+- **Letters** shows the letters in the answer. Opening it marks the round **Assisted**, but you can still earn points. Select letters with OK and correct mistakes with **Delete**. **Keyboard** or Back keeps your draft.
+- The letter bank closes after each question unless you enable **Keep Letters on for later questions**. During missed-word review, using Letters leaves your original score unchanged.
 - **Hint** shows the first letter. Enter the whole word, including that letter.
 - **Reveal** appears after two different wrong guesses on the same blank. You still need to type the answer. The review marks revealed words and keeps your guesses.
 

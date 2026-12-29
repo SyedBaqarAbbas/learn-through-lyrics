@@ -23,7 +23,7 @@ import type { ReviewTarget, Round, TvProgress } from './round';
 import { SpeedPicker } from './SpeedPicker';
 import { RestartDialog } from './RestartDialog';
 import { Media } from './Media';
-import { Quiz } from './Quiz';
+import { Quiz, type LetterBankMode } from './Quiz';
 import { tvQuestion } from './targets';
 import { QuizSummary } from './QuizSummary';
 
@@ -100,7 +100,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
   const [repeat, setRepeat] = useState(false);
   const [loopIndex, setLoopIndex] = useState(0);
   const [advancePaused, setAdvancePaused] = useState(false);
-  const [typingBank, setTypingBank] = useState(false);
+  const [typingBank, setTypingBank] = useState<LetterBankMode>('closed');
   const [restartCount, setRestartCount] = useState(0);
   const [pending, setPending] = useState<DifficultyLevel | 'restart'>();
   const stage = useRef<HTMLElement>(null);
@@ -213,13 +213,19 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
     void saveProgress(progress);
   }, [project, mode, rounds, round, index, cue, practice, playerState, speed]);
 
+  // Back to results can advance a solved review before the feedback timer fires.
+  const advanceRound = useCallback((next: Round) => {
+    if (mode === 'typing') setTypingBank(bank => bank === 'current' ? 'closed' : bank);
+    updateRound(next);
+  }, [mode, updateRound]);
+
   useEffect(() => {
     if (!nextRound || pending || pickingAudio || (!quiet && (advancePaused || playerState === 'loading'))) return;
     if (!quiet && !finished) {
       // Let the recording carry the solved line through any instrumental gap.
       // Change only the question when the player reaches the next lyric.
       if (!continuous || !nextCue || playerState !== 'playing' || currentTimeMs < nextCue.startMs) return;
-      updateRound(nextRound);
+      advanceRound(nextRound);
       // A discontinuous player clock must never skip an entire unanswered line.
       if (currentTimeMs >= nextCue.endMs) start(nextCue);
       return;
@@ -232,12 +238,12 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
         resumeAfterClip();
         return;
       }
-      updateRound(nextRound);
+      advanceRound(nextRound);
       if (nextCue) start(nextCue, !quiet);
     }, 450);
     return () => clearTimeout(timer);
   }, [nextRound, nextCue, pending, pickingAudio, quiet, finished, advancePaused, continuous, currentTimeMs,
-    playerState, resumeAfterClip, updateRound, start]);
+    playerState, resumeAfterClip, advanceRound, start]);
 
   function move(delta: number) {
     if (practice) return;
@@ -310,7 +316,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
     // again from the summary still gives the recording a fresh attempt.
     if (pending === 'restart') next.textOnly = round.textOnly;
     // Reset local typing and hint state even when restarting on the same blank.
-    if (mode === 'typing') setTypingBank(false);
+    if (mode === 'typing') setTypingBank('closed');
     setRestartCount(count => count + 1);
     updateRound(next);
     setPending(undefined);
@@ -384,7 +390,7 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
         const next = beginDrill(round, targets.length);
         if (!next.drill) return;
         const resuming = round.drill && round.drill.index < targets.length;
-        if (mode === 'typing' && !resuming) setTypingBank(false);
+        if (mode === 'typing' && !resuming) setTypingBank('closed');
         updateRound(next);
         start(questions[targets[next.drill.index].questionIndex], !next.drill.textOnly);
       }}
@@ -445,7 +451,8 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
           onEdit={(draft, hinted) => updateRound(drill
             ? { ...round, drill: { ...drill, draft, hinted } }
             : { ...round, activeId: cue.id, draft, hinted })}
-          initialBank={mode === 'typing' && typingBank} onBankChange={mode === 'typing' ? setTypingBank : undefined}
+          bankMode={mode === 'typing' ? typingBank : undefined}
+          onBankChange={mode === 'typing' ? setTypingBank : undefined}
           onAssist={() => updateRound({ ...round, assisted: true })}
           onReveal={() => updateRound(revealAnswer(round))}
           onAnswer={answer => {
@@ -470,7 +477,11 @@ export function Lesson({ exit, saved }: { exit: () => void; saved?: TvProgress }
         <SpeedPicker speed={speed} speeds={playback.speeds} select={playback.selectSpeed} disabled={unavailable}/>
         {review && <button autoFocus={!!replay} onClick={() => {
           const next = nextRound ?? round;
-          if (drill && next.drill) updateRound({ ...next, drill: { ...next.drill, active: false } });
+          if (drill && next.drill) {
+            const paused = { ...next, drill: { ...next.drill, active: false } };
+            if (nextRound) advanceRound(paused);
+            else updateRound(paused);
+          }
           setReplay(undefined);
         }}>Back to results</button>}
       </div>

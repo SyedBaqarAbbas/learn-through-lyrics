@@ -7,6 +7,8 @@ import type { SubtitleCue } from '../types/transcript';
 import { points, revealStatus, type Answer, type PracticeMode, type Round } from './round';
 import { tvQuestion, wordKey } from './targets';
 
+export type LetterBankMode = 'closed' | 'current' | 'continue';
+
 interface QuizProps {
   isStarter?: boolean;
   index: number;
@@ -20,14 +22,14 @@ interface QuizProps {
   actions?: React.ReactNode;
   dialogOpen?: boolean;
   onEdit?: (draft: string, hinted: boolean) => void;
-  initialBank?: boolean;
-  onBankChange?: (open: boolean) => void;
+  bankMode?: LetterBankMode;
+  onBankChange?: (mode: LetterBankMode) => void;
   onAssist?: () => void;
   onReveal: () => void;
   onAnswer: (answer: Answer) => void;
 }
 
-export function Quiz({ actions, isStarter, index, cues, mode, round, retryWord, retryMistakeIndex, available, preparedQuestion, dialogOpen, onEdit, initialBank, onBankChange, onAssist, onReveal, onAnswer }: QuizProps) {
+export function Quiz({ actions, isStarter, index, cues, mode, round, retryWord, retryMistakeIndex, available, preparedQuestion, dialogOpen, onEdit, bankMode, onBankChange, onAssist, onReveal, onAnswer }: QuizProps) {
   const cue = cues[index];
   const { blank } = round;
   const drill = round.drill?.active ? round.drill : undefined;
@@ -39,10 +41,11 @@ export function Quiz({ actions, isStarter, index, cues, mode, round, retryWord, 
     setHint(hinted);
     onEdit?.(draft, hinted);
   }
-  const [bankOpen, setBankOpen] = useState(initialBank ?? false);
+  const [localBank, setLocalBank] = useState(false);
+  const bankOpen = bankMode === undefined ? localBank : bankMode !== 'closed';
   const setBank = useCallback((open: boolean) => {
-    setBankOpen(open);
-    onBankChange?.(open);
+    if (onBankChange) onBankChange(open ? 'current' : 'closed');
+    else setLocalBank(open);
   }, [onBankChange]);
   const panel = useRef<HTMLElement>(null);
   const feedback = useRef<HTMLSpanElement>(null);
@@ -155,6 +158,13 @@ export function Quiz({ actions, isStarter, index, cues, mode, round, retryWord, 
         <button disabled={disabled} type="submit" onClick={() => answer(typed)}>Check</button>
         <button disabled={disabled} onClick={() => setBank(false)}>Keyboard</button>
       </div>
+      {onBankChange && <div data-row>
+        <button disabled={disabled} aria-pressed={bankMode === 'continue'}
+          onClick={() => onBankChange(bankMode === 'continue' ? 'current' : 'continue')}>
+          Keep Letters on for later questions
+          <span aria-hidden="true">{bankMode === 'continue' ? 'On' : 'Off'}</span>
+        </button>
+      </div>}
     </div> : <form data-row onSubmit={e => { e.preventDefault(); answer(typed); }}>
       <input ref={input} aria-describedby={guidance ? 'word-guidance' : undefined}
         placeholder={question.isPhrase ? 'Whole phrase' : 'Missing word'} value={typed} autoComplete="off" disabled={!available || solved}
@@ -168,11 +178,19 @@ export function Quiz({ actions, isStarter, index, cues, mode, round, retryWord, 
           onReveal();
           input.current?.focus();
         }}>Reveal</button>}
-      <button disabled={disabled || !canHint} type="button" onClick={() => {
-        setBank(true);
-        if (!drill && !round.assisted) onAssist?.();
-      }}>Letters</button>
+      <button disabled={disabled || !canHint} type="button"
+        aria-describedby={canHint ? 'letters-help' : undefined}
+        onFocus={() => panel.current?.querySelector('#letters-help')?.scrollIntoView({ block: 'nearest' })}
+        onClick={() => {
+          setBank(true);
+          if (!drill && !round.assisted) onAssist?.();
+        }}>Letters</button>
     </form>}
+    {typing && canHint && !bank && <small id="letters-help">
+      {drill ? 'Revealing letters helps with practice. Your score stays the same.'
+        : 'Revealing letters marks this answer as assisted. You can still earn points.'}
+      {' The next question starts without Letters.'}
+    </small>}
     {starterQuiz && !disabled && rejected.length > 0 &&
       <StarterClue line={index} wordIndex={item.wordIndex} />}
     {actions}

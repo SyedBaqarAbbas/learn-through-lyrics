@@ -66,6 +66,14 @@ test('Type keeps the prompt and answer together when the TV keyboard resizes the
     await expect(item).toBeInViewport({ ratio: 1 });
   }
 
+  const letters = page.getByRole('button', { name: 'Letters', exact: true });
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+  await expect(letters).toBeFocused();
+  await expect(letters).toHaveAccessibleDescription(/assisted.*earn points.*next question starts without Letters/i);
+  await expect(page.locator('#letters-help')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.letter-bank')).toHaveCount(0);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
+
   // Android handles Back while the keyboard is open, restoring the WebView height.
   await page.setViewportSize(tv);
   await expect(input).toBeFocused();
@@ -178,6 +186,13 @@ test('Type keeps Letters on the next short line and during missed-word practice'
     } else {
       await miss();
     }
+    await expect(button('d')).toBeFocused();
+    await press('ArrowDown', 'ArrowDown');
+    const keep = button('Keep Letters on for later questions');
+    await expect(keep).toBeFocused();
+    await press('Enter');
+    await expect(keep).toHaveAttribute('aria-pressed', 'true');
+    await press('ArrowUp', 'ArrowLeft', 'ArrowUp');
     await expect(button('d')).toBeFocused();
     await press('ArrowLeft', 'Enter', 'ArrowLeft', 'Enter', 'ArrowLeft', 'Enter');
     await check('red');

@@ -1,5 +1,5 @@
 import { credits, lineCount, tvExercise } from './home';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Play, Clock, Trash2, BookOpen, Plus, Search, AudioLines } from 'lucide-react';
 import { PRODUCT_FULL_NAME } from '../config/branding';
@@ -46,7 +46,8 @@ export function TvApp() {
     else return false;
     return true;
   }
-  useEffect(() => {
+  // The new screen can receive Back as soon as its first frame is visible.
+  useLayoutEffect(() => {
     window.tvBack = back;
     return () => { delete window.tvBack; };
   });
